@@ -49,6 +49,7 @@ import { TurnWatch } from "./acpChanges";
 import { AgentReviews } from "./acpReviews";
 import { rememberSettings } from "./acpSettingsCache";
 import { agentHost } from "./agentHost";
+import { isThisWorkspace } from "./chatWorkspace";
 import { registerSlashSource } from "./composerExtras";
 import { newId } from "./ids";
 import { mayDeleteFiles } from "./permissions";
@@ -146,7 +147,8 @@ export class AcpBackend {
     const root = this.root;
     const windows = this.services.platform === "windows";
     const folders =
-      root && !this.scratch && samePath(root, this.services.workspace.root.peek() ?? "")
+      root &&
+      (this.scratch ? this.movedIn() : samePath(root, this.services.workspace.root.peek() ?? ""))
         ? this.services.workspace.folderPaths()
         : [];
     const inside = (folder: string) => insideFolder(folder, path, windows);
@@ -158,12 +160,34 @@ export class AcpBackend {
   }
 
   /**
+   * Started with no folder, and its chat moved into one since (agent.openFolder, D470): for the
+   * rest of the turn its process still works in the private folder, but the chat's files are the
+   * open folder's, so requests about them go the way of any other chat's.
+   */
+  private movedIn(): boolean {
+    return (
+      this.scratch &&
+      !!this.services.workspace.root.peek() &&
+      isThisWorkspace(this.services, this.session.folder.peek())
+    );
+  }
+
+  /** Whether `path` is in the chat's private folder (written and read there, nothing to review). */
+  private inScratch(path: string): boolean {
+    return (
+      this.scratch &&
+      !!this.root &&
+      insideFolder(this.root, path, this.services.platform === "windows")
+    );
+  }
+
+  /**
    * D213: a file or terminal request into a Downloads folder asks first (once per chat and
    * folder), as do writes to other agents' configuration and startup files (every time). Throws
    * when the user says no.
    */
   private async guard(name: string, args: Record<string, unknown>): Promise<void> {
-    if (this.scratch) return;
+    if (this.scratch && !this.movedIn()) return;
     const ask = (req: Parameters<AgentSession["ask"]>[0]) => this.session.ask(req);
     // Each risky folder the request works in asks on its own (D251: any workspace folder).
     for (const target of riskyTargets(this.services, name, args))
@@ -225,7 +249,7 @@ export class AcpBackend {
           (toolCall.kind === "delete" || mayDeleteFiles(title));
         // D213: the agent changing another agent's config or a startup file (it writes them
         // itself, after asking) asks even with full access, every time, with the reason.
-        const config = this.scratch ? null : this.configRisk(toolCall, title);
+        const config = this.scratch && !this.movedIn() ? null : this.configRisk(toolCall, title);
         const always =
           protect || config ? undefined : options.find((o) => o.kind === "allow_always");
         const pick = (kinds: string[]) => options.find((o) => kinds.includes(o.kind));
@@ -278,7 +302,7 @@ export class AcpBackend {
       readTextFile: async ({ path, line, limit }) => {
         const root = this.confine(path);
         await this.guard("read_file", { path });
-        const text = this.scratch
+        const text = this.inScratch(path)
           ? await scratchIpc.read(root, path)
           : ((await s.changeset.current(path)) ?? "");
         if (!line && !limit) return text;
@@ -289,7 +313,7 @@ export class AcpBackend {
       writeTextFile: async ({ path, content }) => {
         const root = this.confine(path);
         await this.guard("write_file", { path });
-        if (this.scratch) {
+        if (this.inScratch(path)) {
           // The chat's private folder: written as asked (nothing of the user's to review).
           await scratchIpc.write(root, path, content);
           if (!this.lastTool)

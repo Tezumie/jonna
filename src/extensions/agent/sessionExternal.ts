@@ -7,13 +7,13 @@ import { transcript } from "../../core/agent/compact";
 import type { Item } from "../../core/agent/conversation";
 import { CATCH_UP_PREFIX } from "../../core/agent/groupChat";
 import { shortError } from "../../core/agent/loop";
-import { product } from "../../core/product";
 import { AcpBackend } from "./acp";
 import { type ExternalAgentConfig, externalAgents } from "./acpAgents";
 import { nameChat } from "./chatTitle";
 import { ideState } from "./context";
 import { memberInfo } from "./groupChat";
 import { newId } from "./ids";
+import { ideToolsNote, noFolderNote } from "./openFolder";
 import type { AgentSession } from "./session";
 
 /** This session's backend for `config` (a new one when the agent changed). */
@@ -122,13 +122,21 @@ export async function sendExternal(
   try {
     // The IDE's state with each message, as the IDE's own agent gets it (D365): open browser tabs
     // and their console errors among it. Only when it has the IDE's tools to act on it.
-    if (session.external.ideTools === "on") {
-      const state = await ideState(session.services).catch(() => "");
-      if (state)
-        context = [
-          `<ide_state>\n${state}\n</ide_state>\nThe IDE's state when this was sent, for you (don't repeat it). The IDE's tools come from its MCP server "${product.nameShort}"; ide_find_commands finds more.`,
-          ...context,
-        ];
+    // Started first: until then it isn't known whether it has them (the chat's first message went
+    // without a word about the IDE).
+    await session.external.prepare();
+    if (session.external?.ideTools === "on") {
+      const noFolder = session.external.scratch && !session.services.workspace.root.peek();
+      const state = [
+        noFolder ? noFolderNote(session.external.root) : "",
+        await ideState(session.services).catch(() => ""),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      context = [
+        `${state ? `<ide_state>\n${state}\n</ide_state>\n` : ""}For you, not to repeat: ${ideToolsNote()}`,
+        ...context,
+      ];
     }
     await session.external.prompt(text, {
       context: recap ? [recap, ...context] : context,

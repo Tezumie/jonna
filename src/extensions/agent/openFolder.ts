@@ -1,0 +1,111 @@
+// agent.openFolder (D470): an agent opens a folder in the window for the chat it's working in, and
+// the chat goes with it. A chat may start with no folder open; "make a project and open it" had
+// nothing an agent could call (workspace.openFolder is the user's), so an external agent moved
+// its own session instead: the window stayed empty and the IDE's tools were gone.
+
+import { fsIpc } from "../../core/ipc/fs";
+import { appIpc } from "../../core/ipc/system";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  isNetworkPath,
+  resolveInRoot,
+  samePath,
+} from "../../core/paths/index";
+import { product } from "../../core/product";
+import { s } from "../../core/schema/index";
+import type { WorkbenchServices } from "../../workbench/services";
+import { isThisWorkspace } from "./chatWorkspace";
+import type { SessionManager } from "./sessions";
+
+/** What an agent is told, with its messages, while the window has no folder open. */
+export function noFolderNote(privateFolder: string | null): string {
+  return [
+    `No folder is open in ${product.nameShort}, the IDE this chat is in, so the user sees no files yet.`,
+    privateFolder &&
+      `Your working directory (${privateFolder}) is only this chat's scratch space: don't put the user's work there.`,
+    "When the user wants a project, files, or a folder opened or linked to this chat, call the IDE's tool agent.openFolder { path, create } (agent_openFolder over MCP): it opens the folder in this window and this chat moves into it. If they didn't say where, pick a sensible place, or run agent.askForFolder to let them choose.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** What an external agent is told with each message, beside the IDE's state. */
+export function ideToolsNote(): string {
+  return `You are running inside ${product.nameShort}, an IDE: show the user things there with the tools of its MCP server "${product.nameShort}" (editor.openFile opens a file, agent.openFolder a folder; ide_find_commands finds more), not with the system's own "open" or start command, which may open another program. Don't change your own session's directory or project to follow the user to a folder: that can leave the IDE's tools behind and changes nothing they see.`;
+}
+
+/** `path` as given by an agent, made a whole local path ("~/x" is in the home folder). */
+async function localFolder(path: string): Promise<string> {
+  let given = path.trim().replace(/^["']|["']$/g, "");
+  if (/^~(?=$|[\\/])/.test(given)) {
+    const home = (await appIpc.info().catch(() => null))?.homeDir;
+    if (home) given = `${home}${given.slice(1)}`;
+  }
+  if (!isAbsolute(given) || isNetworkPath(given))
+    throw new Error(`Pass the folder's whole path on this computer (got "${path}").`);
+  return resolveInRoot(given, given);
+}
+
+export function registerOpenFolder(
+  register: WorkbenchServices["dispatcher"]["register"],
+  services: WorkbenchServices,
+  sessions: SessionManager,
+  showSession: (id: string) => void,
+): void {
+  const { workspace } = services;
+  register({
+    id: "agent.openFolder",
+    title: "Open a folder for this chat",
+    description:
+      "Opens a project folder in this window and moves the chat into it: the file explorer, editor, terminal and git then work on it, and so do your tools. Use it when the user asks to start, open or link a project or folder and no folder is open. `create` makes the folder if it isn't there. When another folder is already open, that one stays and this opens in a new window.",
+    input: s.object({
+      path: s.string().describe("The folder's whole path, or ~/… for the home folder"),
+      create: s.boolean().describe("Make the folder if it isn't there").optional(),
+      session: s.string().describe("The chat (default: the one calling)").optional(),
+    }),
+    effects: ["write"],
+    agent: "core",
+    run: async ({ path, create, session }, ctx) => {
+      const { caller } = ctx;
+      const target = sessions.require(
+        caller.kind === "agent" || caller.kind === "acp" ? caller.session : session,
+      );
+      if (workspace.remote.peek())
+        throw new Error("This window works on another computer: ask the user to open the folder.");
+      const wanted = await localFolder(path);
+      const there = await fsIpc.pickerBrowse(wanted).catch(() => null);
+      if (!there && !create)
+        throw new Error(`There's no folder ${wanted}. Pass create: true to make it.`);
+      let folder = there?.path ?? wanted;
+      const current = workspace.root.peek();
+      const already = workspace.folderPaths().some((f) => samePath(f, folder));
+      if (!there || (!there.entries.length && !already)) {
+        // New, or empty: nothing in it comes from anyone else, so opening it asks nothing (D273).
+        folder = await fsIpc.createProjectFolder(dirname(wanted), basename(wanted));
+        await services.trust.trustCreated(folder);
+      }
+      if (current && !already) {
+        // The user's open work isn't closed by an agent.
+        await appIpc.newWindow(folder);
+        return {
+          folder,
+          newWindow: true,
+          note: `${current} stays open here, and this chat with it. The folder opened in a new window.`,
+        };
+      }
+      if (!already && !(await workspace.open(folder)))
+        throw new Error(`${folder} wasn't opened: the user said no.`);
+      if (!isThisWorkspace(services, target.folder.peek())) {
+        target.moveToOpenFolder();
+        sessions.changed();
+      }
+      showSession(target.id);
+      return {
+        folder: workspace.root.peek() ?? folder,
+        note: "Open in the IDE, and this chat works there now. Use whole paths for the rest of this turn; your working directory follows with the user's next message.",
+      };
+    },
+  });
+}

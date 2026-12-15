@@ -930,6 +930,11 @@ export const editorExtension: BuiltinExtension<WorkbenchServices> = {
           }
           if (!workspace.root.peek() && !isAbsolutePath(path))
             throw new Error("Open a folder first, or pass an absolute path.");
+          // Agents stay inside the open folder: with none open, say how to get there (D470).
+          if (!workspace.root.peek() && (ctx.caller.kind === "agent" || ctx.caller.kind === "acp"))
+            throw new Error(
+              "No folder is open, and agents open files of the open folder only. Open the file's folder first with agent.openFolder { path }, then this.",
+            );
           // A file from outside the open folder (D190), as VS Code allows: the user's own choice
           // (a path they typed, clicked or dropped), that file only. Agents and extensions stay
           // inside the folder.

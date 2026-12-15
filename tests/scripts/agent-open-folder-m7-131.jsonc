@@ -1,0 +1,59 @@
+// D470: a chat started with no folder open starts a project. The external agent is told no folder
+// is open and how to open one, opens it with agent.openFolder (the window opens it, the chat moves
+// in and keeps working), writes a file there and shows it in the editor; its next message runs in
+// that folder with the conversation so far. Opening another folder later doesn't close this one's.
+{
+  "name": "agent-open-folder-m7-131",
+  "steps": [
+    { "state": "ide://workspace", "save": "ws" },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": { "Mock agent": { "command": "node", "args": ["${ws.root}/tools/mock-acp.mjs"] } }
+      }
+    },
+    { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    { "run": "workspace.closeFolder", "expect": { "closed": true }, "timeoutMs": 20000 },
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Mock agent" },
+      "expect": { "model": "acp/Mock agent" },
+      "timeoutMs": 20000
+    },
+    // No timeoutMs on the sends: a retry would send again, with the folder open by then.
+    {
+      "run": "agent.send",
+      "input": {
+        "message": "start a project at \"${ws.root}/../open-folder-test\"",
+        "wait": true,
+        "noFolder": true
+      },
+      "expect": {
+        "answer": "Project: told, hinted, asks to create, opened, wrote, shown"
+      }
+    },
+    { "state": "ide://agent/session", "save": "chat" },
+    { "state": "ide://workspace", "expect": { "root": { "$contains": "open-folder-test" } } },
+    { "state": "ide://editors/active", "expect": { "path": { "$contains": "notes.md" } } },
+    // Made empty by the IDE: trusted, nothing asked.
+    { "state": "ide://workspace/trust", "expect": { "$contains": "trusted" } },
+    { "run": "view.show", "input": { "id": "agent.chats" } },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".ch-folder[data-folder='here'] .ch-recent[data-session='${chat.id}']"
+      },
+      "expect": { "$length": 1 },
+      "timeoutMs": 15000
+    },
+    { "run": "view.show", "input": { "id": "explorer.view" } },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "agent.send",
+      "input": { "session": "${chat.id}", "message": "where are you", "wait": true },
+      "expect": { "answer": "In open-folder-test, with the chat so far, a folder" }
+    }
+  ]
+}

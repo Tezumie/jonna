@@ -32,7 +32,8 @@ async function readSmall(path: string, limit: number): Promise<string | null> {
 export function workspaceLine(services: WorkbenchServices): string {
   const { workspace } = services;
   const root = workspace.root.peek();
-  if (!root) return "No folder is open.";
+  if (!root)
+    return "No folder is open. When the user wants a project, files, or a folder opened, run the IDE command agent.openFolder { path, create } (call_command): it opens the folder here and this chat moves into it. If they didn't say where, pick a sensible place, or run agent.askForFolder to let them choose.";
   const folders = workspace.folders.peek();
   if (folders.length <= 1) return `The open folder is ${root}.`;
   const list = folders

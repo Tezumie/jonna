@@ -63,6 +63,7 @@ unless noted.
 | · The web page comes to the account's machine by itself, signs it in, and its picker makes folders | D467 |
 | · A menu opened from a dialog stays open; 0.1.14 | D468 |
 | · A full audit: what six independent readers found, what was fixed, what was left; 0.1.15 | D469 |
+| · A chat with no folder open can start a project: agents open folders | D470 |
 
 ## Seeded from PLAN §19
 
@@ -16918,3 +16919,43 @@ script (296 pass; the rest are for other systems); `web-e2e`, `host-smoke`, `hea
 new confirmations and notices read as written; the fixes have unit tests, no new UI scripts.
 
 **0.1.15** is this entry.
+
+## D470 — A chat with no folder open can start a project: agents open folders
+
+**Seen:** in an empty window, the owner asked OpenCode V2 to make a folder on the desktop, "link
+it to this chat or open it", make a notes file, and open it. The folder and the file were made,
+the window stayed on "No folder open", and the file opened in VS Code. The agent's own log says
+why:
+
+- **No agent could open a folder.** `workspace.openFolder` is the user's command (hidden from
+  agents), and nothing stood in for it. The agent used its own session's "move" instead, which
+  changes its working directory and nothing in the window.
+- **That move dropped the IDE's tools** (they are lent to the session where it started), so for
+  "open it" the agent had only the system's start command: the default program for .md.
+- **With no folder open an external agent was told nothing about the IDE**: the state sent with
+  each message was empty then, and a chat's first message never had any (the agent hadn't
+  started yet, so it wasn't known whether it had the tools).
+
+**Decided:**
+
+- **`agent.openFolder { path, create }`** (`openFolder.ts`), one of the core tools: opens the
+  folder in this window and moves the calling chat into it (what D448 leaves to a click when the
+  user opens a folder; here the chat is the reason it opens). It asks as any command that
+  changes something does, with the path on the card, and not in Auto. A folder it makes, or finds
+  empty, is trusted (D273); one with files in it gets the usual trust and risky-folder questions.
+  With another folder already open, that one stays and the new one gets its own window: an agent
+  doesn't close the user's work.
+- **The turn goes on in the new folder.** An external agent's process still has the chat's
+  private folder as its working directory until the next message (it then starts in the new
+  one, with the conversation so far, D161), so its file requests are taken for the open folder
+  as soon as the chat moved (`acp.ts` `movedIn`).
+- **External agents are told where they are with every message** (`ideToolsNote`,
+  `noFolderNote`): that they run in the IDE, to show things with its tools and not the system's
+  "open", not to move their own session, and with no folder open, how to open one. The MCP
+  server's instructions say it too, and the IDE's own agent's prompt.
+- `editor.openFile` from an agent with no folder open says to open the folder first (it said
+  "cannot find the file").
+
+**Tried:** `agent-open-folder-m7-131` (a mock agent), and the owner's conversation again with the
+real OpenCode V2 on the same free model: the folder opens in the window, the chat is in it, and
+notes.md opens in the editor. Not tried on a real model: the IDE's own agent doing the same.

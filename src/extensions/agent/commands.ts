@@ -24,6 +24,7 @@ import { memoryFor } from "./memory";
 import { MENTIONS } from "./mentionContext";
 import { pickContextMention, symbolChoices } from "./mentions";
 import { registerModelCommands } from "./modelCommands";
+import { registerOpenFolder } from "./openFolder";
 import { planBuildMessage } from "./planDocs";
 import type { ProviderRegistry } from "./providers";
 import { forgetPrWatch } from "./prWatches";
@@ -87,6 +88,7 @@ export function registerAgentCommands(
   };
 
   registerSendCommands(register, services, sessions, providers, showSession);
+  registerOpenFolder(register, services, sessions, showSession);
   registerReviewCommands(register, services, sessions);
 
   register({

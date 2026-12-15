@@ -298,6 +298,69 @@ async function prompt(id, { sessionId, prompt: blocks }) {
     });
     return send({ id, result: { stopReason: "end_turn" } });
   }
+  if (said("where are you")) {
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: {
+        type: "text",
+        text: `In ${process.cwd().split(/[\\/]/).pop()}, ${said("Earlier in this conversation") ? "with the chat so far" : "no history"}, ${said("No folder is open in") ? "no folder" : "a folder"}`,
+      },
+    });
+    return send({ id, result: { stopReason: "end_turn" } });
+  }
+  // D470: no folder open. It is told so, opens one through the IDE's tool, writes a file there in
+  // the same turn and opens it in the editor. The next message finds it started in that folder.
+  const project = (blocks ?? [])
+    .map((b) => /start a project at "([^"]+)"/.exec(b.text ?? "")?.[1])
+    .find(Boolean);
+  if (project) {
+    const server = mcpServers.find((s) => s.type === "http");
+    const session = {};
+    let n = 1;
+    const rpc = (method, params) =>
+      mcpCall(server, session, { jsonrpc: "2.0", id: n++, method, params });
+    const tool = async (name, args) => {
+      const r = await rpc("tools/call", { name, arguments: args });
+      return `${r?.result?.isError ? "error: " : ""}${(r?.result?.content ?? []).map((c) => c.text).join("")}`;
+    };
+    await rpc("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "mock-acp", version: "1" },
+    });
+    await mcpCall(server, session, { jsonrpc: "2.0", method: "notifications/initialized" });
+    const told = said("No folder is open in") && said("agent.openFolder") ? "told" : "not told";
+    const early = await tool("editor_openFile", { path: `${project}/notes.md` });
+    const missing = await tool("agent_openFolder", { path: project });
+    const opened = await tool("agent_openFolder", { path: project, create: true });
+    // The folder as the tool names it (the test's own path has a ".." step in it).
+    let folder = project;
+    try {
+      folder = JSON.parse(opened).folder;
+    } catch {}
+    const file = `${folder}/notes.md`;
+    const wrote = await request("fs/write_text_file", {
+      sessionId,
+      path: file,
+      content: "# Notes\n",
+    })
+      .then((r) => (r?.error ? `write failed: ${r.error.message}` : "wrote"))
+      .catch((e) => `write failed: ${e?.message ?? JSON.stringify(e)}`);
+    const shown = await tool("editor_openFile", { path: file });
+    const text = [
+      told,
+      early.includes("agent.openFolder") ? "hinted" : `no hint: ${early}`,
+      missing.includes("create: true") ? "asks to create" : `no: ${missing}`,
+      opened.includes("works there now") ? "opened" : `not opened: ${opened}`,
+      wrote,
+      shown.startsWith("error") ? shown : "shown",
+    ].join(", ");
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: `Project: ${text}` },
+    });
+    return send({ id, result: { stopReason: "end_turn" } });
+  }
   if (said("agent writes itself")) {
     const cwd = process.cwd();
     appendFileSync(`${cwd}/notes.txt`, "Changed by the agent.\n");

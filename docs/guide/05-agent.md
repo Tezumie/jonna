@@ -139,6 +139,11 @@ one retry, and says so. Without it, the turn stops at the limit.
 
 ## Talk to the agent
 
+**No project yet?** Start with no folder open: say what you want ("make a folder on my desktop
+for a snake game and open it") and the agent makes the folder, opens it in this window and goes
+on there, in the same chat. This works with the IDE's own agent and with external agents. With a
+folder already open, another one opens in a new window.
+
 Type in the message box and press **Enter** to send; **Shift+Enter** adds a new line. Turn on
 `agent.submitWithCtrlEnter` to send with **Ctrl+Enter** instead.
 

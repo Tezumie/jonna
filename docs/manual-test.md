@@ -4665,3 +4665,10 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
     extension gets it.
 12. A Polish or German layout: AltGr characters type in the editor.
 13. Windows: New file named `nul`, or `a.`: refused.
+
+## D470 — Start a project from a chat with no folder open
+1. File > Close folder, new chat, pick Just chat if asked, say "hi", then "make a folder on my
+   desktop called x and open it": the Explorer shows the folder and the chat stays, in it.
+2. "Make a notes file", "open it": it opens in an editor tab here, not in another program.
+3. With a folder open, ask to open another: it opens in a new window, this one stays.
+4. Both with an external agent and with a model of the IDE's own agent.

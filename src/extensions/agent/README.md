@@ -41,7 +41,8 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
   be read expects no file (`NOTHING_SAVED`), so one saved under that id meanwhile is a conflict
   too, not replaced.
   Commands: `commands.ts` (sessions, modes, slash, mentions), `sendCommands.ts` (`agent.send`,
-  `agent.startInFolder`), `reviewCommands.ts` (accept / reject, review diffs, checkpoints),
+  `agent.startInFolder`), `openFolder.ts` (`agent.openFolder`: an agent opens a folder and its chat
+  moves in; what external agents are told about the IDE, D470), `reviewCommands.ts` (accept / reject, review diffs, checkpoints),
   `modelCommands.ts` (models, providers, keys), `mentionContext.ts` (@-mention context).
 - **Turn** (`sessionTurn.ts` → `core/agent/loop`): system prompt from `context.ts` (AGENTS.md /
   CLAUDE.md + IDE digest), native tool calls or the text protocol, live streaming.

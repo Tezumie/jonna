@@ -577,6 +577,10 @@ export function activateAgentCore(
           code: request.commandId,
           kind: "ide",
           ...(request.confirmMessage && { detail: request.confirmMessage }),
+          // Which folder is what the user decides on (D470).
+          ...(request.commandId === "agent.openFolder" && {
+            detail: String((request.input as { path?: unknown } | null)?.path ?? ""),
+          }),
           // A page's command: Always is for its site (saved, D207); others for this session.
           // Not one that types a command line: the next line is another command.
           ...(!danger && !lineField && { always: site ?? "this session" }),
