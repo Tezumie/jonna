@@ -3,6 +3,18 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.16
+
+Start a project from a chat with no folder open.
+
+- **Ask for a project in an empty window** ("make a folder on my desktop for a game and open
+  it"): the agent makes the folder, opens it in the window, and the same chat goes on there.
+  With a folder already open, another one opens in a new window. Outside Auto it can ask
+  first, showing the path.
+- **External agents (OpenCode, Claude Code, Codex…) know they are in the IDE**: they open
+  files in its editor, not in the system's default program, and are told when no folder is
+  open and how to open one.
+
 ## 0.1.15
 
 Fixes from a full review of the app: safer agent commands and extensions, and files that can't be lost to a failed read.
