@@ -133,6 +133,13 @@ another machine or in a container, see [Remote development](19-remote.md).
 Tabs work as in VS Code: drag one to the side of the editor area to split it, Ctrl+Tab switches
 between recent tabs, Ctrl+W closes one, and Ctrl+Shift+T reopens the last one you closed.
 
+### From File Explorer (Windows)
+
+Right-click a file > **Open with** lists the IDE. To open a type here every time: **Open with >
+Choose another app**, pick the IDE, then **Always**; a double-click then opens the file in the
+window you already have open. **Open with …** in the right-click menu of a file, a folder or the
+space inside a folder does it once (on Windows 11 under **Show more options**).
+
 ## Create and save files
 
 | Command | Keys | What it does |

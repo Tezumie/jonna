@@ -222,6 +222,15 @@ impl CliArgs {
                 _ => positional.push(s.into_owned()),
             }
         }
+        // Explorer hands a drive's root over as `"C:\\"`, whose backslash escapes the quote: it
+        // arrives as `C:"`. A quote is in no Windows path, so it stands for that backslash.
+        #[cfg(windows)]
+        for arg in &mut positional {
+            if arg.ends_with('"') {
+                arg.pop();
+                arg.push('\\');
+            }
+        }
         // A link to the IDE (the OS starts the program with it, D255): not a file.
         if let Some(at) = positional
             .iter()

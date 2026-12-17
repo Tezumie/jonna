@@ -74,8 +74,13 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
+        "installerHooks": "./windows/installer-hooks.nsh",
         "displayLanguageSelector": false,
         "compression": "lzma"
+      },
+      "wix": {
+        "fragmentPaths": ["./windows/file-types.wxs"],
+        "componentGroupRefs": ["FileTypes"]
       },
       "webviewInstallMode": {
         "type": "downloadBootstrapper",

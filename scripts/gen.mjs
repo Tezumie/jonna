@@ -235,6 +235,9 @@ if (process.env.IDE_WINDOWS_SIGN_COMMAND)
     ...conf.bundle.windows,
     signCommand: process.env.IDE_WINDOWS_SIGN_COMMAND,
   };
+// The icons Explorer shows for files opened with the IDE (D471, src-tauri/src/file_types.rs).
+if (process.platform === "win32")
+  conf.bundle.resources = { ...conf.bundle.resources, "filetypes/*.ico": "filetypes/" };
 // A newer ConPTY for Windows 10 (m7.12): conpty.dll and OpenConsole.exe from Microsoft's
 // Microsoft.Windows.Console.ConPTY package (MIT), put in src-tauri/conpty/<arch>/ by
 // scripts/fetch-conpty.mjs, are installed next to the program, where the terminal loads them

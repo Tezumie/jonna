@@ -49,85 +49,47 @@ fn is_link_for(arg: &str, scheme: &str) -> bool {
 /// only when it points elsewhere or nowhere). Errors are only logged by the caller.
 #[cfg(all(windows, feature = "desktop"))]
 pub fn register() -> Result<(), String> {
-    use windows::core::HSTRING;
-    use windows::Win32::System::Registry::{
-        RegCloseKey, RegCreateKeyExW, RegGetValueW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-        KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_SZ,
-    };
+    use crate::file_types::registry::{get, set};
     let Some(scheme) = scheme() else {
         return Ok(());
     };
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    // `--` first (as VS Code's `--open-url --`): a program that hands over a link with a raw `"`
-    // in it would otherwise let the link's text add flags (`--run-test-script`, `--user-data-dir`).
-    let command = format!("\"{}\" -- \"%1\"", exe.display());
+    let command = link_command()?;
     let base = format!("Software\\Classes\\{scheme}");
     let open = format!("{base}\\shell\\open\\command");
-
-    // SAFETY: plain registry calls with owned UTF-16 strings that outlive each call; every key
-    // opened here is closed before returning.
-    unsafe {
-        // Already this program's: nothing to write.
-        let mut buf = [0u16; 2048];
-        let mut size = (buf.len() * 2) as u32;
-        let current = RegGetValueW(
-            HKEY_CURRENT_USER,
-            &HSTRING::from(open.as_str()),
-            None,
-            RRF_RT_REG_SZ,
-            None,
-            Some(buf.as_mut_ptr().cast()),
-            Some(&mut size),
-        );
-        if current.is_ok() {
-            let len = (size as usize / 2).saturating_sub(1).min(buf.len());
-            if String::from_utf16_lossy(&buf[..len]).eq_ignore_ascii_case(&command) {
-                return Ok(());
-            }
-        }
-        let set = |path: &str, name: Option<&str>, value: &str| -> Result<(), String> {
-            let mut key = HKEY::default();
-            RegCreateKeyExW(
-                HKEY_CURRENT_USER,
-                &HSTRING::from(path),
-                None,
-                None,
-                REG_OPTION_NON_VOLATILE,
-                KEY_WRITE | KEY_READ,
-                None,
-                &mut key,
-                None,
-            )
-            .ok()
-            .map_err(|e| e.to_string())?;
-            let data: Vec<u8> = value
-                .encode_utf16()
-                .chain(std::iter::once(0))
-                .flat_map(u16::to_le_bytes)
-                .collect();
-            let name = name.map(HSTRING::from);
-            let result = RegSetValueExW(
-                key,
-                name.as_ref().map_or(windows::core::PCWSTR::null(), |n| {
-                    windows::core::PCWSTR(n.as_ptr())
-                }),
-                None,
-                REG_SZ,
-                Some(&data),
-            );
-            let _ = RegCloseKey(key);
-            result.ok().map_err(|e| e.to_string())
-        };
-        let name = product_name();
-        set(&base, None, &format!("URL:{name}"))?;
-        set(&base, Some("URL Protocol"), "")?;
-        set(&open, None, &command)?;
+    // Already this program's: nothing to write.
+    if get(&open, None).is_some_and(|c| c.eq_ignore_ascii_case(&command)) {
+        return Ok(());
     }
-    Ok(())
+    set(&base, None, &format!("URL:{}", product_name()))?;
+    set(&base, Some("URL Protocol"), "")?;
+    set(&open, None, &command)
+}
+
+/// Takes the scheme out again when it points at this program (the uninstaller, D471).
+#[cfg(all(windows, feature = "desktop"))]
+pub fn unregister() -> Result<(), String> {
+    use crate::file_types::registry::{delete_tree, get};
+    let Some(scheme) = scheme() else {
+        return Ok(());
+    };
+    let base = format!("Software\\Classes\\{scheme}");
+    let command = link_command()?;
+    match get(&format!("{base}\\shell\\open\\command"), None) {
+        Some(c) if c.eq_ignore_ascii_case(&command) => delete_tree(&base),
+        _ => Ok(()),
+    }
+}
+
+/// `--` first (as VS Code's `--open-url --`): a program that hands over a link with a raw `"`
+/// in it would otherwise let the link's text add flags (`--run-test-script`, `--user-data-dir`).
+#[cfg(all(windows, feature = "desktop"))]
+fn link_command() -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    Ok(format!("\"{}\" -- \"%1\"", exe.display()))
 }
 
 #[cfg(all(windows, feature = "desktop"))]
-fn product_name() -> String {
+pub fn product_name() -> String {
     serde_json::from_str::<serde_json::Value>(include_str!("../../product.json"))
         .ok()
         .and_then(|v| {

@@ -34,6 +34,8 @@ mod error;
 mod exec;
 mod extensions;
 #[cfg(feature = "desktop")]
+mod file_types;
+#[cfg(feature = "desktop")]
 mod frame_guard;
 mod fs;
 mod git;
@@ -285,6 +287,12 @@ pub fn host_program() -> i32 {
 /// Started as the Ctrl+C helper (`lsp/ctrl_c.rs`, D229): the exit code after sending it.
 pub fn ctrl_c_helper() -> Option<i32> {
     lsp::ctrl_c::helper()
+}
+
+/// Started by the installer to write or take out the file types (`file_types.rs`, D471).
+#[cfg(feature = "desktop")]
+pub fn file_types_command() -> Option<i32> {
+    file_types::command()
 }
 
 /// `--help` / `--version` (D229): printed to the terminal that started the IDE, then exit 0.
@@ -1025,6 +1033,9 @@ pub fn run() {
                     std::thread::spawn(|| {
                         if let Err(e) = url_scheme::register() {
                             eprintln!("Couldn't register the IDE's link scheme: {e}");
+                        }
+                        if let Err(e) = file_types::register(false) {
+                            eprintln!("Couldn't register the file types: {e}");
                         }
                     });
                 }

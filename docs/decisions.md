@@ -64,6 +64,7 @@ unless noted.
 | · A menu opened from a dialog stays open; 0.1.14 | D468 |
 | · A full audit: what six independent readers found, what was fixed, what was left; 0.1.15 | D469 |
 | · A chat with no folder open can start a project: agents open folders | D470 |
+| · Windows knows the program as an editor: Open with, file icons, Default apps | D471 |
 
 ## Seeded from PLAN §19
 
@@ -16959,3 +16960,38 @@ why:
 **Tried:** `agent-open-folder-m7-131` (a mock agent), and the owner's conversation again with the
 real OpenCode V2 on the same free model: the folder opens in the window, the chat is in it, and
 notes.md opens in the editor. Not tried on a real model: the IDE's own agent doing the same.
+
+## D471 — Windows knows the program as an editor: Open with, file icons, Default apps
+
+**Asked:** as VS Code does, be in a file's "Open with" list and on Settings' Default apps page.
+Only the link scheme was registered; choosing the program for a type meant browsing to its exe.
+Opening already worked: the command line takes files and folders and hands them to the window in
+use (D209).
+
+**Decided:** the program writes and removes it itself (`src-tauri/src/file_types.rs`, one table of
+types), for the current user only:
+
+- `Classes\Applications\<exe>` (name, command, `SupportedTypes`, `Capabilities`), a ProgID per
+  extension (`<Name>.md`) with its icon, each extension's `OpenWithProgids`, a value under
+  `RegisteredApplications`, and "Open with …" on files, folders and a folder's background. Then
+  `SHChangeNotify`. Nothing about defaults (`UserChoice`): that is the user's.
+- **Not the bundler's `fileAssociations`:** in Tauri's NSIS template it sets each extension's
+  default class, which takes types over from other programs where no choice was made, and it
+  makes neither icons per type nor `Capabilities`.
+- **Who runs it:** the installer (`--register-file-types`) and uninstaller
+  (`--unregister-file-types`) through NSIS hooks, the .msi's uninstall through a custom action,
+  and the program at start when this version and place haven't yet (the .msi, a moved copy). Once
+  per version, so an entry someone deletes by hand stays gone until the next update. Another
+  copy's entries are left alone. The uninstaller takes the link scheme out as well.
+- Removing an extension's entry deletes the key above it only when nothing else is in it.
+- A drive's root from Explorer arrives as `C:"` (its backslash escapes the quote): read as `C:\`.
+
+**Tried:** a unit test on a key of its own; an installer built under another name on the owner's
+machine: Windows' own list of handlers (`SHAssocEnumHandlers`) has the program for .md, .ts,
+.toml and .csv, files opened through their ProgIDs went to the window already running (paths with
+spaces), a folder opened as a workspace, and uninstalling left no key. The .msi builds; its
+uninstall wasn't run (it asks for an administrator).
+
+**Not seen:** the Default apps page. It listed no newly registered program at all, not even a
+minimal test one, in the same Windows session; it probably reads the list at sign-in. VS Code's
+user install isn't on that page either.

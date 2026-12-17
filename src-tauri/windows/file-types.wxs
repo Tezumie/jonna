@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The .msi's uninstall (D471): the program takes out the file types it registered for this user
+     (src-tauri/src/file_types.rs). It registers them itself at its first start. The empty group
+     is what links this fragment in (tauri.base.json, wix.componentGroupRefs). -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <ComponentGroup Id="FileTypes" />
+    <CustomAction Id="UnregisterFileTypes" FileKey="Path" ExeCommand="--unregister-file-types" Return="ignore" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="UnregisterFileTypes" Before="InstallInitialize">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

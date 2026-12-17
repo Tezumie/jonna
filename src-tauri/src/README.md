@@ -527,6 +527,14 @@ points elsewhere; macOS and Linux declare it in their bundles.
 WebView2 (Windows) browser accelerator keys off for every window (D138), so keys like
 Ctrl+Shift+P reach the page.
 
+## file_types.rs
+
+Windows' "Open with", file icons and Default apps (D471): `register` / `unregister` write and
+remove the keys under HKCU from one table (`TYPES`); the installer runs them as
+`--register-file-types` / `--unregister-file-types` (`src-tauri/windows/`), and start-up registers
+once per version. Icons: `src-tauri/filetypes/*.ico`, drawn by `scripts/build-filetype-icons.ps1`.
+`registry` has the small HKCU helpers `url_scheme.rs` uses too.
+
 ## frame_guard.rs
 
 WebView2 (Windows) doesn't apply the page's CSP `frame-src` to a frame's own later navigations

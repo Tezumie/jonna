@@ -4672,3 +4672,12 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
 2. "Make a notes file", "open it": it opens in an editor tab here, not in another program.
 3. With a folder open, ask to open another: it opens in a new window, this one stays.
 4. Both with an external agent and with a model of the IDE's own agent.
+
+## D471 — Windows' Open with
+1. After installing: right-click a .md file > Open with: the program is listed. Choose another
+   app > it > Always; double-click another .md with a window open: it opens there, and .md files
+   show the MD icon.
+2. Show more options on a file, a folder and inside a folder: "Open with …" opens it (a folder as
+   the workspace). A path with spaces, and a drive's root, too.
+3. Sign out and in: Settings > Apps > Default apps lists the program with its types.
+4. Uninstall: gone from all of these, and from HKCU\Software\Classes and RegisteredApplications.

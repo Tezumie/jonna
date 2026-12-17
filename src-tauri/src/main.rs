@@ -20,6 +20,10 @@ fn main() {
     if let Some(code) = ide_lib::ctrl_c_helper() {
         std::process::exit(code);
     }
+    // Started by the installer or uninstaller: file types and "Open with" (file_types.rs, D471).
+    if let Some(code) = ide_lib::file_types_command() {
+        std::process::exit(code);
+    }
     // `--help` / `--version`: printed, no window.
     if let Some(code) = ide_lib::cli_info() {
         std::process::exit(code);

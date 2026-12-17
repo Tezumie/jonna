@@ -3,6 +3,21 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.17
+
+Windows knows the app as an editor.
+
+- **Right-click a file → Open with lists it**, with an icon per file type, for more than a
+  hundred code and text types. To always open a type here: Open with → Choose another app,
+  pick it, then Always. It never makes itself the default.
+- **A double-clicked file opens in the window you already have open.** Folders open as a
+  workspace.
+- **"Open with …" in the right-click menu** of files, folders and the space inside a folder
+  (on Windows 11 under Show more options).
+- It is registered for Settings → Apps → Default apps too; Windows may show it there only
+  after you next sign in.
+- Uninstalling takes all of it out again.
+
 ## 0.1.16
 
 Start a project from a chat with no folder open.
