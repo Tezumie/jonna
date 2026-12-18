@@ -94,6 +94,12 @@ The pinned Node.js for extensions' code (D267): the version and each platform's 
 SHA-256, `ext_node_status` (the downloaded program, if any) and `ext_node_install` (downloaded
 from nodejs.org through `acp_agents::install_into` into `<data>/runtimes/node/<version>/`).
 
+## power.rs
+
+Keeping the computer awake (D476): `set(on)` / `is_on()`, one switch for the program. Windows:
+`SetThreadExecutionState` on a thread of its own; macOS: `caffeinate`; Linux: `systemd-inhibit`.
+Commands: `keep_awake_set`, `keep_awake_get` (desktop build only).
+
 ## speech/
 
 Dictation without a key (D384): Whisper on the CPU with candle (pure Rust). `mod.rs`: the

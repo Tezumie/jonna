@@ -404,6 +404,8 @@
     "allow-debug-list-processes",
     "allow-debug-find-browser",
     "allow-debug-set-pane-port",
+    "allow-keep-awake-set",
+    "allow-keep-awake-get",
     "allow-ai-list-models",
     "allow-ai-model-details",
     "allow-ai-chat",

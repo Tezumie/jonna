@@ -375,6 +375,8 @@ const COMMANDS: &[&str] = &[
     "debug_list_processes",
     "debug_find_browser",
     "debug_set_pane_port",
+    "keep_awake_set",
+    "keep_awake_get",
     "ai_list_models",
     "ai_model_details",
     "ai_chat",

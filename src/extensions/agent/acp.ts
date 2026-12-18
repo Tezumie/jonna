@@ -34,7 +34,7 @@ import {
 import { mcpIpc } from "../../core/ipc/system";
 import type { Disposable } from "../../core/lifecycle/index";
 import { ideMcpServer, isIdeToolRequest, mcpAgentAccess } from "../../core/mcp/agentAccess";
-import { pathKey, samePath } from "../../core/paths/index";
+import { pathKey, relativePath, samePath } from "../../core/paths/index";
 import { product } from "../../core/product";
 import { effect } from "../../core/reactive/index";
 import {
@@ -49,6 +49,7 @@ import { TurnWatch } from "./acpChanges";
 import { AgentReviews } from "./acpReviews";
 import { rememberSettings } from "./acpSettingsCache";
 import { agentHost } from "./agentHost";
+import { backgroundProcesses } from "./backgroundProcesses";
 import { isThisWorkspace } from "./chatWorkspace";
 import { registerSlashSource } from "./composerExtras";
 import { newId } from "./ids";
@@ -107,6 +108,14 @@ interface Terminal {
 }
 
 /** One running external agent bound to one IDE session. */
+/** How long an agent's own terminal runs before it shows among the chat's background commands. */
+const LISTED_AFTER_MS = 8000;
+
+/** `dir` as the background list names a folder: relative to the agent's root ("." the root). */
+function relativeLabel(dir: string, root: string | null): string {
+  return (root && relativePath(root, dir)) || ".";
+}
+
 export class AcpBackend {
   private process: StdioProcess | undefined;
   private client: AcpClient | undefined;
@@ -412,10 +421,13 @@ export class AcpBackend {
         }
         // In the chat's private folder unless it names another (which must be inside it, D208).
         const dir = cwd ?? (this.scratch ? this.root : null);
+        // Who else reads its output: the chat's background list, once it's there (below).
+        const followers = new Set<(chunk: string) => void>();
         term.done = execIpc
           .run(id, line, { ...(dir && { cwd: dir }), timeoutMs: 3_600_000 }, (chunk) => {
             term.output = (term.output + chunk).slice(-term.limit);
             if (this.lastTool) s.outputs.set(this.lastTool.id, term.output);
+            for (const follow of followers) follow(chunk);
             this.bump();
           })
           .then((r) => {
@@ -423,6 +435,30 @@ export class AcpBackend {
             return r;
           });
         this.terminals.set(id, term);
+        // Still running after a while (a server, a watcher): it joins the chat's background
+        // commands (D476), where the user sees it, reads its output and can stop it, as with the
+        // IDE's own agent's. Short commands never show there.
+        const listed = setTimeout(() => {
+          if (term.result || !this.terminals.has(id)) return;
+          try {
+            backgroundProcesses.startWith(
+              s.id,
+              line,
+              dir ? relativeLabel(dir, this.root) : ".",
+              () => ({
+                run: (onChunk) => {
+                  if (term.output) onChunk(term.output);
+                  followers.add(onChunk);
+                  return term.done;
+                },
+                cancel: () => execIpc.cancel(id).catch(() => {}),
+              }),
+            );
+          } catch {
+            // The chat's limit of running commands: it runs on unlisted.
+          }
+        }, LISTED_AFTER_MS);
+        void term.done.finally(() => clearTimeout(listed));
         return id;
       },
       terminalOutput: (id) => {

@@ -33,7 +33,7 @@ export function noFolderNote(privateFolder: string | null): string {
 
 /** What an external agent is told with each message, beside the IDE's state. */
 export function ideToolsNote(): string {
-  return `You are running inside ${product.nameShort}, an IDE: show the user things there with the tools of its MCP server "${product.nameShort}" (editor.openFile opens a file, agent.openFolder a folder; ide_find_commands finds more), not with the system's own "open" or start command, which may open another program. Don't change your own session's directory or project to follow the user to a folder: that can leave the IDE's tools behind and changes nothing they see.`;
+  return `You are running inside ${product.nameShort}, an IDE: show the user things there with the tools of its MCP server "${product.nameShort}" (editor.openFile opens a file, agent.openFolder a folder; ide_find_commands finds more), not with the system's own "open" or start command, which may open another program. Don't change your own session's directory or project to follow the user to a folder: that can leave the IDE's tools behind and changes nothing they see. What should keep running after your turn (a server, a watcher) goes in a terminal the user can see and stop, terminal.start { command }, never a hidden or detached process; to keep the computer awake, system.keepAwake { on }.`;
 }
 
 /** `path` as given by an agent, made a whole local path ("~/x" is in the home folder). */

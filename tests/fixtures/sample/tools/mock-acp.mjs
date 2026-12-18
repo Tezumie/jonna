@@ -492,6 +492,21 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       },
     });
   }
+  // D476: a terminal of its own that keeps running shows among the chat's background commands.
+  if (said("long terminal check")) {
+    const made = await request("terminal/create", {
+      sessionId,
+      command: process.platform === "win32" ? "ping -n 90 127.0.0.1" : "sleep 90",
+    });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: {
+        type: "text",
+        text: `Terminal: ${(made?.result?.terminalId ?? made?.terminalId) ? "started" : "none"}`,
+      },
+    });
+    return send({ id, result: { stopReason: "end_turn" } });
+  }
   if (said("scratch check")) {
     const cwd = process.cwd();
     const inside = `${cwd}/scratch-note.txt`;

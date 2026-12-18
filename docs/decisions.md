@@ -69,6 +69,7 @@ unless noted.
 | · Agent first: the chat is the window by default, files open to its right, the header toggles name what they show | D473 |
 | · A chat with no folder open has a folder of its own to work in | D474 |
 | · The side bar's own color is the default | D475 |
+| · What an agent leaves running is visible: keep awake as a command, external agents' terminals listed | D476 |
 
 ## Seeded from PLAN §19
 
@@ -17196,3 +17197,40 @@ edits on with a chat's folder (the test ran with edits applied).
 that fills the window, a side bar set apart reads as the list it is. Its fields take the side
 bar's color either way (D473). A profile that set `matching` keeps it; those who never chose see
 the change.
+
+## D476 — What an agent leaves running is visible
+
+**Why:** asked to "make a background task to keep the PC awake", an agent wrote a script and
+started it hidden and detached. It worked, and nothing in the chat showed it: the background
+commands strip lists what the IDE started, and that process was Windows' alone, running on after
+the chat. Other agent programs own what they start (listed, readable, stoppable, gone with the
+session). Three changes, the owner leaving the call to the agent:
+
+- **Agents are told.** The IDE's agent (both prompts): what should keep running goes through
+  run_command with `background: true`, never hidden or detached. External agents (the note sent
+  with their messages): a terminal the user can see, `terminal.start`. Both: `system.keepAwake`
+  for keeping the computer awake.
+- **`system.keepAwake { on, minutes }`**: one switch for the program (Rust `power.rs`). Windows:
+  `SetThreadExecutionState` (system and display) on a thread that waits to be told to stop, since
+  the state belongs to the thread that set it. macOS: `caffeinate -dis`; Linux: `systemd-inhibit`,
+  each a child that is killed to stop. No `on` toggles; `minutes` turns it off by itself; it ends
+  with the program. The status bar shows "Awake" while on, and a click lets the computer sleep.
+  State: `ide://system/keepAwake`. A core command, so external agents see it as a tool. No new
+  dependency (the `windows` crate gains the `Win32_System_Power` feature).
+- **External agents' own terminals** (ACP `terminal/create`) that still run after 8 seconds join
+  the chat's background commands: listed in the strip and `agent.listProcesses`, their output
+  readable, Stop ends them. Short commands never show there.
+
+**What this doesn't reach:** an agent that runs commands inside its own process (Claude Code's
+and OpenCode's adapters do, without asking the client for a terminal) and starts something
+detached there. The IDE never sees that process; only the instruction covers it.
+
+**Considered:** keep awake only while a chat is working, as some programs do. The request was
+for a task that outlives the turn ("keep my PC awake"), so it's a switch with an optional limit;
+tying it to running chats can be added on top.
+
+**Tested:** `tests/scripts/keep-awake-d476.jsonc` (on with a limit, the status bar item, toggle
+off; a mock external agent's long terminal listed and stopped), the Rust unit test on Windows.
+
+**Not seen:** macOS and Linux (`caffeinate`, `systemd-inhibit` not run); that the computer
+really stays awake past its sleep time (the call succeeds; nobody waited 15 minutes).

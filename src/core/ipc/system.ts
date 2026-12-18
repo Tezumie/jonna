@@ -430,3 +430,14 @@ export const wslIpc = {
   /** The distribution's home folder as a Windows path (\\wsl.localhost\<distro>\home\me). */
   home: (distro: string): Promise<string> => call<string>("wsl_home", { distro }),
 };
+
+// Keeping the computer awake (D476, Rust: src-tauri/src/power.rs). The desktop program only.
+export const powerIpc = {
+  /** Turns it on or off; resolves with what it is now. */
+  setKeepAwake: (on: boolean): Promise<boolean> =>
+    isDesktopShell()
+      ? call<boolean>("keep_awake_set", { on })
+      : Promise.reject(new Error("Keeping the computer awake needs the desktop program.")),
+  keepAwake: (): Promise<boolean> =>
+    isDesktopShell() ? call<boolean>("keep_awake_get") : Promise.resolve(false),
+};

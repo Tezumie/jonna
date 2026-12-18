@@ -4730,3 +4730,13 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
 5. Ask for a project ("make a folder on my desktop for a site and open it"): it opens there as
    before, and the chat's tools work in that folder from then on.
 6. Delete the chat: its folder is gone from the app's data.
+
+## D476 — Keep awake, and what agents leave running
+
+1. Command palette > Keep computer awake: "Awake" shows in the status bar; leave the computer
+   past its sleep time and it stays on. Click the item: it's gone and the computer sleeps again.
+2. Ask the agent "keep my PC awake for an hour": it turns it on (no script, no hidden process),
+   and the tooltip says until when.
+3. Ask the IDE's agent to start a dev server: it's in the chat's background commands, with Stop.
+4. An external agent that uses the IDE's terminals, with a command that runs longer than a few
+   seconds: it joins the background commands, and Stop ends it.

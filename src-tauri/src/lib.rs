@@ -49,6 +49,8 @@ mod job;
 mod lsp;
 mod mcp;
 mod node_runtime;
+#[cfg(feature = "desktop")]
+mod power;
 mod pty;
 mod remote;
 #[cfg(feature = "desktop")]
@@ -512,6 +514,8 @@ macro_rules! all_commands {
                 ipc::settings::attachment_save,
                 ipc::settings::profile_open,
                 ipc::process::debug_set_pane_port,
+                ipc::process::keep_awake_set,
+                ipc::process::keep_awake_get,
                 ipc::agent::attach_pick,
                 ipc::agent::dropped_list,
                 ipc::agent::dropped_read,

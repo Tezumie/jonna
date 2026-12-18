@@ -632,6 +632,8 @@ reload. It can also enter a worktree that already exists.
   a place makes or opens a folder itself, or shows a folder card ("Where should this project
   live?"): it creates or opens the folder (in `agent.projectsFolder`, by default Projects in your
   home folder). A folder the IDE makes this way is trusted.
+- **Keep the computer awake:** ask the agent, or run **Keep computer awake** from the command
+  palette. The status bar shows **Awake** while it's on; click it to let the computer sleep.
 - Transcripts and checkpoints are saved in the app's data folder.
 
 ## Pull requests from a chat

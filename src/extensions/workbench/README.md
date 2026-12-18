@@ -13,6 +13,8 @@ workspace, `ide://layout` and `ide://perf`.
 - `statusBarCommands.ts` — `workbench.toggleStatusBar` (`workbench.statusBar.visible`),
   `statusBar.setItemHidden` (`workbench.statusBar.hidden`, the status bar's right-click menu,
   D383), `ide://statusbar`.
+- `keepAwake.ts` — `system.keepAwake { on, minutes }` (D476), its status bar item and
+  `ide://system/keepAwake`.
 - `appearance.ts` — `window.autoDetectColorScheme` (D279: `workbench.preferredDarkColorTheme` /
   `preferredLightColorTheme` follow the system's mode), `ui.setTheme`, `ui.toggleTheme`, `ui.selectColorTheme`, `ui.setDensity`,
   `ui.setPanelStyle` (they write the `workbench.*` settings; `workbench.colorTheme` is the one theme

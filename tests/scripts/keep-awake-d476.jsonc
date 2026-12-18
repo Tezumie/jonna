@@ -1,0 +1,64 @@
+// D476: system.keepAwake keeps the computer awake and says so in the status bar; an external
+// agent's own terminal that keeps running joins the chat's background commands, where it can be
+// stopped.
+{
+  "name": "keep-awake-d476",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    // ---- Keep awake: on with a limit, shown, off ----
+    { "state": "ide://system/keepAwake", "expect": { "on": false, "until": null } },
+    {
+      "run": "system.keepAwake",
+      "input": { "on": true, "minutes": 30 },
+      "expect": { "on": true, "until": { "$exists": true } }
+    },
+    { "state": "ide://system/keepAwake", "expect": { "on": true } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".statusbar-item[data-id='system.keepAwake']", "html": 600 },
+      "expect": [{ "html": { "$contains": "Awake" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "inline": true }, "print": false },
+    // No `on`: toggles.
+    { "run": "system.keepAwake", "expect": { "on": false, "until": null } },
+    { "state": "ide://system/keepAwake", "expect": { "on": false } },
+    // ---- An external agent's long-running terminal is listed, and stops from there ----
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Mock agent": { "command": "node", "args": ["${workspaceFolder}/tools/mock-acp.mjs"] }
+        }
+      }
+    },
+    { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Mock agent" },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "long terminal check", "wait": true },
+      "expect": { "answer": { "$contains": "Terminal: started" } },
+      "timeoutMs": 30000
+    },
+    {
+      "run": "agent.listProcesses",
+      "save": "bg",
+      "expect": { "processes": [{ "status": "running" }] },
+      "timeoutMs": 20000
+    },
+    // The chat's strip shows it.
+    { "run": "workbench.screenshot", "input": { "inline": true }, "print": false },
+    { "run": "agent.killProcess", "input": { "id": "bg1" } },
+    {
+      "run": "agent.listProcesses",
+      "expect": { "processes": [{ "status": "killed" }] },
+      "timeoutMs": 10000
+    }
+  ]
+}

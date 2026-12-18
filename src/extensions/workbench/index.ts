@@ -36,6 +36,7 @@ import {
   registerFollowRenames,
 } from "./followRenames";
 import { registerIconThemes } from "./iconThemes";
+import { registerKeepAwake } from "./keepAwake";
 import { registerLayoutCommands } from "./layoutCommands";
 import { layoutTree } from "./layoutState";
 import { registerManageMenu } from "./manageMenu";
@@ -151,6 +152,7 @@ export function createWorkbenchExtension(
       registerTabOptions(sub, services);
       registerRegionCommands(sub, services, workbench);
       registerAppearance(sub, services);
+      registerKeepAwake(sub, services);
       registerIconThemes(sub, services);
       registerProductIconThemes(sub, services);
       registerManageMenu(sub, services);

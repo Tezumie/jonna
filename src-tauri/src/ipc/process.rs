@@ -609,6 +609,19 @@ pub async fn debug_find_browser(kind: String) -> Result<Option<String>> {
     .map_err(|e| crate::error::Error::Exec(e.to_string()))
 }
 
+/// Keeps the computer awake, or lets it sleep again (D476); returns what it is now.
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub async fn keep_awake_set(on: bool) -> Result<bool> {
+    crate::power::set(on)
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub async fn keep_awake_get() -> Result<bool> {
+    Ok(crate::power::is_on())
+}
+
 /// The browser pane's debugging port for the next start (WebView2 only; 0 turns it off, D204).
 #[cfg(feature = "desktop")]
 #[tauri::command]
