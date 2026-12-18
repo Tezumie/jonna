@@ -241,8 +241,8 @@ switches these in one menu:
   **connected**, where the active tab joins the editor under it, on a strip of another shade.
 - **Density** (`workbench.density`): compact, default or comfortable row, tab and control
   heights.
-- **Side bar color** (`workbench.sideBarColor`): the panels' color, or the theme's own side bar
-  color.
+- **Side bar color** (`workbench.sideBarColor`): the theme's own side bar color (the default),
+  or the panels' color.
 - Dark or light theme.
 
 | Setting | Default | Description |
@@ -250,7 +250,7 @@ switches these in one menu:
 | `workbench.panels` | `flush` | `flush` or `floating` panels |
 | `workbench.tabStyle` | `rounded` | `rounded`, `classic` or `connected` |
 | `workbench.density` | `default` | `compact`, `default` or `comfortable` |
-| `workbench.sideBarColor` | `matching` | `matching` the panels, or `distinct` |
+| `workbench.sideBarColor` | `distinct` | `matching` the panels, or `distinct` |
 | `workbench.scrollbarSize` | `10` | Width of scrollbars outside the editor and terminal, in pixels |
 
 Color, file icon and product icon themes are on

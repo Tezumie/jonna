@@ -5,6 +5,8 @@
   "name": "panels-sidebar-m7-29",
   "steps": [
     { "run": "settings.set", "input": { "key": "workbench.colorTheme", "value": "Claude Dark" } },
+    // "distinct" is the default since D475: the matching look is set here to test it.
+    { "run": "ui.setSideBarColor", "input": { "color": "matching" } },
     { "wait": 800 },
     // Flush: the panels' color (Claude Dark's editor, #191919).
     {

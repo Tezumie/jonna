@@ -217,7 +217,7 @@ layout toggles. Each is also a setting on the **Appearance** page of Settings.
 |---|---|---|
 | `workbench.density` | `"default"` | Row, tab and control heights: `compact`, `default` or `comfortable` (also the gear → **Layout density**) |
 | `workbench.panels` | `"flush"` | `flush`: one shell color with 1px dividers. `floating`: panels as cards with gaps |
-| `workbench.sideBarColor` | `"matching"` | `matching` the panels, or `distinct`: the color theme's own side bar color, with either panel style |
+| `workbench.sideBarColor` | `"distinct"` | `matching` the panels, or `distinct`: the color theme's own side bar color, with either panel style |
 | `workbench.tabStyle` | `"rounded"` | `rounded`; `classic` square tabs with the accent along the active one's top; `connected`, where the active tab joins the editor under a strip of another color |
 | `workbench.scrollbarSize` | `10` | Width in pixels of scrollbars outside the editor and terminal |
 | `window.zoomLevel` | `0` | Zoom of the whole window: each step is 20 % (Ctrl+= / Ctrl+-, Ctrl+Numpad0 resets) |

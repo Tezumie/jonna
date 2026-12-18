@@ -68,6 +68,7 @@ unless noted.
 | · Viewers for the files that had none: PDF, large media, 3D, diagrams, databases, tables, documents, more images and archives | D472 |
 | · Agent first: the chat is the window by default, files open to its right, the header toggles name what they show | D473 |
 | · A chat with no folder open has a folder of its own to work in | D474 |
+| · The side bar's own color is the default | D475 |
 
 ## Seeded from PLAN §19
 
@@ -17187,3 +17188,11 @@ Rust unit test for `in_chat_folder`, and `acp-m7-6` for external agents.
 **Not seen:** macOS and Linux; a remote window; project memory, hooks, the code index and
 worktrees, which still need a real folder; search in a chat's folder through the model; Review
 edits on with a chat's folder (the test ran with edits applied).
+
+## D475 — The side bar's own color is the default
+
+`workbench.sideBarColor` defaults to `distinct` (the color theme's side bar color) instead of
+`matching` (D275). The owner's choice for the agent-first look: with the chats list beside a chat
+that fills the window, a side bar set apart reads as the list it is. Its fields take the side
+bar's color either way (D473). A profile that set `matching` keeps it; those who never chose see
+the change.

@@ -34,7 +34,7 @@ export class ThemeService implements Disposable {
   readonly theme: Signal<ThemeKind> = signal<ThemeKind>("dark");
   readonly density: Signal<Density> = signal<Density>("default");
   readonly panels: Signal<PanelStyle> = signal<PanelStyle>("flush");
-  readonly sideBar: Signal<SideBarColor> = signal<SideBarColor>("matching");
+  readonly sideBar: Signal<SideBarColor> = signal<SideBarColor>("distinct");
   readonly tabs: Signal<TabStyle> = signal<TabStyle>("rounded");
   private readonly store = new DisposableStore();
   private readonly changed = this.store.add(new Emitter<void>());

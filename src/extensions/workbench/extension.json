@@ -489,9 +489,9 @@
           "The panels' color, like the editors and the bottom panel",
           "The color theme's side bar color, set apart from the panels"
         ],
-        "default": "matching",
+        "default": "distinct",
         "title": "Side bar color",
-        "description": "The side bar's color, with flush or floating panels: matching the panels, or the color theme's own side bar color.",
+        "description": "The side bar's color, with flush or floating panels: the color theme's own side bar color (distinct, the default), or matching the panels.",
         "order": 3.2
       },
       "workbench.tabStyle": {

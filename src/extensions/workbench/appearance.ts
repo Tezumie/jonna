@@ -166,7 +166,7 @@ export function registerAppearance(sub: DisposableStore, services: WorkbenchServ
     id: "ui.setSideBarColor",
     title: "Set side bar color",
     description:
-      "The side bar's color in flush and floating panels: matching (the panels' color, the default) or distinct (the color theme's side bar color, set apart from the editors).",
+      "The side bar's color in flush and floating panels: distinct (the color theme's side bar color, set apart from the editors; the default) or matching (the panels' color).",
     input: s.object({ color: s.enum(SIDE_BAR_COLORS) }),
     effects: [],
     run: ({ color }) => write("workbench.sideBarColor", color as SideBarColor),
