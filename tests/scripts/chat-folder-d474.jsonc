@@ -1,0 +1,62 @@
+// D474: a chat with no folder open has a folder of its own to work in. The IDE's own agent writes
+// a file there, reads it back with a command, lists the folder and saves a screenshot; the file
+// then opens in an editor, and the chat's details show where its files are.
+{
+  "name": "chat-folder-d474",
+  "startLayout": "agent",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    { "run": "workspace.closeFolder", "expect": { "closed": true }, "timeoutMs": 20000 },
+    { "run": "agent.newSession" },
+    { "run": "agent.selectModel", "input": { "model": "ollama/mock-coder:1b" } },
+    {
+      "run": "agent.send",
+      "input": { "message": "d474 chat folder", "wait": true },
+      "expect": {
+        "error": null,
+        "answer": { "$contains": "Chat folder: ran=yes/listed=yes/shot=saved" }
+      },
+      "timeoutMs": 90000
+    },
+    // ---- The chat's folder, and the file in it opens like any file ----
+    {
+      "run": "agent.chatFolder",
+      "save": "own",
+      "expect": { "folder": { "$contains": "scratch" } }
+    },
+    {
+      "run": "editor.openFile",
+      "input": { "path": "${own.folder}/notes/hello.txt" },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".monaco-editor .view-lines", "html": 2000 },
+      "expect": [{ "html": { "$contains": "d474-hello" } }],
+      "timeoutMs": 8000
+    },
+    // The file opened to the chat's right (the agent layout, D473).
+    {
+      "state": "ide://layout",
+      "expect": {
+        "groups": [{ "tabs": [{ "viewType": "agent" }] }, { "tabs": [{ "viewType": "editor" }] }]
+      },
+      "timeoutMs": 8000
+    },
+    // ---- The details panel says where the chat's files are ----
+    { "run": "agent.toggleDetails", "input": { "show": true } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": "[data-action='chatFolder']", "html": 1200 },
+      "expect": [{ "html": { "$contains": "This chat's files" } }],
+      "timeoutMs": 8000
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "inline": true }, "print": false }
+  ]
+}

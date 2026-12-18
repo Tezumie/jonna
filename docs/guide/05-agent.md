@@ -626,7 +626,9 @@ reload. It can also enter a worktree that already exists.
 - **A chat started with no folder open** is listed under **No folder** once a folder is open.
   Opened, it offers **Continue here**, which makes it one of this folder's chats (also
   **Continue in this folder** in the list's right-click menu).
-- **No folder open:** the chat just starts; nothing asks where to work first. An agent that needs
+- **No folder open:** the chat just starts; nothing asks where to work first. It has a folder of
+  its own to work in: the agent can write files, run commands and save screenshots there, and
+  open what it made beside the chat. **This chat's files** in the details panel shows the folder. An agent that needs
   a place makes or opens a folder itself, or shows a folder card ("Where should this project
   live?"): it creates or opens the folder (in `agent.projectsFolder`, by default Projects in your
   home folder). A folder the IDE makes this way is trusted.

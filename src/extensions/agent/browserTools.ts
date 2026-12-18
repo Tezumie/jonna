@@ -319,7 +319,8 @@ export const SCREENSHOT_TOOL: AgentTool = {
       },
       save: {
         type: "boolean",
-        description: "Also save it as a file in the workspace (default false)",
+        description:
+          "Also save it as a file in the workspace (with no folder open: in this chat's own folder) (default false)",
       },
       view: {
         type: "string",

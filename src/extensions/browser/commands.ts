@@ -8,6 +8,7 @@
 import { coordinateFrame } from "../../core/agent/browserInput";
 import { browserIpc } from "../../core/ipc/browser";
 import { s } from "../../core/schema/index";
+import { chatFolderFor } from "../../workbench/chatFolder";
 import { base64, cropShot, MODEL_MAX_SIDE, type Shot, saveShot } from "../../workbench/screenshot";
 import type { WorkbenchServices } from "../../workbench/services";
 import { viewportFor } from "./devices";
@@ -88,7 +89,7 @@ export function registerDevtoolsCommands(
     }),
     effects: ["read"],
     agent: "discoverable",
-    run: async ({ tab, save, open, inline, region, scale, ifShown }) => {
+    run: async ({ tab, save, open, inline, region, scale, ifShown }, ctx) => {
       const view = pageTarget(tab);
       if (ifShown && "onScreen" in view && !view.onScreen)
         throw new Error("The page isn't on screen.");
@@ -131,10 +132,13 @@ export function registerDevtoolsCommands(
             f.height * k,
           );
       } else shot = await view.capture();
-      const root = host.services.workspace.root.peek();
+      // No folder open: an agent's screenshot goes in its chat's own folder (D474).
+      const open0 = host.services.workspace.root.peek();
+      const own = open0 ? null : await chatFolderFor(host.services, ctx.caller);
+      const root = open0 ?? own;
       let path: string | null = null;
       if ((save ?? !inline) && root) {
-        path = await saveShot(root, "page", shot);
+        path = await saveShot(root, "page", shot, !!own);
         if (open) host.run("editor.openFile", { path });
       }
       return {

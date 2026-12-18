@@ -34,7 +34,35 @@ export function helperEnvOf(session: string): Record<string, string> {
   return roots.get(session)?.env ?? {};
 }
 
-/** The folder chat `session`'s tools work in: its worktree, else the window's open folder. */
+/**
+ * Chats' own folders (D474): where a chat works while the window has no folder open, made in app
+ * data the first time it's needed (`chatFolder.ts`). Kept by chat id; used only with no folder open.
+ */
+const chatFolders = new Map<string, string>();
+
+export function setChatFolder(session: string, folder: string): void {
+  chatFolders.set(session, folder);
+}
+
+/** The chat's own folder when that is where it works now: no folder open, and it has one. */
+export function chatFolderOf(services: WorkbenchServices, session: string): string | undefined {
+  return services.workspace.root.peek() ? undefined : chatFolders.get(session);
+}
+
+/**
+ * The folder the chat's tools stay in when it isn't the window's: a headless helper's worktree,
+ * or the chat's own folder with no folder open. Paths are named and judged relative to it.
+ */
+export function ownRootOf(services: WorkbenchServices, session: string): string | undefined {
+  return roots.get(session)?.folder ?? chatFolderOf(services, session);
+}
+
+/**
+ * The folder chat `session`'s tools work in: its worktree, else the window's open folder, else
+ * (nothing open) the chat's own folder.
+ */
 export function toolRootFor(services: WorkbenchServices, session: string): string | null {
-  return roots.get(session)?.folder ?? services.workspace.root.peek();
+  return (
+    roots.get(session)?.folder ?? services.workspace.root.peek() ?? chatFolders.get(session) ?? null
+  );
 }

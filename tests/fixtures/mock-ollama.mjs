@@ -227,6 +227,34 @@ const dataFolder = JSON.parse(
 ).dataFolderName;
 
 /**
+ * D474 (chat-folder-d474.jsonc): the IDE's own agent in a chat with no folder open works in the
+ * chat's own folder: it writes a file, reads it back with a command, lists the folder and saves a
+ * screenshot there. null: not this.
+ */
+function d474Scripted(messages, user, last) {
+  if (!user.includes("d474 chat folder")) return null;
+  const tool = last.role === "tool" ? last.tool_name : null;
+  const result = (name) =>
+    messages
+      .filter((m) => m.role === "tool" && m.tool_name === name)
+      .map((m) => String(m.content))
+      .join("\n");
+  if (!tool)
+    return {
+      tool: { name: "write_file", arguments: { path: "notes/hello.txt", content: "d474-hello\n" } },
+    };
+  if (tool === "write_file")
+    return { tool: { name: "run_command", arguments: { command: "cat notes/hello.txt" } } };
+  if (tool === "run_command") return { tool: { name: "list_dir", arguments: {} } };
+  if (tool === "list_dir")
+    return { tool: { name: "screenshot", arguments: { target: "ide", save: true } } };
+  const saved = /saved to (\S+\.png)/i.exec(result("screenshot"))?.[1] ?? "";
+  return {
+    text: `Chat folder: ran=${result("run_command").includes("d474-hello") ? "yes" : "no"}/listed=${result("list_dir").includes("notes") ? "yes" : "no"}/shot=${saved ? "saved" : "none"}`,
+  };
+}
+
+/**
  * D221 (agent-skills-m7-7.jsonc): skills offered with a read's result, a user skill's
  * pre-approved command, a forked skill and its subagent, a disallowed read, the editor's
  * selection through get_state, a skill written into the user folder from outside. Every prompt
@@ -2165,6 +2193,8 @@ function scripted(messages) {
   const user = lastUser(messages);
   // Editor features (D106): Edit with AI, and completions.
   const system = messages[0]?.role === "system" ? messages[0].content : "";
+  const chatFolder = d474Scripted(messages, user, last);
+  if (chatFolder) return chatFolder;
   const skills221 = skills221Scripted(user, last);
   if (skills221) return skills221;
   const agentA = agentAScripted(user, last);

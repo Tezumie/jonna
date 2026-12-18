@@ -117,17 +117,26 @@ export function base64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Saves under `<folder>/<workspace folder name>/screenshots/` and returns the path. */
-export async function saveShot(root: string, name: string, shot: Shot): Promise<string> {
+/**
+ * Saves under `<folder>/<workspace folder name>/screenshots/` and returns the path. `plain`: the
+ * folder is a chat's own (D474), not a project: `<folder>/screenshots/`, and no .gitignore.
+ */
+export async function saveShot(
+  root: string,
+  name: string,
+  shot: Shot,
+  plain = false,
+): Promise<string> {
   const sep = root.includes("\\") && !root.includes("/") ? "\\" : "/";
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "_").slice(0, 19);
   const path = [
     root.replace(/[\\/]+$/, ""),
-    workspaceFolderName(),
+    ...(plain ? [] : [workspaceFolderName()]),
     "screenshots",
     `${name}-${stamp}.png`,
   ].join(sep);
   await fsIpc.write(path, shot.png, "screenshot");
+  if (plain) return path;
   // Kept out of git, as the debug browser's profile is: screenshots of the IDE aren't the
   // project's changes (they showed up in Source control and its counts).
   const ignore = `${path.slice(0, path.lastIndexOf(sep))}${sep}.gitignore`;

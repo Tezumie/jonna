@@ -11,7 +11,7 @@ import { relativePath } from "../../core/paths/index";
 import type { WorkbenchServices } from "../../workbench/services";
 import { type Changeset, readDiskForAgent } from "./changeset";
 import { agentFolders } from "./ignore";
-import { helperRootOf } from "./toolRoots";
+import { ownRootOf } from "./toolRoots";
 
 /** The most recently read files looked at each time (each costs a stat, rarely a read). */
 const CHECKED_FILES = 50;
@@ -45,7 +45,7 @@ async function check(
   session: string,
 ): Promise<string | null> {
   const name = (abs: string) => {
-    const worktree = helperRootOf(session);
+    const worktree = ownRootOf(services, session);
     if (worktree) return relativePath(worktree, abs);
     return relativeInFolders(agentFolders(services), abs) || abs;
   };

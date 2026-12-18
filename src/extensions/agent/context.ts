@@ -14,6 +14,7 @@ import { memoryFor } from "./memory";
 import { repoMapFor } from "./repoMap";
 import { rulesFor } from "./rules";
 import { disabledSkills, skillsFor } from "./skills";
+import { chatFolderOf } from "./toolRoots";
 
 async function readSmall(path: string, limit: number): Promise<string | null> {
   try {
@@ -29,11 +30,20 @@ async function readSmall(path: string, limit: number): Promise<string | null> {
  * multi-root workspace's folders (D251), each with its name and path, the first named as the one
  * relative paths and commands default to.
  */
-export function workspaceLine(services: WorkbenchServices): string {
+export function workspaceLine(services: WorkbenchServices, session?: string): string {
   const { workspace } = services;
   const root = workspace.root.peek();
-  if (!root)
-    return "No folder is open. When the user wants a project, files, or a folder opened, run the IDE command agent.openFolder { path, create } (call_command): it opens the folder here and this chat moves into it. If they didn't say where, pick a sensible place, or run agent.askForFolder to let them choose.";
+  if (!root) {
+    const own = session ? chatFolderOf(services, session) : undefined;
+    return [
+      "No folder is open.",
+      own &&
+        `This chat has a folder of its own, ${own}: your file tools and commands work there, so use it freely for what the chat itself needs (notes, a quick script, a download, a screenshot, a small file the user asked for). The user can open it from the chat; show them a file with editor.openFile.`,
+      "When the user wants a project, or files somewhere of theirs, run the IDE command agent.openFolder { path, create } (call_command): it opens the folder here and this chat moves into it. If they didn't say where, pick a sensible place, or run agent.askForFolder to let them choose.",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
   const folders = workspace.folders.peek();
   if (folders.length <= 1) return `The open folder is ${root}.`;
   const list = folders
@@ -88,7 +98,7 @@ function smallModelGuide(services: WorkbenchServices): string {
 
 export async function systemPrompt(
   services: WorkbenchServices,
-  options: { small?: boolean } = {},
+  options: { small?: boolean; session?: string } = {},
 ): Promise<string> {
   const root = services.workspace.root.peek();
   const parts: string[] = [];
@@ -100,7 +110,7 @@ export async function systemPrompt(
         : "Linux";
   if (options.small) {
     parts.push(
-      `You are a coding agent inside ${product.nameLong}, an IDE. ${workspaceLine(services)} OS: ${os}. Today is ${new Date().toISOString().slice(0, 10)}.`,
+      `You are a coding agent inside ${product.nameLong}, an IDE. ${workspaceLine(services, options.session)} OS: ${os}. Today is ${new Date().toISOString().slice(0, 10)}.`,
       smallModelGuide(services),
     );
     const memory = await memoryFor(services)
@@ -121,7 +131,7 @@ export async function systemPrompt(
     });
   }
   parts.push(
-    `You are a coding agent inside ${product.nameLong}, an IDE. ${workspaceLine(services)} OS: ${os}. Today is ${new Date().toISOString().slice(0, 10)}.`,
+    `You are a coding agent inside ${product.nameLong}, an IDE. ${workspaceLine(services, options.session)} OS: ${os}. Today is ${new Date().toISOString().slice(0, 10)}.`,
     `How to work:
 - Look before you change: use list_dir, find_files, search and read_file. Paths are relative to the folder.${services.settings.peek<boolean>("agent.explore") === false ? "" : "\n- For broad questions about the code (how something works, where it's used, across many files), use explore: it looks in its own context and returns a short report, keeping this conversation small."}${services.settings.peek<boolean>("agent.parallelToolCalls") === false ? "" : "\n- Calls you make together in one step run at the same time when they only read (read_file, search, find_files, explore, delegate, get_state…): when you need several independent things, ask for all of them in one step rather than one by one. Independent parts of a larger task can go to several subagents (delegate) in the same step: they work in parallel and you get each report. Edits and commands run one at a time, in the order you give them."}
 - Read a file (read_file) before editing it, and copy edit_file's old_string from what you read (without the line numbers). For a new file, or to rewrite a small file completely, use write_file.

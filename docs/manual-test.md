@@ -4718,3 +4718,15 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
 8. Sidebar fields (Search chats, the explorer's filter, Search, Extensions): the panel's color
    with an outline, with a theme whose sidebar differs from the editor and with one that matches.
 9. All of it in a narrow window.
+
+## D474 — A chat's own folder
+
+1. No folder open, the IDE's own agent: "write a short note to notes.txt and show me". It
+   writes the file and opens it beside the chat. "Run a command that lists your folder": it runs.
+2. "Open a page in the browser and save a screenshot": the answer names a file, and it opens.
+3. The chat's details panel > Environment > This chat's files: the folder opens in the file
+   manager, with the note and the screenshot in it.
+4. The same with an external agent (OpenCode, Claude Code).
+5. Ask for a project ("make a folder on my desktop for a site and open it"): it opens there as
+   before, and the chat's tools work in that folder from then on.
+6. Delete the chat: its folder is gone from the app's data.

@@ -55,6 +55,7 @@ import { newId } from "./ids";
 import { mayDeleteFiles } from "./permissions";
 import { askProtectedWrite, askRiskyAccess, protectedTarget, riskyTargets } from "./riskyGuard";
 import type { AgentSession } from "./session";
+import { setChatFolder } from "./toolRoots";
 import { deniedCall, externalCommandCall } from "./unattended";
 import { recordAgentUsage } from "./usageLog";
 
@@ -886,6 +887,7 @@ export class AcpBackend {
         );
     }
     const root = folder ?? (await scratchIpc.dir(this.session.id));
+    if (!folder) setChatFolder(this.session.id, root);
     this.root = root;
     this.scratch = !folder;
     this.stderr = [];

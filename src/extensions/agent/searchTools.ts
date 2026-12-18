@@ -30,7 +30,7 @@ import { effectiveOptions, type SearchQuery, type SearchSettings } from "../sear
 import { readDiskForAgent } from "./changeset";
 import { agentFolders, agentIgnoredRel } from "./ignore";
 import { hiddenInDownloads } from "./riskyGuard";
-import { helperRootOf } from "./toolRoots";
+import { ownRootOf } from "./toolRoots";
 import type { AgentTool, ToolHost } from "./tools";
 
 /** What the tools need from tools.ts: its workspace-confined path helpers. */
@@ -238,7 +238,7 @@ export function searchTool(h: SearchToolHelpers): AgentTool {
 async function runSearch(host: ToolHost, h: SearchToolHelpers, a: GrepArgs): Promise<ToolOutcome> {
   const where = await searchPath(host, h, a.path);
   const include = includeGlobs(a, where);
-  const worktree = helperRootOf(host.session);
+  const worktree = ownRootOf(host.services, host.session);
   const search = (regex: boolean) => {
     const o = {
       query: a.pattern,
@@ -406,7 +406,7 @@ async function globFiles(
   pattern: string,
   base: string,
 ): Promise<{ files: string[]; more: boolean; notes: string[] }> {
-  const worktree = helperRootOf(host.session);
+  const worktree = ownRootOf(host.services, host.session);
   const r = await indexIpc.query("", 50_000, worktree);
   const folders = agentFolders(host.services);
   const first = worktree ?? folders[0]?.path;
@@ -453,7 +453,7 @@ async function fuzzyFiles(
   base: string,
   want: number,
 ): Promise<{ files: string[]; more: boolean; notes: string[] }> {
-  const worktree = helperRootOf(host.session);
+  const worktree = ownRootOf(host.services, host.session);
   // quickOpen.search returns 200 at most; a folder filter asks for that many.
   const ask = Math.min(200, base ? 200 : Math.max(50, want));
   // A headless helper's worktree isn't indexed: Rust walks it for the query.

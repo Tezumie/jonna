@@ -13,6 +13,7 @@ import { effect } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import { showDialog } from "../../ui/Dialog";
 import { applyBaseLayout, chosenStartLayout } from "../../workbench/baseLayout";
+import { chatFolderFor } from "../../workbench/chatFolder";
 import { EventFeed, FEED_SIZE } from "../../workbench/eventFeed";
 import {
   base64,
@@ -212,10 +213,12 @@ export function createWorkbenchExtension(
             const shot = region
               ? await captureRect(region.getBoundingClientRect(), max)
               : await captureWindow(undefined, max);
-            const root = workspace.root.peek();
+            // No folder open: an agent's screenshot goes in its chat's own folder (D474).
+            const own = workspace.root.peek() ? null : await chatFolderFor(services, ctx.caller);
+            const root = workspace.root.peek() ?? own;
             let path: string | null = null;
             if ((save ?? !inline) && root) {
-              path = await saveShot(root, "ide", shot);
+              path = await saveShot(root, "ide", shot, !!own);
               if (open ?? ctx.caller.kind === "user")
                 void dispatcher.execute("editor.openFile", { path }).catch(() => {});
             }

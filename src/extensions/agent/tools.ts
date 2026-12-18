@@ -78,7 +78,7 @@ import { hiddenInDownloads } from "./riskyGuard";
 import { sandboxInfo, sandboxPlanFor } from "./sandboxRun";
 import { findFilesTool, type SearchToolHelpers, searchTool } from "./searchTools";
 import { guardSelection } from "./stateSelection";
-import { helperEnvOf, helperRootOf, toolRootFor } from "./toolRoots";
+import { helperEnvOf, helperRootOf, ownRootOf, toolRootFor } from "./toolRoots";
 
 // Shared helpers of the agent's tools: argument checks, workspace-confined paths, output trimming.
 const ESC = String.fromCharCode(27);
@@ -109,7 +109,7 @@ function root(host: ToolHost): string {
 function resolve(host: ToolHost, path: unknown): string {
   const r = root(host);
   const cleaned = cleanPathArg(str(path, "path"));
-  const worktree = helperRootOf(host.session);
+  const worktree = ownRootOf(host.services, host.session);
   if (worktree) {
     const abs = resolveInRoot(r, cleaned);
     // A headless helper: a path in the main folder (its prompt names that one) means the same
@@ -118,7 +118,12 @@ function resolve(host: ToolHost, path: unknown): string {
       isWithin,
       rebase,
     });
-    if (!inTree) throw new Error(`${String(path)} is outside your worktree (${worktree}).`);
+    if (!inTree)
+      throw new Error(
+        helperRootOf(host.session)
+          ? `${String(path)} is outside your worktree (${worktree}).`
+          : `${String(path)} is outside this chat's folder (${worktree}). No folder is open: work in the chat's folder, or open a folder with agent.openFolder.`,
+      );
     return inTree;
   }
   const abs = sandboxPath(agentFolders(host.services), cleaned);
@@ -131,7 +136,7 @@ function resolve(host: ToolHost, path: unknown): string {
  * patterns were loaded for: its files are judged by their path inside it.
  */
 function ignored(host: ToolHost, abs: string, isDir = false): boolean {
-  const worktree = helperRootOf(host.session);
+  const worktree = ownRootOf(host.services, host.session);
   return worktree
     ? isWithin(worktree, abs) &&
         agentIgnoredInFirst(host.services, relativePath(worktree, abs), isDir)
@@ -165,7 +170,7 @@ export function toolWriteTarget(
 
 /** How a path is named to the model: relative to the worktree, else as the workspace writes it. */
 const rel = (host: ToolHost, abs: string) => {
-  const worktree = helperRootOf(host.session);
+  const worktree = ownRootOf(host.services, host.session);
   if (worktree) return relativePath(worktree, abs) || ".";
   root(host);
   return relativeInFolders(agentFolders(host.services), abs) || ".";
@@ -187,7 +192,7 @@ function extensionTarget(
   const folders = agentFolders(host.services);
   if (inFolders(folders, resolveInFolders(folders, cleaned))) return null;
   // A headless helper's own worktree (or a main-folder path mapped onto it).
-  const worktree = helperRootOf(host.session);
+  const worktree = ownRootOf(host.services, host.session);
   if (worktree && helperPath(resolveInRoot(worktree, cleaned), worktree, r, { isWithin, rebase }))
     return null;
   for (const f of host.services.extensionGate.folders())
@@ -435,7 +440,7 @@ export const IDE_TOOLS: AgentTool[] = [
       // Characters dropped from the start of a huge output (what's kept is saved whole, D311).
       let dropped = 0;
       // A headless helper's commands run in its worktree, with its PORT (as its window's would).
-      const worktree = helperRootOf(host.session);
+      const worktree = ownRootOf(host.services, host.session);
       const ran = await execIpc
         .run(
           itemId,

@@ -973,7 +973,7 @@ From the user's hooks: ${words}`,
         if (session.frozenFor !== frozenKey) session.frozenSystem = null;
         session.frozenFor = frozenKey;
         session.frozenSystem ??= styledPrompt(
-          await systemPrompt(session.services, { small: session.small }),
+          await systemPrompt(session.services, { small: session.small, session: session.id }),
           style,
         );
         // A sub-agent (explore) talks to the same model with its own prompt (D127).

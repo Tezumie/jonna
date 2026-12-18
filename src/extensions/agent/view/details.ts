@@ -433,6 +433,16 @@ export class ChatDetails implements Disposable {
       if (windowHasFolder) setTooltip(r, "This chat was started with no folder open");
       else setTooltip(r, "No folder open · Open one", "workspace.openFolder");
       body.push(r);
+      // With nothing open the chat works in a folder of its own (D474): shown, so what the
+      // agent made there can be found.
+      if (!windowHasFolder) {
+        const own = row("folder-open", "This chat's files", null, { action: "chatFolder" });
+        setTooltip(
+          own,
+          "The chat's own folder: files, screenshots and downloads its agent makes while no folder is open · Show in file manager",
+        );
+        body.push(own);
+      }
     }
     // The workspace's other folders (D251): the agent reads and edits them too.
     for (const f of env.folders) {
@@ -1085,6 +1095,7 @@ ${x.repeat} · next ${describeNext(x.next, now)}`,
       else run("agent.helpers", { helper: id, action: el.dataset.act });
     } else if (a === "url") run("agent.openLink", { url: el.dataset.url });
     else if (a === "openFolder") run("workspace.openFolder", {});
+    else if (a === "chatFolder") run("agent.chatFolder", { session: session.id, reveal: true });
     else if (a === "folder") this.revealFolder(el.dataset.extra !== undefined, el.dataset.path);
     else if (a === "model") this.deps.showModelMenu(el);
     else if (a === "agent") run("agent.editAgent", { name: el.dataset.name });

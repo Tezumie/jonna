@@ -12,11 +12,12 @@ import {
 import { suggestFolderName } from "../../core/agent/projectFolder";
 import { canonicalSlash } from "../../core/agent/slash";
 import { fsIpc } from "../../core/ipc/fs";
-import { appIpc, dialogIpc } from "../../core/ipc/system";
+import { appIpc, dialogIpc, openerIpc } from "../../core/ipc/system";
 import { joinPath, relativePath } from "../../core/paths/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
 import { readText } from "./changeset";
+import { ensureChatFolder } from "./chatFolder";
 import { expandExtraSlash, extraSendContext } from "./composerExtras";
 import { agentIgnored } from "./ignore";
 import { mentionContext, mentionLabel } from "./mentionContext";
@@ -96,6 +97,22 @@ export function registerSendCommands(
       } finally {
         startingFolder.delete(target.id);
       }
+    },
+  });
+
+  register({
+    id: "agent.chatFolder",
+    title: "This chat's own folder",
+    description:
+      "The folder a chat works in while no folder is open in the window (D474): its own, in the app's data, where its agent's files, commands and screenshots go. `reveal` shows it in the system's file manager. Null with a folder open: the chat works there.",
+    input: s.object({ session: sessionInput, reveal: s.boolean().optional() }),
+    effects: [],
+    palette: false,
+    run: async ({ session, reveal }) => {
+      const target = sessions.require(session);
+      const folder = await ensureChatFolder(services, target.id);
+      if (folder && reveal) await openerIpc.revealInOs(folder).catch(() => {});
+      return { folder };
     },
   });
 

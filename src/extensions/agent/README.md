@@ -1015,6 +1015,17 @@ Claude Code's `run_in_background` / BashOutput / KillShell.
   (every Customize page uses its `pageGroup`, `addButton` and `cardRow`, the Skills page's layout, D399). Test:
   `tests/scripts/agent-m7-5.jsonc` (with `tests/fixtures/sample/tools/mock-mcp-extra.mjs`).
 
+## A chat's own folder (D474)
+
+A chat with no folder open works in a folder of its own, `<data>/agent/scratch/<chat>` (the one
+external agents had since D208). `chatFolder.ts` `ensureChatFolder` makes it when the chat sends;
+`toolRoots.ts` keeps it (`chatFolderOf`, `ownRootOf`, `toolRootFor`), so the IDE's own agent's
+file tools, search and commands work there. Rust lets the window's file commands, search and the
+file listing reach chats' folders (`scratch::in_chat_folder`, `scope_or_chat_folder`).
+Screenshots an agent saves go to `<folder>/screenshots/` (`workbench/chatFolder.ts`
+`chatFolderFor`). Command: `agent.chatFolder { session, reveal }`. The details panel shows "This
+chat's files" under "No folder".
+
 ## External agents without a folder, their usage, reviews and own writes (D208)
 
 - No folder open: `acp.ts` starts the agent in the chat's private folder (`scratchIpc.dir`, Rust

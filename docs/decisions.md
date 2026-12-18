@@ -67,6 +67,7 @@ unless noted.
 | · Windows knows the program as an editor: Open with, file icons, Default apps | D471 |
 | · Viewers for the files that had none: PDF, large media, 3D, diagrams, databases, tables, documents, more images and archives | D472 |
 | · Agent first: the chat is the window by default, files open to its right, the header toggles name what they show | D473 |
+| · A chat with no folder open has a folder of its own to work in | D474 |
 
 ## Seeded from PLAN §19
 
@@ -17138,3 +17139,51 @@ app.
 
 **Not seen:** macOS and Linux; a window restored from a layout saved before this change with the
 agent on the left; auxiliary windows.
+
+## D474 — A chat with no folder open has a folder of its own
+
+**Why:** with the chat first (D473), many chats start with nothing open, and there the agent
+could only talk. The IDE's own agent's file tools and commands answered "No folder is open"; a
+screenshot it took couldn't be saved or shown; a file an external agent made in its private
+folder (D208) couldn't be opened in the IDE. Chat programs give each conversation a place to
+work (a sandbox or scratch folder whose files the user can open); editors mostly don't, and
+their agents are limited without a folder. The owner asked for the first.
+
+**What changed:** the private folder external agents already had (`<data>/agent/scratch/<chat>`,
+D208) is every no-folder chat's working folder.
+
+- **The IDE's own agent works there.** `toolRootFor` falls back to it, and `ownRootOf` (a
+  helper's worktree, or this folder with nothing open) is what the tools name and judge paths
+  by: read_file, list_dir, edit_file, write_file, search, find_files, run_command (also in the
+  background) and save_image. A path outside it is refused, with a line saying so. The folder is
+  made when the chat first sends with no folder open (`ensureChatFolder`).
+- **The window's file commands reach it.** `resolve_path` (fs_read, fs_write, fs_stat,
+  fs_list_dir, fs_read_range, the `media-file` scheme) lets a path through when it is inside a
+  chat's folder (`scratch::in_chat_folder`: canonical, a chat's folder that exists, never the
+  folders' parent, nothing through a link out). Search and the file listing accept a chat's
+  folder as their root. So what an agent made there opens in an editor or a viewer.
+- **Screenshots save there.** `workbench.screenshot` and `browser.screenshot` with `save`, called
+  by an agent with no folder open, write to `<chat folder>/screenshots/` (no `.gitignore`, no
+  product folder: it isn't a project) and return the path.
+- **`editor.openFile` from an agent** with no folder open takes a path in its chat's folder.
+- **`agent.chatFolder { session, reveal }`** returns the folder (making it), and shows it in the
+  file manager. The details panel's Environment card has "This chat's files" under "No folder".
+- **Agents are told.** The IDE's agent's first line and the external agents' note name the folder
+  and what it's for (what the chat itself needs: notes, a script, a download, a screenshot), and
+  that a project belongs in a folder of the user's, through `agent.openFolder` as before.
+
+Opening a folder later changes nothing in the chat's folder: the tools work on the open folder
+again, and the chat's folder stays until the chat is deleted (`delete_session` removes it).
+
+**Scope kept:** one chat's tools stay in that chat's folder (the frontend names the root); the
+backend's rule is wider (any chat's folder, for the window's own commands), as it is for a
+workspace's files. Nothing else in app data is reachable through it: the unit test checks
+settings, the folders' parent and `..`.
+
+**Tested:** `tests/scripts/chat-folder-d474.jsonc` (the IDE's agent writes, runs, lists and
+saves a screenshot with no folder open; the file opens beside the chat; the details row), the
+Rust unit test for `in_chat_folder`, and `acp-m7-6` for external agents.
+
+**Not seen:** macOS and Linux; a remote window; project memory, hooks, the code index and
+worktrees, which still need a real folder; search in a chat's folder through the model; Review
+edits on with a chat's folder (the test ran with edits applied).

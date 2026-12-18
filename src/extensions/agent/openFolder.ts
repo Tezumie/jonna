@@ -24,8 +24,8 @@ export function noFolderNote(privateFolder: string | null): string {
   return [
     `No folder is open in ${product.nameShort}, the IDE this chat is in, so the user sees no files yet.`,
     privateFolder &&
-      `Your working directory (${privateFolder}) is only this chat's scratch space: don't put the user's work there.`,
-    "When the user wants a project, files, or a folder opened or linked to this chat, call the IDE's tool agent.openFolder { path, create } (agent_openFolder over MCP): it opens the folder in this window and this chat moves into it. If they didn't say where, pick a sensible place, or run agent.askForFolder to let them choose.",
+      `Your working directory (${privateFolder}) is this chat's own folder: use it freely for what the chat itself needs (notes, a quick script, a download, a screenshot, a small file the user asked for). The user can open it from the chat, and editor.openFile shows them a file in it. It isn't where a project belongs.`,
+    "When the user wants a project, or files somewhere of theirs, or a folder opened or linked to this chat, call the IDE's tool agent.openFolder { path, create } (agent_openFolder over MCP): it opens the folder in this window and this chat moves into it. If they didn't say where, pick a sensible place, or run agent.askForFolder to let them choose.",
   ]
     .filter(Boolean)
     .join(" ");

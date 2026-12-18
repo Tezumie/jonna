@@ -66,6 +66,8 @@ fn resolve(state: &AppState, path: &str, with_claude: bool) -> Result<PathBuf> {
                 .map(|name| user_file(state, name))
                 .find(|p| *p == requested)
                 .or_else(|| user_snippet_path(&user_file(state, "snippets"), &requested))
+                // A chat's own folder (D474): where an agent works with no folder open.
+                .or_else(|| crate::agent::scratch::in_chat_folder(&state.dirs.data, &requested))
                 .or_else(|| user_memory_path(&user_file(state, "memory"), &requested))
                 // The user's own subagents (D195): `<config>/agents/*.md`.
                 .or_else(|| user_memory_path(&user_file(state, "agents"), &requested))

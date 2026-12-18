@@ -11,11 +11,12 @@ import { formatIpc } from "../../core/ipc/process";
 import type { Disposable } from "../../core/lifecycle/index";
 import type { LanguageClient } from "../../core/lsp/client";
 import { INTERACTIVE_EDITOR_ID, NOTEBOOK_EDITOR_ID } from "../../core/notebook/contextKeys";
-import { isAbsolute as isAbsolutePath, pathKey, samePath } from "../../core/paths/index";
+import { isAbsolute as isAbsolutePath, isWithin, pathKey, samePath } from "../../core/paths/index";
 import { isUserCaller } from "../../core/permissions/commandGuards";
 import { computed, effect, signal } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import { showDialog } from "../../ui/Dialog";
+import { chatFolderFor } from "../../workbench/chatFolder";
 import type { TabAction } from "../../workbench/dock/views";
 import { stateField } from "../../workbench/dock/views";
 import { uriScheme } from "../../workbench/extensionRegistries";
@@ -931,10 +932,17 @@ export const editorExtension: BuiltinExtension<WorkbenchServices> = {
           if (!workspace.root.peek() && !isAbsolutePath(path))
             throw new Error("Open a folder first, or pass an absolute path.");
           // Agents stay inside the open folder: with none open, say how to get there (D470).
-          if (!workspace.root.peek() && (ctx.caller.kind === "agent" || ctx.caller.kind === "acp"))
-            throw new Error(
-              "No folder is open, and agents open files of the open folder only. Open the file's folder first with agent.openFolder { path }, then this.",
-            );
+          // With none open they open what is in their chat's own folder (D474).
+          if (
+            !workspace.root.peek() &&
+            (ctx.caller.kind === "agent" || ctx.caller.kind === "acp")
+          ) {
+            const own = await chatFolderFor(services, ctx.caller);
+            if (!own || !isWithin(own, path))
+              throw new Error(
+                `No folder is open, and agents open files of the open folder${own ? ` or of this chat's own folder (${own})` : ""} only. Open the file's folder first with agent.openFolder { path }, then this.`,
+              );
+          }
           // A file from outside the open folder (D190), as VS Code allows: the user's own choice
           // (a path they typed, clicked or dropped), that file only. Agents and extensions stay
           // inside the folder.

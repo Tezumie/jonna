@@ -36,6 +36,7 @@ import { browserTools } from "./browserTools";
 import { Changeset } from "./changeset";
 import { soloAgentOf } from "./chatAgentModel";
 import { chatAttachmentsTool } from "./chatAttachmentsTool";
+import { ensureChatFolder } from "./chatFolder";
 import { saveImageTool } from "./chatImageTools";
 import { chatWorkspaceOf } from "./chatWorkspace";
 import { computerTools } from "./computerTool";
@@ -1086,7 +1087,11 @@ export class AgentSession {
     context: string[] = [],
     opts: { resume?: boolean; images?: string[]; attachments?: SentAttachment[] } = {},
   ): Promise<void> {
-    return this.exclusive(() => sendNow(this, text, context, opts));
+    return this.exclusive(async () => {
+      // No folder open: the chat works in its own (D474), there before its first tool runs.
+      await ensureChatFolder(this.services, this.id).catch(() => null);
+      return sendNow(this, text, context, opts);
+    });
   }
 
   private retryNoticeId: string | null = null;

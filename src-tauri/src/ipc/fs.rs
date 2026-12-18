@@ -808,6 +808,15 @@ pub async fn workspace_allow_root(state: State<'_, AppState>, path: String) -> R
 }
 
 /// Takes a helper's worktree out of scope again (the helper ended).
+/// Where a search or a file listing may run: a folder of the workspace or an extra root, or a
+/// chat's own folder (D474: an agent working with no folder open).
+fn scope_or_chat_folder(state: &AppState, dir: &str) -> Result<std::path::PathBuf> {
+    match crate::agent::scratch::within(&state.dirs.data, std::path::Path::new(dir)) {
+        Some(folder) => Ok(folder),
+        None => state.workspace.scope_root(dir),
+    }
+}
+
 #[tauri::command]
 pub async fn workspace_forget_root(state: State<'_, AppState>, path: String) -> Result<()> {
     state.workspace.forget_root(&path)
@@ -843,7 +852,7 @@ pub async fn index_query(
         return Ok(serde_json::from_value(v)?);
     }
     if let Some(dir) = root {
-        let dir = state.workspace.scope_root(&dir)?;
+        let dir = scope_or_chat_folder(&state, &dir)?;
         // One of the workspace's folders: that folder's list alone.
         if let Some(result) = state.index.query_folder(&dir, &query, limit)? {
             return Ok(result);
@@ -900,7 +909,7 @@ pub async fn search_start(
         dirs = state.workspace.all_folders();
     } else {
         for dir in &asked {
-            let dir = state.workspace.scope_root(dir)?;
+            let dir = scope_or_chat_folder(&state, dir)?;
             if !dirs.contains(&dir) {
                 dirs.push(dir);
             }

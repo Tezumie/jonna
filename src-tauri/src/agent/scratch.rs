@@ -40,6 +40,24 @@ pub fn within(data: &Path, path: &Path) -> Option<PathBuf> {
     (real.is_dir() && real.starts_with(&base) && real != base).then_some(real)
 }
 
+/// `path` (canonical) when it is a file or a folder inside some chat's folder, there yet or not:
+/// what the window's own file commands may read, list and write with no folder open (D474: the
+/// IDE's agent works there, and what an agent made there opens in an editor or a viewer). The
+/// folders' parent and anything reached through a link out of one are refused.
+pub fn in_chat_folder(data: &Path, path: &Path) -> Option<PathBuf> {
+    let base = simplify(fs::canonicalize(base(data)).ok()?);
+    let text = path.to_string_lossy();
+    if !path.is_absolute()
+        || (crate::fs::is_unc(&text) && !crate::fs::is_unc(&base.to_string_lossy()))
+    {
+        return None;
+    }
+    let resolved = resolve_under(&base, &text).ok()?;
+    // In a chat's folder: `<base>/<chat>` or deeper, and that chat's folder exists.
+    let chat = resolved.strip_prefix(&base).ok()?.components().next()?;
+    base.join(chat).is_dir().then_some(resolved)
+}
+
 /// `path` inside the chat folder `root` (which must be one), canonical.
 fn resolve(data: &Path, root: &str, path: &str) -> Result<PathBuf> {
     let root = within(data, Path::new(root)).ok_or_else(|| Error::OutsideScope(root.into()))?;
@@ -76,6 +94,10 @@ pub fn remove(data: &Path, session: &str) -> Result<()> {
 mod tests {
     use super::*;
 
+    fn inside_file(root: &Path) -> PathBuf {
+        root.join("notes").join("a.txt")
+    }
+
     fn data(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("ide-scratch-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
@@ -110,6 +132,25 @@ mod tests {
         // Network and relative paths are refused without being looked at.
         assert!(within(&d, Path::new(r"\\ide-test-no-such-host\share\x")).is_none());
         assert!(within(&d, Path::new("agent/scratch/s1")).is_none());
+        // The window's file commands: any chat's folder and what is (or will be) in it; not the
+        // folders' parent, a file beside them, app data, or a way out with `..`.
+        assert_eq!(
+            in_chat_folder(&d, &inside_file(&root)),
+            Some(inside_file(&root))
+        );
+        assert!(in_chat_folder(&d, &root).is_some());
+        assert!(in_chat_folder(&d, &root.join("new").join("later.txt")).is_some());
+        assert!(in_chat_folder(&d, &other.join("b.txt")).is_some());
+        assert!(in_chat_folder(&d, &base(&d)).is_none());
+        assert!(in_chat_folder(&d, &base(&d).join("loose.txt")).is_none());
+        assert!(in_chat_folder(&d, &d.join("secrets.json")).is_none());
+        assert!(in_chat_folder(
+            &d,
+            &root.join("..").join("..").join("..").join("secrets.json")
+        )
+        .is_none());
+        assert!(in_chat_folder(&d, Path::new("agent/scratch/s1/a.txt")).is_none());
+        assert!(in_chat_folder(&d, Path::new(r"\\ide-test-no-such-host\share\x")).is_none());
         remove(&d, "s1")?;
         assert!(!root.exists());
         assert!(dir(&d, "../x").is_err());
