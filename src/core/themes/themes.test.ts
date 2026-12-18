@@ -93,11 +93,11 @@ test("D258: a theme's scrollbar colors reach every scrollbar", () => {
   assert.equal(t.tokens["--scrollbar-thumb-active"], "#084d81");
 });
 
-test("Claude Dark maps to the IDE's tokens: the Claude app's surfaces, the clay accent (D269)", async () => {
+test("Claude Dark maps to the IDE's tokens: the Claude app's surfaces, the blue accent (D269, D477)", async () => {
   const { CLAUDE_DARK } = await import("./claudeDark");
   const mapped = mapVsCodeTheme(CLAUDE_DARK);
   assert.equal(mapped.kind, "dark");
-  assert.equal(mapped.tokens["--accent"], "#d97757");
+  assert.equal(mapped.tokens["--accent"], "#2c84db");
   assert.equal(mapped.tokens["--bg-surface"], "#191919");
   assert.equal(mapped.tokens["--bg-app"], "#1f1f1f");
   assert.equal(mapped.tokens["--fg-default"], "#e5ecee");

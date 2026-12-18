@@ -1,7 +1,7 @@
 // Claude Dark (D268, D269): a built-in color theme in VS Code's format, its colors sampled from
 // the Claude desktop app's dark mode (its editor and chat): neutral near-black surfaces (the
 // editor and panels #191919, the side bar #1f1f1f, fields #252525, the composer #303030), 1 px
-// #303030 borders, light gray text, Claude's clay orange as the accent, and its code view's
+// #303030 borders, light gray text, Claude's blue as the accent (D477; its clay orange until then), and its code view's
 // syntax colors (purple keywords, blue functions, orange types and parameters, green strings,
 // cyan numbers and constants, pink object keys, brackets colored by depth). Picked like any
 // color theme (Color theme…); the theme importer maps it to the IDE's tokens.
@@ -25,9 +25,12 @@ const fg = {
   subtle: "#7a7a7a",
 };
 const clay = "#d97757";
-/** Claude's second accent (its focus and selection blue), for lists, resize handles and drops (D276). */
+/**
+ * Claude's focus and selection blue: the second accent (lists, resize handles and drops, D276)
+ * and, since D477, the accent itself (buttons, focus, badges, progress).
+ */
 const blue = "#2c84db";
-const clayHover = "#c4674a";
+const blueHover = "#2572c0";
 const link = "#57a4e9";
 
 /** Syntax colors as the Claude app's code view draws them. */
@@ -51,7 +54,7 @@ export const CLAUDE_DARK = {
     foreground: fg.default,
     descriptionForeground: fg.muted,
     disabledForeground: fg.subtle,
-    focusBorder: clay,
+    focusBorder: blue,
     secondaryAccent: blue,
     "widget.border": bg.border,
     "icon.foreground": fg.muted,
@@ -68,7 +71,7 @@ export const CLAUDE_DARK = {
     "activityBar.inactiveForeground": fg.subtle,
     "activityBar.activeBorder": fg.default,
     "activityBar.border": bg.border,
-    "activityBarBadge.background": clay,
+    "activityBarBadge.background": blue,
     "activityBarBadge.foreground": "#ffffff",
     "sideBar.background": bg.app,
     "sideBar.foreground": fg.default,
@@ -146,15 +149,15 @@ export const CLAUDE_DARK = {
     "dropdown.foreground": fg.default,
     "checkbox.background": bg.field,
     "checkbox.border": bg.borderStrong,
-    "button.background": clay,
+    "button.background": blue,
     "button.foreground": "#ffffff",
-    "button.hoverBackground": clayHover,
+    "button.hoverBackground": blueHover,
     "button.secondaryBackground": bg.composer,
     "button.secondaryForeground": fg.default,
     "button.secondaryHoverBackground": bg.borderStrong,
     "badge.background": bg.active,
     "badge.foreground": fg.default,
-    "progressBar.background": clay,
+    "progressBar.background": blue,
 
     "list.activeSelectionBackground": bg.active,
     "list.activeSelectionForeground": fg.default,

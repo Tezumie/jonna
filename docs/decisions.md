@@ -70,6 +70,7 @@ unless noted.
 | · A chat with no folder open has a folder of its own to work in | D474 |
 | · The side bar's own color is the default | D475 |
 | · What an agent leaves running is visible: keep awake as a command, external agents' terminals listed | D476 |
+| · Claude Dark's accent is its blue | D477 |
 
 ## Seeded from PLAN §19
 
@@ -17234,3 +17235,14 @@ off; a mock external agent's long terminal listed and stopped), the Rust unit te
 
 **Not seen:** macOS and Linux (`caffeinate`, `systemd-inhibit` not run); that the computer
 really stays awake past its sleep time (the call succeeds; nobody waited 15 minutes).
+
+## D477 — Claude Dark's accent is its blue
+
+**Why:** the owner's ask, after trying it in a dev build: the theme had two accents, clay orange
+for buttons and focus and blue for selection (D276), and one blue reads calmer. Buttons, focus
+outlines, the activity bar badge and progress bars take the blue (#2c84db; hover #2572c0). The
+clay stays where the color means orange: `charts.orange` and the git graph's base ref. The
+second-accent mechanism (D276) stays; in this theme both now resolve to the same blue.
+
+**Tested:** the theme's unit test (the mapped `--accent`), `accents-m7-30`, and by eye in a dev
+build.

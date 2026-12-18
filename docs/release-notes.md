@@ -3,6 +3,32 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.19
+
+The chat comes first.
+
+- **A new default layout: Agent.** The window opens on the chat, and files open to its right.
+  The layout with the editor in the middle is now called IDE, and Code is as before. Choose
+  yours in Settings > Layout; with nothing open it applies at once. A layout you chose earlier
+  is kept.
+- **Just start typing.** A chat with no folder open sends right away, with no question about
+  where the project should live.
+- **Every chat has a folder of its own.** With no folder open, the agent still has somewhere to
+  write files, save screenshots and run commands. "This chat's files" in the chat's details
+  opens it.
+- **The header buttons are icons of what they show**: the side bar, the terminal panel and the
+  chat.
+- **The Welcome tab** appears only when the last tab closes.
+- **The side bar has its own color by default**, and its fields take that color with an
+  outline. The setting Side bar color has the matching look.
+- **Claude Dark is blue throughout**: buttons, focus outlines and badges use its blue in place
+  of the orange.
+- **Keep computer awake** (command palette, or ask the agent): the status bar shows Awake while
+  it's on; click it to let the computer sleep.
+- **What an agent leaves running shows in the chat.** Agents start servers and long jobs as
+  background commands you can read and stop, and an external agent's long-running terminal
+  joins that list.
+
 ## 0.1.18
 
 Viewers for the files that had none.
