@@ -179,10 +179,11 @@ export const CLAUDE_DARK = {
     "scrollbarSlider.hoverBackground": "#ffffff24",
     "scrollbarSlider.activeBackground": "#ffffff33",
 
-    "gitDecoration.addedResourceForeground": "#7cc47a",
-    "gitDecoration.modifiedResourceForeground": "#e3b04b",
-    "gitDecoration.deletedResourceForeground": "#f0645c",
-    "gitDecoration.untrackedResourceForeground": "#7cc47a",
+    // The code view's own green and orange (D478): one palette in the editor and the explorer.
+    "gitDecoration.addedResourceForeground": syntax.string,
+    "gitDecoration.modifiedResourceForeground": syntax.type,
+    "gitDecoration.deletedResourceForeground": syntax.key,
+    "gitDecoration.untrackedResourceForeground": syntax.string,
     "gitDecoration.ignoredResourceForeground": "#6e6e6e",
     "diffEditor.insertedLineBackground": "#5fae5a1f",
     "diffEditor.removedLineBackground": "#e0605a1f",

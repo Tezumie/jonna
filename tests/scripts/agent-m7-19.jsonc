@@ -30,7 +30,8 @@
     { "run": "explorer.newFile", "input": { "parent": ".", "name": "three.txt" } },
     { "run": "editor.insertText", "input": { "text": "content-three\n" } },
     { "run": "editor.save" },
-    { "run": "explorer.newFile", "input": { "parent": ".", "name": "doc.pdf" } },
+    // Written as text and renamed: a .pdf opens in the PDF viewer (D472), which takes no typing.
+    { "run": "explorer.newFile", "input": { "parent": ".", "name": "doc-pdf.txt" } },
     {
       "run": "editor.insertText",
       "input": {
@@ -39,6 +40,7 @@
     },
     { "run": "editor.save" },
     { "run": "editor.closeAll" },
+    { "run": "explorer.rename", "input": { "path": "doc-pdf.txt", "newName": "doc.pdf" } },
 
     // ---- Three reads asked for in one step: all run, results in the order asked ----
     { "run": "agent.newSession" },

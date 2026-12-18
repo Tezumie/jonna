@@ -1,5 +1,5 @@
-// The editor area survives closing its last editor (Welcome takes the place), so the next file
-// opens there and not in the terminal's group.
+// Closing the last editor leaves no Welcome while the terminal and the chat are on screen (D473);
+// the next file opens in an editor area of its own above the terminal, not in its group (D478).
 {
   "name": "editor area",
   "steps": [
@@ -8,13 +8,18 @@
     { "run": "layout.closeTab", "input": {} },
     {
       "state": "ide://layout",
-      "expect": { "groups": [{ "id": "main", "tabs": [{ "viewType": "welcome" }] }] }
+      "expect": { "groups": [{ "tabs": [{ "viewType": "terminal" }] }, { "id": "right" }] }
     },
     { "run": "editor.openFile", "input": { "path": "src/util.ts" } },
     {
       "state": "ide://layout",
       "expect": {
-        "groups": [{ "id": "main", "tabs": [{ "viewType": "editor", "title": "util.ts" }] }]
+        "groups": [
+          { "tabs": [{ "viewType": "editor", "title": "util.ts" }] },
+          { "tabs": [{ "viewType": "terminal" }] },
+          { "id": "right" }
+        ],
+        "tree": { "direction": "row", "children": [{ "kind": "split", "direction": "column" }] }
       }
     }
   ]

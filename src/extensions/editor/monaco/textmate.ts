@@ -130,6 +130,20 @@ export class TextMateTokens {
     const plain = new Uint32Array([0, (1 << FOREGROUND_OFFSET) | encodedId | BALANCED_BRACKETS]);
     const provider: monaco.languages.EncodedTokensProvider = {
       getInitialState: () => INITIAL_STATE,
+      // By scope name, for Inspect tokens only (D478; the engine refuses without it): each
+      // token's TextMate scopes, innermost first. Coloring goes through tokenizeEncoded.
+      tokenize: (line, state) => {
+        const prev = state as TokenState;
+        if (line.length >= MAX_LINE) return { tokens: [], endState: prev };
+        const result = grammar.tokenizeLine(line, prev.stack, TIME_LIMIT_MS);
+        return {
+          tokens: result.tokens.map((t) => ({
+            startIndex: t.startIndex,
+            scopes: [...t.scopes].reverse().join(" "),
+          })),
+          endState: result.ruleStack === prev.stack ? prev : new TokenState(result.ruleStack),
+        };
+      },
       tokenizeEncoded: (line, state) => {
         const prev = state as TokenState;
         if (line.length >= MAX_LINE) return { tokens: plain, endState: prev };

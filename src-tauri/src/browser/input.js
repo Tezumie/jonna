@@ -883,6 +883,15 @@
           }
         }
         const el = deepActive();
+        if (hasLocator(p) && !p.clicked) {
+          // The field didn't take the focus from a script (the window is behind another, or the
+          // frame never had it): the caller clicks it, as a person would, and asks again (D478).
+          const want = find(p);
+          if (el !== want && !want.contains(el)) {
+            const r = want.getBoundingClientRect();
+            return { ...base, needsClick: true, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          }
+        }
         if (!isField(el) && !el.isContentEditable)
           throw new Error(
             `Nothing to type into: the focus is on ${el === document.body ? "the page" : label(el)}. Click a text field first (or type with its ref).`,

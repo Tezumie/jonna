@@ -93,6 +93,26 @@ test("the last editor closing beside a chat leaves it the room; alone, Welcome s
   assert.deepEqual(dock.tabs("welcome").length, 1);
 });
 
+test("with the terminal where the editors were, the next file opens above it (D478)", async () => {
+  const { dock } = setup();
+  dock.resetToDefault([], ["terminal"], ["agent"]);
+  const file = dock.openView("editor", { path: "/a.ts" });
+  await dock.closeTab(file, true);
+  for (const t of dock.tabs("welcome")) await dock.closeTab(t.id, true);
+  const terminal = dock.findTab(dock.tabs("terminal")[0]?.id ?? "")?.group.id;
+  const again = dock.findTab(dock.openView("editor", { path: "/b.ts" }))?.group.id;
+  // A column: the file, then the terminal; the chat still beside both.
+  const column = dock.root.peek();
+  const first = column.kind === "split" ? column.children[0] : undefined;
+  assert.equal(first?.kind, "split");
+  assert.deepEqual(
+    first?.kind === "split"
+      ? [first.direction, ...first.children.map((c) => (c.kind === "group" ? c.id : ""))]
+      : [],
+    ["column", again, terminal],
+  );
+});
+
 test("a first editor area opens on the side the layout says; the agent toggle follows the chat (D473)", async () => {
   const { dock } = setup();
   dock.resetToDefault([], [], ["agent"]);

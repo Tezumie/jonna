@@ -74,6 +74,8 @@ interface Prepared {
   draggable?: boolean;
   focused?: string;
   into?: string;
+  /** Typing into an element that didn't take the focus from a script: click it first. */
+  needsClick?: boolean;
 }
 
 /** A target that may take trusted input: a reason string when it can't. */
@@ -121,7 +123,29 @@ async function trusted(
 ): Promise<Record<string, unknown> | string> {
   const mods = r.modifiers ?? [];
   const located = !!(r.ref || r.selector || r.name);
-  const prep = await page.call<Prepared>("input.prepare", { ...r, maxSide: FRAME_MAX_SIDE });
+  let prep = await page.call<Prepared>("input.prepare", { ...r, maxSide: FRAME_MAX_SIDE });
+  if (prep.needsClick) {
+    // A field only takes a script's focus in a frame that has it; with the window behind
+    // another it doesn't (D478). A click there gives it, then the field is prepared again.
+    const point = sink.place({ x: prep.x ?? 0, y: prep.y ?? 0 }, prep.viewport);
+    if (!point) return "something of the IDE covers the page there";
+    try {
+      for (const step of placeSteps(
+        clickSteps({ x: prep.x ?? 0, y: prep.y ?? 0 }, 0, 1, []),
+        (p) => sink.place(p, prep.viewport) ?? p,
+      ))
+        if ("waitMs" in step) await new Promise((res) => setTimeout(res, step.waitMs));
+        else await sink.send(step);
+    } finally {
+      sink.release();
+    }
+    await settle();
+    prep = await page.call<Prepared>("input.prepare", {
+      ...r,
+      clicked: true,
+      maxSide: FRAME_MAX_SIDE,
+    });
+  }
   const at: Point = { x: prep.x ?? 0, y: prep.y ?? 0 };
   let steps: InputStep[];
   let result: Record<string, unknown>;

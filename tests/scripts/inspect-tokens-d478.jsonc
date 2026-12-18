@@ -1,0 +1,18 @@
+// D478: the editor engine's developer tools are in the palette: Inspect tokens shows its widget
+// for the text under the cursor, and closes when run again.
+{
+  "name": "inspect-tokens-d478",
+  "steps": [
+    { "run": "editor.openFile", "input": { "path": "src/util.ts" } },
+    { "run": "editor.inspectTokens", "expect": { "ran": true } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".tokens-inspect-widget", "html": 400 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 4000
+    },
+    { "run": "workbench.screenshot", "input": { "inline": true }, "print": false },
+    { "run": "editor.inspectTokens", "expect": { "ran": true } },
+    { "run": "editor.forceRetokenize", "expect": { "ran": true } }
+  ]
+}

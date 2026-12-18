@@ -56,6 +56,14 @@ export class DockService extends DockModel {
     return true;
   }
 
+  /** A group on screen that holds only bottom-panel views (the terminal, output…). */
+  private shownPanelGroup(root: DockNode): GroupNode | undefined {
+    const isPanel = (t: TabRef) => this.views.get(t.viewType)?.defaultPlacement === "bottom";
+    return dock
+      .allGroups(root)
+      .find((g) => !g.hidden && g.tabs.length > 0 && g.tabs.every(isPanel));
+  }
+
   // ---- Opening and moving -------------------------------------------------------------
 
   /** Opens a view (reusing an open singleton). Returns the tab id. */
@@ -101,8 +109,12 @@ export class DockService extends DockModel {
       // No editor is open beside a chat or the terminal (D368, D473): the file gets an editor
       // area of its own, not a tab in their group. On the side the layout says: right of the
       // chat where the chat is the window (the agent layout), left of it otherwise.
-      root =
-        this.editorSide === "right"
+      // Where the editors are the window and a panel (the terminal) took their place when the
+      // last one closed: the file goes back above it, the panel a strip below again (D478).
+      const panel = this.editorSide === "left" ? this.shownPanelGroup(root) : undefined;
+      root = panel
+        ? dock.splitGroup(root, panel.id, "top", this.newGroup(tab), 1 - BOTTOM_SHARE)
+        : this.editorSide === "right"
           ? dock.splitRoot(root, "right", this.newGroup(tab), 0.5)
           : dock.splitRoot(root, "left", this.newGroup(tab), 0.6);
     } else if (typeof target === "string") {

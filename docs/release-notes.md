@@ -22,7 +22,10 @@ The chat comes first.
 - **The side bar has its own color by default**, and its fields take that color with an
   outline. The setting Side bar color has the matching look.
 - **Claude Dark is blue throughout**: buttons, focus outlines and badges use its blue in place
-  of the orange.
+  of the orange. Its git colors in the explorer are the code view's green and orange.
+- **Inspect tokens** and **Force retokenize** are in the command palette (Developer).
+- **Fixed:** the agent typing into a page in the built-in browser while the window is behind
+  another; the terminal ending up beside the editor after the last file closed.
 - **Keep computer awake** (command palette, or ask the agent): the status bar shows Awake while
   it's on; click it to let the computer sleep.
 - **What an agent leaves running shows in the chat.** Agents start servers and long jobs as

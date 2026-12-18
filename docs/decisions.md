@@ -71,6 +71,7 @@ unless noted.
 | · The side bar's own color is the default | D475 |
 | · What an agent leaves running is visible: keep awake as a command, external agents' terminals listed | D476 |
 | · Claude Dark's accent is its blue | D477 |
+| · What the full suite found before 0.1.19: startup layout, the terminal's place, typing in a background window, Inspect tokens | D478 |
 
 ## Seeded from PLAN §19
 
@@ -17246,3 +17247,38 @@ second-accent mechanism (D276) stays; in this theme both now resolve to the same
 
 **Tested:** the theme's unit test (the mapped `--accent`), `accents-m7-30`, and by eye in a dev
 build.
+
+## D478 — What the full suite found before 0.1.19
+
+The full UI suite before the release (293 of 300; one flake) and the owner trying a dev build.
+
+- **A saved layout was applied again at startup.** `workbench.defaultLayout` read from the
+  settings file fired the "layout chosen" path (D473) while no folder was open yet: the window's
+  chat was swapped for a new one and the first left behind as an empty session, which commands
+  then targeted. The watcher now ignores changes until the settings have loaded once.
+- **The terminal stayed beside the editor.** In the IDE and Code layouts, closing the last file
+  lets the terminal take the editor's room (no Welcome, D473); the next file opened left of it at
+  full height, the terminal a column in the middle. It now opens above the panel, which is a
+  strip below again (`shownPanelGroup`, `1 - BOTTOM_SHARE`). The agent layout is unchanged.
+- **`browser.type` with the window behind another.** A field doesn't take a script's `focus()`
+  in a frame without the focus, so typing by ref / selector / name failed with "Nothing to type
+  into" whenever the IDE wasn't in front (an agent working while the user is elsewhere). The
+  page's `input.prepare` now answers `needsClick` with the field's center; the caller sends a
+  trusted click there and prepares again.
+- **Inspect tokens and Force retokenize** (`editor.inspectTokens`, `editor.forceRetokenize`,
+  category Developer): the engine's actions were bundled but not in the palette, and Inspect
+  tokens threw "Not supported!" because the TextMate provider only had `tokenizeEncoded`. It has
+  `tokenize` too now (each token's scopes, innermost first), used by the inspector alone.
+- **Claude Dark's git colors** are its code view's: the string green for added and untracked,
+  the type orange for modified, the key red for deleted (the owner's ask: the muted ones read
+  dull on the side bar's own color).
+- Scripts brought up to date: `editor-area` (no Welcome beside the terminal),
+  `agent-m7-19` (a .pdf opens in the viewer since D472, so the test writes it as text and
+  renames it).
+
+**Tested:** the dock's unit test, `inspect-tokens-d478`, `browser-m7-12` / `-6` / `browser`,
+`editor-area`, `agent`, `attachments-m7-6`, `features-m6-29`, `agent-m7-19`, `accents-m7-30`,
+`agent-first-d473`, `default-layout-m7-126`.
+
+**Not seen:** the full suite again after these fixes; `browser.type` with the window in front
+and behind compared side by side (the script passed while the machine was in use).

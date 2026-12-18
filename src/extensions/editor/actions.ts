@@ -233,6 +233,39 @@ export function registerEditorActions(
     }),
   );
 
+  // The engine's own developer tools (D478): in VS Code's palette, missing from ours.
+  for (const [id, title, action, description] of [
+    [
+      "editor.inspectTokens",
+      "Inspect tokens",
+      "editor.action.inspectTokens",
+      "Shows, for the text under the cursor in the active editor, its language, token type and colors (for writing themes and grammars). Run it again or press Escape to close.",
+    ],
+    [
+      "editor.forceRetokenize",
+      "Force retokenize",
+      "editor.action.forceRetokenize",
+      "Colors the active editor's text again from the start (after changing a grammar or theme).",
+    ],
+  ] as const)
+    sub.add(
+      dispatcher.register({
+        id,
+        title,
+        category: "Developer",
+        description,
+        input: s.object({}),
+        effects: [],
+        agent: "hidden",
+        run: async () => {
+          const ready = await readyEditor();
+          if (!ready) throw new Error("No active text editor");
+          if (!ready.editor.actionSupported(action)) return { ran: false };
+          return { ran: await ready.editor.runAction(action) };
+        },
+      }),
+    );
+
   sub.add(
     dispatcher.register({
       id: "editor.insertText",

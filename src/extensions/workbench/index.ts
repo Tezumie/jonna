@@ -581,6 +581,9 @@ export function createWorkbenchExtension(
           if (layout === layoutWas) return;
           layoutWas = layout;
           services.dock.editorSide = editorSideOf(layout);
+          // The settings file read at startup isn't someone choosing a layout (D478): applying
+          // it then replaced the window's chat with a new one and left the first behind.
+          if (!services.settings.loaded.peek()) return;
           applyChosenLayoutIfIdle();
         }),
       );
