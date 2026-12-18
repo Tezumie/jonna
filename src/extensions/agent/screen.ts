@@ -34,7 +34,7 @@ import {
 } from "./menus";
 import { INBOX, resolveRoom, roomSession, roomTitle } from "./roomService";
 import type { AgentSession } from "./session";
-import { ROOM_VIEW } from "./threadTabs";
+import { isEmptyThreadState, ROOM_VIEW } from "./threadTabs";
 import { markSeen } from "./unread";
 import { agentMark, providerMark, setRegistryIcons } from "./view/brandMark";
 import { chatFaceElement } from "./view/groupFaces";
@@ -340,6 +340,7 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
             return (id ? sessions.find(id) : undefined)?.status.peek() === "running";
           },
           defaultPlacement: "right",
+          empty: (state) => isEmptyThreadState(state),
           create: (state, ctx) => agentView(state, ctx),
         }),
       );

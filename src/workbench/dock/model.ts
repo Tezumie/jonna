@@ -207,17 +207,12 @@ export abstract class DockModel implements Disposable {
     const placed = dock.regionGroups(root, region, this.isEditorLike);
     if (region !== "right") return placed;
     const isSide = (t: TabRef) => this.views.get(t.viewType)?.defaultPlacement === "right";
-    const bottom = dock.regionGroups(root, "bottom", this.isEditorLike);
+    const taken = new Set(
+      [...placed, ...dock.regionGroups(root, "bottom", this.isEditorLike)].map((g) => g.id),
+    );
     const elsewhere = dock
       .allGroups(root)
-      .filter(
-        (g) =>
-          !placed.includes(g) &&
-          !bottom.includes(g) &&
-          g.tabs.length > 0 &&
-          !g.tabs.some(this.isEditorLike) &&
-          g.tabs.some(isSide),
-      );
+      .filter((g) => !taken.has(g.id) && !g.tabs.some(this.isEditorLike) && g.tabs.some(isSide));
     return [...placed, ...elsewhere];
   }
 

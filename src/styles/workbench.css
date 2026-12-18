@@ -208,6 +208,10 @@
   .titlebar-button.is-on {
     color: var(--fg-default);
   }
+  /* Named for what they show (terminal, chat): one glyph, dimmed while that part is hidden. */
+  .titlebar-button.is-content:not(.is-on) {
+    color: var(--fg-subtle);
+  }
   .titlebar-title {
     position: absolute;
     width: 1px;
@@ -466,6 +470,10 @@
     flex: none;
     display: flex;
     flex-direction: column;
+    /* A field in the sidebar is the panel's own color, whichever that is (distinct from the
+       editor's or matching it): only its outline shows (D473, the owner's preference). */
+    --bg-input: transparent;
+    --bg-input-raised: transparent;
   }
   .dock-host {
     flex: 1;

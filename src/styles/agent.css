@@ -51,7 +51,8 @@
     box-sizing: border-box;
     width: calc(100% - 24px);
     max-width: var(--agent-column);
-    margin: var(--space-2) auto 0;
+    /* Just above the prompt (D473). */
+    margin: 0 auto var(--space-3);
     padding: var(--space-3) var(--space-4);
     /* Neutral, as the wrap-up box (D345): the chat's own background, not the info blue. */
     border: 1px solid var(--border-subtle);

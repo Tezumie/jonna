@@ -4697,3 +4697,24 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
 9. .glb, .stl, .obj: drag, wheel, double-click resets; wireframe, grid. A compiled .obj offers hex.
 10. .drawio (pages), .excalidraw, .mmd: drawn; zoom, fit; Open source shows the text.
 11. Each of these in a narrow window.
+
+## D473 — Agent first
+
+1. A new profile (or Settings > Default layout: Agent), no folder: the chats list and a chat that
+   fills the window. Type a message: it's sent, nothing asks where the project should live.
+2. Open a file (Ctrl+P, or a path the agent mentions): it opens to the right of the chat. Close
+   it: the chat fills the window again, no Welcome tab. Close the chat too: Welcome.
+3. With a file open beside the chat, the title bar's chat button hides the chat and brings it
+   back; the terminal button opens a terminal under and hides it. With the chat alone, the chat
+   button doesn't blank the window.
+4. Settings > Default layout, with no folder and no file open: pick IDE, then Code, then Agent.
+   The window changes each time and Settings stays open. With a folder open, nothing moves.
+5. A profile whose settings.json says `"workbench.defaultLayout": "default"`: the IDE card is
+   selected.
+6. IDE layout: a file closed beside the agent's column leaves the column, no Welcome; files open
+   left of the agent as before.
+7. Open a chat started in another folder: "Started in …" with its two buttons is above the
+   prompt.
+8. Sidebar fields (Search chats, the explorer's filter, Search, Extensions): the panel's color
+   with an outline, with a theme whose sidebar differs from the editor and with one that matches.
+9. All of it in a narrow window.

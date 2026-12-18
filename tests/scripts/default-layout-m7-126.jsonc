@@ -1,6 +1,7 @@
 // workbench.defaultLayout (D424): what a window starts with when a folder is closed. "agent":
-// the chats list and the chat alone; "code": welcome alone, the sidebar hidden; "default": chats,
-// welcome, the agent on the right. The settings page shows the three as cards.
+// the chats list and the chat alone; "code": welcome alone, the sidebar hidden; "ide" (called
+// "default" before D473): chats, welcome, the agent on the right. The settings page shows the
+// three as cards. (The scripts start in "ide": scripts/ui-test.mjs.)
 {
   "name": "default-layout-m7-126",
   "steps": [
@@ -16,7 +17,7 @@
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".layout-choice.is-selected[data-layout='default']" },
+      "input": { "selector": ".layout-choice.is-selected[data-layout='ide']" },
       "expect": { "$length": 1 }
     },
     { "run": "workbench.screenshot", "input": { "save": true } },
@@ -69,7 +70,7 @@
     },
     { "wait": 1100 },
     { "run": "workbench.screenshot", "input": { "save": true } },
-    // ---- Default again ----
+    // ---- IDE again, by the name it had before D473 ----
     { "run": "settings.set", "input": { "key": "workbench.defaultLayout", "value": "default" } },
     { "run": "workspace.openFolder", "input": { "path": "${ws.root}" }, "timeoutMs": 30000 },
     { "wait": 1500 },

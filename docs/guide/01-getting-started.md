@@ -170,7 +170,7 @@ A dot on a tab marks unsaved changes, and the Explorer's icon counts unsaved fil
 | `files.hotExit` | `onExit` | Keep unsaved changes when the window closes; `off` asks instead |
 | `workbench.editor.enablePreview` | `true` | Single-click opens a preview tab that the next one replaces |
 | `workbench.openReadme` | `true` | Show a folder's README the first time it opens |
-| `workbench.defaultLayout` | `default` | What a window starts with: `default`, `agent` or `code` |
+| `workbench.defaultLayout` | `agent` | What a window starts with: `agent` (the chat fills the window; files open to its right), `ide` (editors with the agent beside them) or `code` (the welcome page alone) |
 
 ## Make it yours
 

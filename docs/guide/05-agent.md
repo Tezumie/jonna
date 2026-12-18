@@ -621,14 +621,15 @@ reload. It can also enter a worktree that already exists.
 - **Long chats:** near the model's context limit, the older part of the chat is summarized so the
   agent keeps the thread (`agent.autoCompact`). `/compact` (or **Summarize the conversation**) does
   it now; `/clear` starts a new chat in place of this one.
-- **A chat from another folder** opens with a "Started in …" banner: **Open** *folder* opens that
-  folder, **Continue here** ties the chat to the folder you have open.
+- **A chat from another folder** says "Started in …" above the prompt: **Open** *folder* opens
+  that folder, **Continue here** ties the chat to the folder you have open.
 - **A chat started with no folder open** is listed under **No folder** once a folder is open.
   Opened, it offers **Continue here**, which makes it one of this folder's chats (also
   **Continue in this folder** in the list's right-click menu).
-- **No folder open:** ask the agent to build something and it offers a folder card: it creates or
-  opens the folder (in `agent.projectsFolder`, by default Projects in your home folder) and sends
-  your message there. A folder the IDE makes this way is trusted.
+- **No folder open:** the chat just starts; nothing asks where to work first. An agent that needs
+  a place makes or opens a folder itself, or shows a folder card ("Where should this project
+  live?"): it creates or opens the folder (in `agent.projectsFolder`, by default Projects in your
+  home folder). A folder the IDE makes this way is trusted.
 - Transcripts and checkpoints are saved in the app's data folder.
 
 ## Pull requests from a chat

@@ -172,8 +172,11 @@ the bottom by default.
 | Ctrl+Shift+M | Show Problems |
 | Ctrl+L | Focus the agent |
 
-The title bar's toggles hide and restore whatever sits at the bottom and on the right, at the
-same size. **View → Tools** lists every tool, the IDE's and extensions', to open as a tab.
+The title bar's toggles are named for what they show: the sidebar, the panel (a terminal) and the
+agent's chat. The last one follows the chat wherever it is (right of the editors in the IDE
+layout, left of them in the Agent layout), and each hides and restores its part at the same size.
+Closing the last file beside a chat gives the chat the room; the welcome page only comes back
+when nothing else is on screen. **View → Tools** lists every tool, the IDE's and extensions', to open as a tab.
 
 ## Tab options
 

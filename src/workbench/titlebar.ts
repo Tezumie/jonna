@@ -146,15 +146,18 @@ export class TitleBar implements Disposable {
         this.iconButton("panel-left", "Toggle sidebar", "layout.toggleSidebar"),
         "panel-left",
       ],
+      // These two are named for what they show, not for a place (D473): the chat is on the
+      // right of the editors in one layout and on their left in another, and the button is the
+      // same button.
       [
         deps.regions.bottom,
-        this.iconButton("panel-bottom", "Toggle bottom region", "layout.toggleBottomRegion"),
-        "panel-bottom",
+        this.iconButton("square-terminal", "Toggle panel (terminal)", "layout.toggleBottomRegion"),
+        "square-terminal",
       ],
       [
         deps.regions.right,
-        this.iconButton("panel-right", "Toggle right region", "layout.toggleRightRegion"),
-        "panel-right",
+        this.iconButton("message-square", "Toggle agent chat", "layout.toggleRightRegion"),
+        "message-square",
       ],
     ];
     const controls =
@@ -236,27 +239,22 @@ export class TitleBar implements Disposable {
     // Toggled on = filled glyph on a raised fill (DESIGN.md §9; never an accent color).
     this.store.add(
       effect(() => {
-        // The buttons follow the layout left to right (D119): with the sidebar on the right, its
-        // toggle is the rightmost (panel-right) and the right region's — now the column left of
-        // the sidebar — gets an inner-column glyph, so each button sits where its part is.
+        // The sidebar's button sits on the sidebar's side (D119): rightmost, with the mirrored
+        // glyph, when the sidebar is on the right.
         const side = deps.layout.sidebarSide.value;
         const strip = toggles[0]?.[1].parentElement;
         const ordered = side === "right" ? [toggles[1], toggles[2], toggles[0]] : toggles;
         if (strip) strip.replaceChildren(...ordered.flatMap((t) => (t ? [t[1]] : [])));
         for (const [visible, el, base] of toggles) {
-          const name: IconName =
-            side !== "right"
-              ? base
-              : base === "panel-left"
-                ? "panel-right"
-                : base === "panel-right"
-                  ? "panel-inner-right"
-                  : base;
-          el.classList.toggle("is-sidebar-right", base === "panel-left" && side === "right");
+          const placed = base === "panel-left";
+          const name: IconName = placed && side === "right" ? "panel-right" : base;
+          el.classList.toggle("is-sidebar-right", placed && side === "right");
+          el.classList.toggle("is-content", !placed);
           const isOn = visible.value;
           el.classList.toggle("is-on", isOn);
           el.setAttribute("aria-pressed", String(isOn));
-          el.replaceChildren(icon(isOn ? (`${name}-on` as IconName) : name));
+          // The sidebar's glyph fills when on; the others have one glyph and dim when off.
+          el.replaceChildren(icon(placed && isOn ? (`${name}-on` as IconName) : name));
         }
         return undefined;
       }),

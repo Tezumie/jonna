@@ -9,11 +9,11 @@ import {
   uploadContext,
   viewText,
 } from "../../core/agent/attachments";
-import { pathInMessage, suggestFolderName } from "../../core/agent/projectFolder";
+import { suggestFolderName } from "../../core/agent/projectFolder";
 import { canonicalSlash } from "../../core/agent/slash";
 import { fsIpc } from "../../core/ipc/fs";
 import { appIpc, dialogIpc } from "../../core/ipc/system";
-import { basename, dirname, joinPath, relativePath } from "../../core/paths/index";
+import { joinPath, relativePath } from "../../core/paths/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
 import { readText } from "./changeset";
@@ -103,7 +103,7 @@ export function registerSendCommands(
     id: "agent.askForFolder",
     title: "Ask where to work",
     description:
-      'Shows the user the "Where should this project live?" card again (D239) when the chat has no folder open and the work needs one (files to create, a project to build): they make a folder, open one, or keep chatting. `name` suggests the new folder\'s name. Asked once per chat on its own; use this when a later message needs a folder.',
+      'Shows the user the "Where should this project live?" card when the chat has no folder open and the work needs one (files to create, a project to build): they make a folder, open one, or keep chatting. `name` suggests the new folder\'s name. A chat with no folder never asks on its own (D473): use this when the user should choose the place.',
     input: s.object({
       session: sessionInput,
       name: s.string().describe("A name for the new folder").optional(),
@@ -137,33 +137,18 @@ export function registerSendCommands(
       wait: s.boolean().optional(),
       noFolder: s
         .boolean()
-        .describe("Send even with no folder open (an answer-only chat)")
+        .describe("No longer needed (D473): a chat with no folder open sends without asking")
         .optional(),
     }),
     effects: ["write"],
     agent: "hidden",
-    run: async ({ message, session, wait, noFolder }, ctx) => {
+    run: async ({ message, session, wait }, ctx) => {
       const target = session ? sessions.get(session) : (sessions.find(undefined) ?? sessions.get());
       if (!message.trim() && !target.attachments.peek().length && !target.uploads.peek().length)
         throw new Error("Type a message or attach something to send.");
-      // No folder open: ask where to work first (the card in the panel), then send (D121). Once
-      // per chat, on its first message: after "Just chat" (or any answer) the conversation goes
-      // on without asking again (D239).
-      const started = target.items.some((it) => it.type === "user");
-      if (!workspace.root.peek() && !noFolder && !started && !message.trim().startsWith("/")) {
-        showSession(target.id);
-        const home = (await appIpc.info().catch(() => null))?.homeDir ?? null;
-        const named = pathInMessage(message, home);
-        const base =
-          services.settings.peek<string>("agent.projectsFolder") ||
-          (home ? joinPath(home, "Projects") : "");
-        target.folderRequest.value = {
-          message,
-          name: named ? basename(named) : suggestFolderName(message),
-          parent: named ? dirname(named) : base,
-        };
-        return { session: target.id, needsFolder: true };
-      }
+      // No folder open: the message is sent as it is (D473). The chat just starts; an agent that
+      // needs a place to work makes or opens a folder itself (D470), or shows the folder card
+      // (agent.askForFolder). Before, the first message of such a chat asked first (D121, D239).
       // /plugin (D358) and other commands that act instead of sending.
       const action = actionSlashFor(message);
       if (action) return { session: target.id, ...(await action.run(action.args, ctx.caller)) };

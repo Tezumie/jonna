@@ -104,6 +104,11 @@ export interface DockViewDescriptor {
   previewKind?: string;
   /** Where a new tab of this type goes when no placement is given. */
   defaultPlacement?: Placement;
+  /**
+   * Nothing in the tab yet (a chat nobody has written in): a layout applied over it need not
+   * bring it back (D473).
+   */
+  empty?: (state: Json) => boolean;
   /** Editor-like: counts for "the main region never disappears" (docs/dock.md §5). */
   editorLike?: boolean;
   /** Toolbar actions for tabs of this type (see TabAction); the live view's own come after. */

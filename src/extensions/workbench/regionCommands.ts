@@ -95,7 +95,7 @@ export function registerRegionCommands(
     id: "layout.toggleRegion",
     title: "Toggle region",
     description:
-      "Hides the groups in the bottom or right region of the dock, or restores them at their previous size. With nothing there, opens a terminal (bottom) or the agent (right).",
+      "Hides the groups in the bottom region of the dock or on the agent's side (\"right\": its right edge, and the chat's group wherever it is), or restores them at their previous size. With nothing there, opens a terminal (bottom) or the agent (right).",
     input: s.object({ region: s.enum(["bottom", "right"] as const) }),
     effects: [],
     palette: false,
@@ -115,9 +115,9 @@ export function registerRegionCommands(
   });
   register({
     id: "layout.toggleRightRegion",
-    title: "Toggle right region",
+    title: "Toggle agent chat",
     description:
-      "Hides or restores the groups on the right of the dock (opens the agent if there are none).",
+      "Hides or restores the agent's side of the dock: the groups on its right edge and the chat's group wherever it is (left of the editors in the agent layout). Opens the agent if there is none; does nothing when the chat is all there is on screen.",
     input: s.empty(),
     effects: [],
     agent: "hidden",

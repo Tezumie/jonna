@@ -1,0 +1,138 @@
+// D473, the agent layout as the window's start: the chat fills it, a file opens to the chat's
+// right, the file closed gives the chat the room back (no Welcome), the title bar's chat toggle
+// follows the chat, a chat with no folder open just sends, and choosing another layout with
+// nothing open shows it at once.
+{
+  "name": "agent-first-d473",
+  "startLayout": "agent",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    { "state": "ide://workspace", "save": "ws" },
+    // ---- A folder opened for the first time: the chat alone, the chats list beside it ----
+    {
+      "state": "ide://layout",
+      "expect": {
+        "tree": { "kind": "group" },
+        "groups": [{ "tabs": [{ "viewType": "agent" }] }],
+        "sidebar": { "visible": true, "activeView": "agent.chats" }
+      },
+      "timeoutMs": 10000
+    },
+    // The chat is all there is: its toggle doesn't blank the window.
+    { "run": "layout.toggleRightRegion" },
+    { "state": "ide://layout", "expect": { "groups": [{ "hidden": false }] } },
+    // ---- A file opens to the chat's right ----
+    { "run": "editor.openFile", "input": { "path": "${ws.root}/notes.txt" }, "timeoutMs": 15000 },
+    {
+      "state": "ide://layout",
+      "expect": {
+        "tree": { "kind": "split", "direction": "row" },
+        "groups": [{ "tabs": [{ "viewType": "agent" }] }, { "tabs": [{ "viewType": "editor" }] }]
+      },
+      "timeoutMs": 8000
+    },
+    // The title bar's buttons say what they show: a terminal and a chat, not a place.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-toggles .titlebar-button.is-content", "limit": 5 },
+      "expect": { "$length": 2 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-toggles .titlebar-button.is-content.is-on" },
+      "expect": { "$length": 1 }
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // The chat's toggle hides the chat, left of the editor as it is, and brings it back.
+    { "run": "layout.toggleRightRegion" },
+    {
+      "state": "ide://layout",
+      "expect": { "groups": [{ "hidden": true }, { "hidden": false }] },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-toggles .titlebar-button.is-content.is-on" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    { "run": "layout.toggleRightRegion" },
+    {
+      "state": "ide://layout",
+      "expect": { "groups": [{ "hidden": false }, { "hidden": false }] },
+      "timeoutMs": 5000
+    },
+    // ---- The file closed: the chat has the window again, and no Welcome takes its place ----
+    { "run": "editor.openFile", "input": { "path": "${ws.root}/notes.txt" }, "timeoutMs": 15000 },
+    { "run": "layout.closeTab" },
+    {
+      "state": "ide://layout",
+      "expect": { "tree": { "kind": "group" }, "groups": [{ "tabs": [{ "viewType": "agent" }] }] },
+      "timeoutMs": 8000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-tab[data-view-type='welcome']" },
+      "expect": { "$length": 0 }
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // ---- No folder open: a first message is sent as it is, no card asking where to work ----
+    { "run": "workspace.closeFolder", "expect": { "closed": true }, "timeoutMs": 20000 },
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello", "wait": true },
+      "expect": { "error": null, "needsFolder": { "$exists": false } },
+      "timeoutMs": 60000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-folder-card" },
+      "expect": { "$length": 0 }
+    },
+    // ---- Another layout chosen with nothing open: the window shows it at once ----
+    { "run": "settings.set", "input": { "key": "workbench.defaultLayout", "value": "code" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-tab[data-view-type='welcome']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 8000
+    },
+    // The chat that was open stays.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-tab[data-view-type='agent']" },
+      "expect": { "$length": 1 }
+    },
+    { "state": "ide://layout", "expect": { "sidebar": { "visible": false } } },
+    // The name it had before D473 still means the same layout.
+    { "run": "settings.set", "input": { "key": "workbench.defaultLayout", "value": "agent" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-tab[data-view-type='welcome']" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 8000
+    },
+    {
+      "state": "ide://layout",
+      "expect": { "sidebar": { "visible": true, "activeView": "agent.chats" } }
+    },
+    // ---- A field in the sidebar is the panel's color: only its outline shows ----
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".sidebar input" },
+      "expect": [{ "background": "rgba(0, 0, 0, 0)" }],
+      "timeoutMs": 8000
+    },
+    // ---- Narrow: nothing overlaps ----
+    { "run": "dev.setWindowSize", "input": { "width": 620, "height": 520 } },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

@@ -2,9 +2,11 @@
 // window commands, the welcome and agent views, dock persistence per workspace, `ide://layout`
 // and the startup timings report.
 
+import type { Json, TabRef } from "../../core/dock/index";
 import type { BuiltinExtension } from "../../core/extensions/index";
 import { fsIpc } from "../../core/ipc/fs";
 import { appIpc, clipboardIpc, openerIpc, windowIpc } from "../../core/ipc/system";
+import { editorSideOf, startLayoutOf } from "../../core/layout/startLayout";
 import { perf } from "../../core/perf";
 import { product } from "../../core/product";
 import { effect } from "../../core/reactive/index";
@@ -562,6 +564,51 @@ export function createWorkbenchExtension(
             void openReadme(root).catch(() => {});
         }),
       );
+      // Which side a first editor area opens on follows the layout (D473): right of the chat in
+      // the agent layout, left of it otherwise.
+      const layoutNow = () => startLayoutOf(services.settings.peek("workbench.defaultLayout"));
+      services.dock.editorSide = editorSideOf(layoutNow());
+      let layoutWas = layoutNow();
+      sub.add(
+        services.settings.model.onDidChange((keys) => {
+          if (!keys.includes("workbench.defaultLayout")) return;
+          const layout = layoutNow();
+          if (layout === layoutWas) return;
+          layoutWas = layout;
+          services.dock.editorSide = editorSideOf(layout);
+          applyChosenLayoutIfIdle();
+        }),
+      );
+      /**
+       * The layout just chosen, at once, when nothing is open to lose (no folder, no file): the
+       * window is what "a window starts with" describes, so it shows the choice. The Settings
+       * tab (where it's chosen) and any chat stay, with what they held.
+       */
+      const applyChosenLayoutIfIdle = () => {
+        const { dock } = services;
+        if (workspace.root.peek() !== null || !services.hasScreen) return;
+        const kept = new Set(["welcome", "settings", "agent"]);
+        if (dock.tabs().some((t) => !kept.has(t.viewType))) return;
+        const stateOf = (t: TabRef): Json => dock.liveView(t.id)?.serialize?.() ?? t.viewState;
+        // A chat nobody has written in isn't worth carrying over: the layout brings its own.
+        const chats = dock
+          .tabs("agent")
+          .map(stateOf)
+          .filter((state) => services.dock.views.get("agent")?.empty?.(state) !== true);
+        const settingsTabs = dock.tabs("settings").map(stateOf);
+        applyBaseLayout(services, {
+          folder: false,
+          showSidebar: (view) => (services.views.active.value = view),
+        });
+        if (chats.length) {
+          // The chats that were open, not the layout's new one (opened before it closes, so its
+          // group is never empty in between).
+          const fresh = dock.tabs("agent").map((t) => t.id);
+          for (const state of chats) dock.openView("agent", state, "right", false);
+          for (const id of fresh) void dock.closeTab(id, true);
+        }
+        for (const state of settingsTabs) dock.openView("settings", state, "main", true);
+      };
       const openReadme = async (root: string) => {
         const entries = await fsIpc.listDir(root);
         const readme = entries.find(

@@ -66,6 +66,7 @@ unless noted.
 | · A chat with no folder open can start a project: agents open folders | D470 |
 | · Windows knows the program as an editor: Open with, file icons, Default apps | D471 |
 | · Viewers for the files that had none: PDF, large media, 3D, diagrams, databases, tables, documents, more images and archives | D472 |
+| · Agent first: the chat is the window by default, files open to its right, the header toggles name what they show | D473 |
 
 ## Seeded from PLAN §19
 
@@ -17079,3 +17080,61 @@ build); a RAR made by a real archiver; HEIC and camera raw files from real camer
 PDF, and one with JPEG 2000, JBIG2 or CJK fonts (the decoders and cMaps build but weren't loaded);
 a PDF in a window moved to another screen or an auxiliary window; the web build's fallbacks; a
 remote window.
+
+## D473 — Agent first: the chat is the window by default
+
+**Why:** the owner's direction for the next release: an IDE that feels like a chat program first.
+The layouts already existed (D424); what changes is which is the default and how the window
+behaves around a chat that is the main thing on screen.
+
+**What changed:**
+
+- **Layouts.** `workbench.defaultLayout` is `agent` (the default), `ide` or `code`. `ide` is what
+  `default` was; a saved `default` still reads as `ide` (`startLayoutOf`; the value stays in the
+  setting's enum so it isn't dropped as invalid, and the cards don't show it), so nobody's window
+  changes under them except those who never chose. An unknown value is `agent`.
+- **Files open right of the chat** in the agent layout. `DockService.editorSide` (set from the
+  setting, `editorSideOf`) is the side a first editor area opens on when a file opens with no
+  editor on screen: right, half the width, in the agent layout; left, 60 %, in the others as
+  before (D368).
+- **Welcome only when the last tab closes.** Closing the last editor beside a chat or a terminal
+  used to put Welcome in its place; now the group goes and the chat takes the room. D368 did this
+  for Welcome itself; this is the same rule for every editor. With nothing left, Welcome shows.
+- **The header's toggles name what they show.** The bottom one is a terminal glyph, the third a
+  chat glyph (one glyph each, dimmed when off); the sidebar keeps its panel glyph, which still
+  moves with the sidebar's side (D119). The View menu says "Agent chat" for the third.
+  "right" as a region now means the agent's side: the dock's right edge as before, plus any group
+  of side views alone (`defaultPlacement: "right"`, no editor in it) wherever it is. So in the
+  agent layout, with a file open on the right, the chat toggle hides and restores the chat on the
+  left. `toggleRegion` refuses when the region is all that's on screen (the window would go
+  blank); the command then focuses the chat, as it does when there is none.
+- **Choosing a layout with nothing open applies it.** No folder and no tab but Welcome, Settings
+  and chats: the window is rebuilt in the new layout, the Settings tab reopened where the user
+  was, chats with something in them kept (a view descriptor's new `empty` says which aren't).
+  With a folder or a file open nothing moves: the setting is about how a window starts.
+- **A chat with no folder open just sends.** The "Where should this project live?" card no longer
+  comes up on the first message (D121, D239). Agents make and open folders themselves (D470), and
+  `agent.askForFolder` still shows the card when an agent wants the user to choose. `agent.send`
+  keeps its `noFolder` input, now without effect.
+- **"Started in …" sits above the prompt**, where a chat's other notices are, not at the top.
+- **Fields in the sidebar are the panel's color.** `--bg-input` is transparent inside `.sidebar`,
+  so a search or filter field shows as an outline on whichever background the sidebar has
+  (distinct from the editor's, or matching it). An exception to "inputs on light fields", by the
+  owner's request, for the sidebar only.
+- **UI scripts start in `ide`.** `scripts/ui-test.mjs` writes `workbench.defaultLayout` into the
+  test profile, since the scripts were written against that layout; `"startLayout": "agent"` in a
+  script starts it in another.
+
+**Considered:** keeping left/right glyphs for the toggles and swapping them by layout (as the
+sidebar's does, D119): the owner asked for icons of the thing instead, and one glyph that doesn't
+move is easier to learn. Moving the chat's group to the right when a file opens, to keep "agent on
+the right" true: the chat is the priority there, and what it opens belongs beside it, as in the
+chat programs this follows.
+
+**Tested:** unit tests (the layout names and the old one, the editor side, the last editor
+closing beside a chat and alone, the chat toggle following the chat and refusing to blank the
+window); `tests/scripts/agent-first-d473.jsonc` and `default-layout-m7-126.jsonc` in the real
+app.
+
+**Not seen:** macOS and Linux; a window restored from a layout saved before this change with the
+agent on the left; auxiliary windows.

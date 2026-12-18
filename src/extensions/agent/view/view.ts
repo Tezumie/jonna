@@ -407,11 +407,13 @@ export class AgentView implements DockView {
           history,
         ),
         progress,
-        elsewhere,
         this.log,
         this.jump,
         loop.element,
         changes,
+        // Above the prompt, where a chat's other notices and questions are (D473; it was at
+        // the top of the chat).
+        elsewhere,
         this.composer.element,
       ),
       details.element,

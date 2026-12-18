@@ -708,11 +708,12 @@
       },
       "workbench.defaultLayout": {
         "type": "string",
-        "enum": ["agent", "ide", "code"],
+        "enum": ["agent", "ide", "code", "default"],
         "enumDescriptions": [
           "The chats list and the agent's chat, filling the window. Files and everything else open to the chat's right.",
           "The explorer, the editors, and the agent's chat in a column on the right.",
-          "The welcome page alone, as VS Code starts; the explorer shows once a folder is open."
+          "The welcome page alone, as VS Code starts; the explorer shows once a folder is open.",
+          "The earlier name of ide: a settings file that says so keeps that layout."
         ],
         "default": "agent",
         "scope": "user",

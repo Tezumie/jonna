@@ -401,8 +401,8 @@ export function registerMenus(sub: DisposableStore, services: WorkbenchServices)
       return [
         ...build([
           { label: "Sidebar", command: "layout.toggleSidebar", icon: "panel-left" },
-          { label: "Panel", command: "layout.togglePanel", icon: "panel-bottom" },
-          { label: "Right region", command: "layout.toggleRightRegion", icon: "panel-right" },
+          { label: "Panel", command: "layout.togglePanel", icon: "square-terminal" },
+          { label: "Agent chat", command: "layout.toggleRightRegion", icon: "message-square" },
           {
             label: "Full screen",
             command: "window.toggleFullscreen",

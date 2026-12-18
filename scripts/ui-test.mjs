@@ -81,10 +81,19 @@ for (const [name, child] of [
 // On Windows the scripts' shell commands (`printf`, `&&`, `mkdir -p`) are bash's: their terminals
 // open Git Bash there, as on CI. Tasks and the agent's commands keep the default shell.
 const gitBash = join(process.env.ProgramFiles ?? "C:\\Program Files", "Git", "bin", "bash.exe");
-const profileSettings =
-  process.platform === "win32" && existsSync(gitBash)
-    ? `${JSON.stringify({ "terminal.defaultProfile.windows": "Git Bash" }, null, 2)}\n`
-    : null;
+// The scripts were written with the editors in the middle and the agent beside them: they start
+// in that layout ("ide"), not the product's default (the chat alone, D473). A script about
+// layouts sets the one it tests; `"startLayout": "agent"` in a script starts it in another.
+const profileSettingsFor = (layout) =>
+  `${JSON.stringify(
+    {
+      "workbench.defaultLayout": layout,
+      ...(process.platform === "win32" &&
+        existsSync(gitBash) && { "terminal.defaultProfile.windows": "Git Bash" }),
+    },
+    null,
+    2,
+  )}\n`;
 
 const GIT_CONFIG = `[user]
 \tname = Test
@@ -200,12 +209,13 @@ for (const script of scripts) {
   // Setup scripts a test runs from the sample copy (`node ../setup/…`), outside the sample so
   // they aren't searched or listed with it.
   await cp(join(root, "tests/fixtures/setup"), join(work, "setup"), { recursive: true });
-  if (profileSettings) {
-    await mkdir(join(work, "profile", "config"), { recursive: true });
-    await writeFile(join(work, "profile", "config", "settings.json"), profileSettings);
-  }
   // `"fakeGh": true` in a script: the GitHub CLI is tests/fixtures/fake-gh (publishing offline).
   const text = await readFile(join(root, "tests/scripts", script), "utf8");
+  await mkdir(join(work, "profile", "config"), { recursive: true });
+  await writeFile(
+    join(work, "profile", "config", "settings.json"),
+    profileSettingsFor(/"startLayout"\s*:\s*"(agent|ide|code)"/.exec(text)?.[1] ?? "ide"),
+  );
   // `"testTimeout": seconds`: a script that needs longer than 240 s (big-repo-m7-20's 100 000 files).
   const seconds = /"testTimeout"\s*:\s*(\d+)/.exec(text)?.[1] ?? "240";
   const args = [

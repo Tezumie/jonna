@@ -69,7 +69,7 @@ The window starts from this when there's nothing to restore (`workbench/baseLayo
 
 ### 5. Groups
 - Closing a group's last tab removes the group; its siblings share the space proportionally; single-child splits collapse.
-- The `main` editor region never disappears entirely: if the last editor-capable group closes, show the `welcome` view in its place. Welcome itself can be closed while another tab is on screen (a chat, the terminal); a file opened then gets an editor area of its own on the left (D368). With nothing on screen, Welcome comes back.
+- The `main` editor region never disappears entirely: if the last editor-capable group closes, show the `welcome` view in its place. Welcome itself can be closed while another tab is on screen (a chat, the terminal); a file opened then gets an editor area of its own on the left (D368). With nothing on screen, Welcome comes back. Since D473 the same holds for any last editor: closed beside a chat or a terminal, nothing takes its place; and in the agent layout a first editor area opens on the chat's right (`DockService.editorSide`).
 - **Focus:** exactly one active group. Clicking anywhere in a group focuses it. Focused group = lit chrome per DESIGN.md §1.2 and §12.3; others dim.
 - **Maximize:** double-click a tab strip or `layout.toggleMaximize` → the group fills the dock (`--motion-deliberate` resize), others hidden; again to restore.
 - Minimum group size: 160px wide, 80px tall (tab strip + 2 rows). Splitters can't shrink past it.
@@ -113,7 +113,7 @@ Keybinding behavior with a dynamic layout:
 `ide://layout` returns the tree with, per group: id, tab list (id, viewType, title, dirty), active tab, focused flag, size in px; plus `focusedGroupId`, `maximizedGroupId`, `sidebar: { visible, width, activeView }`. Budgeted like every provider.
 
 ### 9. Title bar layout toggles
-Right side of the title bar: three 16px toggles — sidebar, "bottom" region, "right" region — mapped to `layout.toggleSidebar` and to hide/restore whatever groups currently occupy the bottom/right regions. They show as on/off (icon filled = on).
+Right side of the title bar: three 16px toggles — sidebar, "bottom" region, "right" region — mapped to `layout.toggleSidebar` and to hide/restore whatever groups currently occupy the bottom/right regions. They show as on/off (icon filled = on). Since D473 the last two are named for what they show (a terminal glyph, a chat glyph; dimmed when off), and "right" is the agent's side: the groups on the dock's right edge plus any group of side views alone, wherever it is, so the toggle follows a chat left of the editors. A region that is all there is on screen isn't hidden.
 
 ### 10. Movable sidebar views (D233)
 A sidebar view whose descriptor says `movable` (Source control's Graph) can live in a dock tab

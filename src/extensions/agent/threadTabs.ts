@@ -41,6 +41,11 @@ export function setRoomConversation(resolve: (room: string) => string | null): v
 }
 
 /** Tells the tabs which threads are empty (nothing said yet): their tab is reused too. */
+/** Whether a chat tab's state is a chat with nothing in it (the view descriptor's `empty`). */
+export function isEmptyThreadState(state: unknown): boolean {
+  return isEmptyThread(sessionOf(state));
+}
+
 export function setEmptyThreadCheck(check: (id: string | undefined) => boolean): void {
   isEmptyThread = check;
 }
