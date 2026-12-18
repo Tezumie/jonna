@@ -195,7 +195,30 @@ export abstract class DockModel implements Disposable {
 
   /** Groups currently in the bottom/right region (hidden ones included). */
   regionGroups(region: Region): GroupNode[] {
-    return dock.regionGroups(this.root.peek(), region, this.isEditorLike);
+    return this.regionGroupsOf(this.root.peek(), region);
+  }
+
+  /**
+   * The region's groups in `root`. "right" is the agent's side: the groups on the dock's right
+   * edge, and wherever else a group of side views alone is (a chat left of the editors, as the
+   * agent layout puts it, D473): the title bar's agent toggle follows the chat, not a place.
+   */
+  private regionGroupsOf(root: DockNode, region: Region): GroupNode[] {
+    const placed = dock.regionGroups(root, region, this.isEditorLike);
+    if (region !== "right") return placed;
+    const isSide = (t: TabRef) => this.views.get(t.viewType)?.defaultPlacement === "right";
+    const bottom = dock.regionGroups(root, "bottom", this.isEditorLike);
+    const elsewhere = dock
+      .allGroups(root)
+      .filter(
+        (g) =>
+          !placed.includes(g) &&
+          !bottom.includes(g) &&
+          g.tabs.length > 0 &&
+          !g.tabs.some(this.isEditorLike) &&
+          g.tabs.some(isSide),
+      );
+    return [...placed, ...elsewhere];
   }
 
   /**
@@ -204,9 +227,7 @@ export abstract class DockModel implements Disposable {
    * keep it. For the value right now, read `regionGroups(region)`.
    */
   regionVisible(region: Region): ReadonlySignal<boolean> {
-    return computed(() =>
-      dock.regionGroups(this.root.value, region, this.isEditorLike).some((g) => !g.hidden),
-    );
+    return computed(() => this.regionGroupsOf(this.root.value, region).some((g) => !g.hidden));
   }
 
   /** Disposes every live view (folder switch); the tree stays until replaced. */

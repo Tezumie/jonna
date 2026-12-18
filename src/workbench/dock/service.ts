@@ -26,11 +26,25 @@ export type { OpenPlacement, Region, TabOptions } from "./model";
 export const BOTTOM_SHARE = 0.25;
 
 export class DockService extends DockModel {
-  /** Hides a showing region, or restores it at its previous size. False if the region is empty. */
+  /**
+   * Which side a first editor area opens on when none is on screen (workbench.defaultLayout:
+   * core/layout/startLayout.ts `editorSideOf`; the app's start keeps it current).
+   */
+  editorSide: "left" | "right" = "left";
+
+  /**
+   * Hides a showing region, or restores it at its previous size. False if the region is empty,
+   * or is all there is on screen (hiding it would leave the window blank).
+   */
   toggleRegion(region: Region): boolean {
     const groups = this.regionGroups(region);
     if (groups.length === 0) return false;
     const showing = groups.some((g) => !g.hidden);
+    if (
+      showing &&
+      !dock.allGroups(this.root.peek()).some((g) => !g.hidden && !groups.some((r) => r.id === g.id))
+    )
+      return false;
     this.setGroupsHidden(
       groups.map((g) => g.id),
       showing,
@@ -84,9 +98,13 @@ export class DockService extends DockModel {
       descriptor.editorLike === true &&
       !dock.allTabs(root).some(this.isEditorLike);
     if (noEditorArea && dock.hasShownTab(root)) {
-      // Welcome was closed beside a chat or the terminal (D368): the file gets an editor area of
-      // its own on the left, not a tab in their group.
-      root = dock.splitRoot(root, "left", this.newGroup(tab), 0.6);
+      // No editor is open beside a chat or the terminal (D368, D473): the file gets an editor
+      // area of its own, not a tab in their group. On the side the layout says: right of the
+      // chat where the chat is the window (the agent layout), left of it otherwise.
+      root =
+        this.editorSide === "right"
+          ? dock.splitRoot(root, "right", this.newGroup(tab), 0.5)
+          : dock.splitRoot(root, "left", this.newGroup(tab), 0.6);
     } else if (typeof target === "string") {
       const group = dock.resolvePlacement(root, target, this.isEditorLike);
       if (group) root = dock.addTab(root, group.id, tab, undefined, activate);
@@ -289,14 +307,15 @@ export class DockService extends DockModel {
     live?.view.element.remove?.();
     this.live.delete(tabId);
     this.mru = this.mru.filter((id) => id !== tabId);
-    // The last editor-like tab: Welcome takes its place in the same group first (removing the tab
-    // would drop the empty group, and the editor area with it).
+    // The last tab on screen: Welcome takes its place in the same group first (removing the tab
+    // would drop the empty group, and the editor area with it). With another tab still showing
+    // (a chat, the terminal) nothing takes its place: that tab gets the room (D368 for Welcome
+    // itself, D473 for any last editor).
     const before = this.root.peek();
     const lastEditor =
       this.isEditorLike(found.group.tabs[found.index] as TabRef) &&
       !dock.allTabs(before).some((t) => t.id !== tabId && this.isEditorLike(t)) &&
-      // Closing Welcome itself beside another tab (a chat, the terminal): it stays closed (D368).
-      !(found.group.tabs[found.index]?.viewType === "welcome" && dock.hasShownTab(before, tabId));
+      !dock.hasShownTab(before, tabId);
     let root = lastEditor ? this.ensureEditorRegionIn(before, groupId, tabId) : before;
     const wasActive = found.group.activeTabId === tabId;
     root = dock.removeTab(root, tabId);

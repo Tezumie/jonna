@@ -1,16 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { startLayoutOf, startLayoutPlan } from "./startLayout";
+import { editorSideOf, startLayoutOf, startLayoutPlan } from "./startLayout";
 
-test("startLayoutOf keeps a known layout and falls back to default", () => {
+test("startLayoutOf keeps a known layout, reads the old name, and falls back to agent", () => {
   assert.equal(startLayoutOf("agent"), "agent");
+  assert.equal(startLayoutOf("ide"), "ide");
   assert.equal(startLayoutOf("code"), "code");
-  assert.equal(startLayoutOf("editor"), "default");
-  assert.equal(startLayoutOf(undefined), "default");
+  assert.equal(startLayoutOf("default"), "ide");
+  assert.equal(startLayoutOf("editor"), "agent");
+  assert.equal(startLayoutOf(undefined), "agent");
 });
 
-test("default: chats and the agent beside welcome; a folder shows the explorer, no terminal", () => {
-  assert.deepEqual(startLayoutPlan("default", false), {
+test("a first editor area opens right of the chat in the agent layout, left in the others", () => {
+  assert.equal(editorSideOf("agent"), "right");
+  assert.equal(editorSideOf("ide"), "left");
+  assert.equal(editorSideOf("code"), "left");
+});
+
+test("ide: chats and the agent beside welcome; a folder shows the explorer, no terminal", () => {
+  assert.deepEqual(startLayoutPlan("ide", false), {
     sidebar: "agent.chats",
     sidebarVisible: true,
     main: ["welcome"],
@@ -18,7 +26,7 @@ test("default: chats and the agent beside welcome; a folder shows the explorer, 
     right: ["agent"],
     readme: true,
   });
-  const folder = startLayoutPlan("default", true);
+  const folder = startLayoutPlan("ide", true);
   assert.equal(folder.sidebar, "explorer.view");
   assert.deepEqual(folder.bottom, []);
 });

@@ -70,7 +70,7 @@ test("singletons are reused; placement hints create missing regions", () => {
   assert.equal(dock.regionGroups("right")[0]?.tabs[0]?.id, again);
 });
 
-test("closing the last editor-like tab shows welcome; closing disposes the view", async () => {
+test("the last editor closing beside a chat leaves it the room; alone, Welcome shows (D473)", async () => {
   const { dock, created } = setup();
   const editor = dock.openView("editor", { path: "/a.ts" }, "main");
   for (const w of dock.tabs("welcome")) await dock.closeTab(w.id, true);
@@ -83,7 +83,43 @@ test("closing the last editor-like tab shows welcome; closing disposes the view"
   dock.view(ref);
   assert.equal(await dock.closeTab(editor), true);
   assert.equal(created[0]?.disposed, true);
+  // The chat and the terminal are still on screen: nothing takes the file's place.
+  assert.deepEqual(dock.tabs("welcome").length, 0);
+  // The last tab of all: Welcome.
+  const alone = dock.openView("editor", { path: "/b.ts" });
+  for (const t of [...dock.tabs("terminal"), ...dock.tabs("agent")])
+    await dock.closeTab(t.id, true);
+  assert.equal(await dock.closeTab(alone), true);
   assert.deepEqual(dock.tabs("welcome").length, 1);
+});
+
+test("a first editor area opens on the side the layout says; the agent toggle follows the chat (D473)", async () => {
+  const { dock } = setup();
+  dock.resetToDefault([], [], ["agent"]);
+  dock.editorSide = "right";
+  const chat = dock.findTab(dock.tabs("agent")[0]?.id ?? "")?.group.id;
+  assert.ok(chat);
+  // The chat alone is not a region to hide: the window would go blank.
+  assert.equal(dock.toggleRegion("right"), false);
+  const editor = dock.openView("editor", { path: "/a.ts" });
+  const root = dock.root.peek();
+  assert.equal(root.kind, "split");
+  const order =
+    root.kind === "split" ? root.children.map((c) => (c.kind === "group" ? c.id : "")) : [];
+  assert.deepEqual(order, [chat, dock.findTab(editor)?.group.id]);
+  // Left of the editors, the chat is still what the agent toggle hides and brings back.
+  assert.deepEqual(
+    dock.regionGroups("right").map((g) => g.id),
+    [chat],
+  );
+  assert.equal(dock.toggleRegion("right"), true);
+  assert.equal(dock.findGroup(chat)?.hidden, true);
+  assert.equal(dock.toggleRegion("right"), true);
+  assert.notEqual(dock.findGroup(chat)?.hidden, true);
+  // The file closed: the chat fills the window again, no Welcome.
+  await dock.closeTab(editor, true);
+  assert.equal(dock.tabs("welcome").length, 0);
+  assert.equal(dock.root.peek().kind, "group");
 });
 
 test("Welcome closes beside a chat; the next file gets an editor area of its own (D368)", async () => {

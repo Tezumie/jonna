@@ -2,14 +2,30 @@
 // tabs the dock holds when there is nothing to restore — no folder at startup, a folder closed,
 // a folder opened for the first time. DOM-free; workbench/baseLayout.ts applies it.
 
-/** "default": chats, welcome, the agent beside it. "agent": the chat fills the window. "code": welcome alone. */
-export type StartLayout = "default" | "agent" | "code";
+/**
+ * "agent" (the default since D473): the chat fills the window, and what opens goes to its right.
+ * "ide": chats, welcome, the agent beside it. "code": welcome alone.
+ */
+export type StartLayout = "agent" | "ide" | "code";
 
-export const START_LAYOUTS: readonly StartLayout[] = ["default", "agent", "code"];
+export const START_LAYOUTS: readonly StartLayout[] = ["agent", "ide", "code"];
 
-/** A setting's value as a layout ("default" for anything else). */
+/**
+ * A setting's value as a layout. "default" is what "ide" was called before D473 (a setting saved
+ * then keeps its meaning); anything else is "agent".
+ */
 export function startLayoutOf(value: unknown): StartLayout {
-  return START_LAYOUTS.includes(value as StartLayout) ? (value as StartLayout) : "default";
+  if (value === "default") return "ide";
+  return START_LAYOUTS.includes(value as StartLayout) ? (value as StartLayout) : "agent";
+}
+
+/**
+ * Which side of what's on screen a first editor area opens on, when a file opens with none there
+ * (a chat alone in the window): right of the chat in the agent layout, where the chat is what the
+ * window is for; left of it in the others, where the agent is a column beside the editors.
+ */
+export function editorSideOf(layout: StartLayout): "left" | "right" {
+  return layout === "agent" ? "right" : "left";
 }
 
 export interface StartLayoutPlan {
@@ -29,7 +45,7 @@ export interface StartLayoutPlan {
 export function startLayoutPlan(layout: StartLayout, folder: boolean): StartLayoutPlan {
   if (layout === "agent")
     // The chat is the window: the chats list beside it, nothing else (a file opened later gets
-    // an editor area of its own on the left, as with any chat alone in the dock).
+    // an editor area of its own on the chat's right: editorSideOf).
     return {
       sidebar: "agent.chats",
       sidebarVisible: true,

@@ -5,18 +5,18 @@ import { START_LAYOUTS, type StartLayout, startLayoutOf } from "../../core/layou
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { setTooltip } from "../../ui/Tooltip";
 
-const NAMES: Record<StartLayout, string> = { default: "Default", agent: "Agent", code: "Code" };
+const NAMES: Record<StartLayout, string> = { agent: "Agent", ide: "IDE", code: "Code" };
 
 /** The parts a layout's drawing shows, left to right ("chat" is the agent filling the window). */
 const PARTS: Record<StartLayout, readonly string[]> = {
-  default: ["side", "main", "agent"],
   agent: ["side", "chat"],
+  ide: ["side", "main", "agent"],
   code: ["main"],
 };
 
 export interface LayoutChoice {
   readonly element: HTMLElement;
-  /** Marks the card of `value` (anything unknown: Default). */
+  /** Marks the card of `value` (anything unknown: Agent). */
   show(value: unknown): void;
 }
 

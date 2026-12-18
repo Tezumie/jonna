@@ -708,16 +708,16 @@
       },
       "workbench.defaultLayout": {
         "type": "string",
-        "enum": ["default", "agent", "code"],
+        "enum": ["agent", "ide", "code"],
         "enumDescriptions": [
-          "The chats list, the welcome page, and the agent's chat on the right.",
-          "The chats list and the agent's chat, filling the window.",
+          "The chats list and the agent's chat, filling the window. Files and everything else open to the chat's right.",
+          "The explorer, the editors, and the agent's chat in a column on the right.",
           "The welcome page alone, as VS Code starts; the explorer shows once a folder is open."
         ],
-        "default": "default",
+        "default": "agent",
         "scope": "user",
         "title": "Default layout",
-        "description": "What a window starts with: when it opens without a folder, when a folder is closed, and the first time a folder is opened. A folder opened before keeps the layout it had.",
+        "description": "What a window starts with: when it opens without a folder, when a folder is closed, and the first time a folder is opened. A folder opened before keeps the layout it had. Changing it with nothing open applies it at once.",
         "order": 0.5
       },
       "workbench.openReadme": {
