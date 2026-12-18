@@ -1,0 +1,135 @@
+/* Diagram files (extensions/viewers/diagrams.ts): Mermaid, draw.io and Excalidraw drawings
+   filling a tab, on the surface and with the colors of a diagram in Markdown
+   (markdown-visuals.css). What a file doesn't color follows the theme: Mermaid through the
+   renderer's variables, the other two through --diagram-ink / -line / -fill / -surface, so a
+   theme switch recolors a drawing without drawing it again. */
+@layer extensions {
+  .diagram-view {
+    overflow: hidden;
+  }
+  .diagram-info {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    min-height: var(--space-9);
+  }
+  .diagram-info .icon-button {
+    flex: none;
+    width: 22px;
+    height: 22px;
+  }
+  .diagram-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .diagram-pages {
+    flex: 0 1 160px;
+    min-width: 72px;
+    height: 22px;
+    padding-block: 0;
+    font-size: var(--text-sm);
+  }
+  .diagram-pages[hidden] {
+    display: none;
+  }
+  /* Gives way first in a narrow tab. */
+  .diagram-note {
+    flex: 0 100 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg-subtle);
+  }
+  .diagram-spacer {
+    flex: 1;
+  }
+  .diagram-zoom {
+    flex: none;
+    color: var(--fg-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+  .diagram-problem {
+    display: flex;
+    flex: none;
+    gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-2) var(--space-5);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+    overflow-wrap: anywhere;
+  }
+  .diagram-problem[hidden] {
+    display: none;
+  }
+  .diagram-problem .icon {
+    flex: none;
+    color: var(--status-danger-fg);
+  }
+  .diagram-stage {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--bg-surface-raised);
+    color: var(--fg-default);
+    font-family: var(--font-ui);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    --diagram-ink: var(--fg-default);
+    --diagram-line: var(--fg-muted);
+    --diagram-fill: var(--bg-active);
+    --diagram-surface: var(--bg-surface-raised);
+    --pele-bg: var(--bg-surface-raised);
+    --pele-fg: var(--fg-default);
+    --pele-muted: var(--fg-muted);
+    --pele-line: var(--fg-muted);
+    --pele-surface: var(--bg-active);
+    --pele-surface-alt: var(--bg-hover);
+    --pele-border: var(--border-strong);
+    --pele-accent: var(--chart-1);
+    --pele-critical: var(--status-danger-fg);
+    --pele-error: var(--status-danger-fg);
+    --pele-radius: var(--radius-sm);
+    --pele-series-1: var(--chart-1);
+    --pele-series-2: var(--chart-2);
+    --pele-series-3: var(--chart-3);
+    --pele-series-4: var(--chart-4);
+    --pele-series-5: var(--chart-5);
+    --pele-series-6: var(--chart-6);
+    --pele-series-7: var(--chart-1);
+    --pele-series-8: var(--chart-2);
+  }
+  .diagram-stage.is-dragging {
+    cursor: grabbing;
+  }
+  .diagram-stage a {
+    cursor: pointer;
+  }
+  .diagram-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+  }
+  .diagram-canvas > svg {
+    display: block;
+  }
+  .diagram-empty {
+    position: absolute;
+    inset: 0;
+  }
+  .diagram-empty[hidden] {
+    display: none;
+  }
+  /* Find's current match, marked on its line as well as by the highlight. */
+  .diagram-find-current {
+    text-decoration: underline;
+  }
+}

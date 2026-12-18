@@ -6,7 +6,8 @@ import { samePath } from "../../core/paths/index";
 import { s } from "../../core/schema/index";
 import { stateField } from "../../workbench/dock/views";
 import type { WorkbenchServices } from "../../workbench/services";
-import { MarkdownPreview } from "./views";
+import type { MarkdownFindBar } from "./previewFindBar";
+import { FileView } from "./views";
 
 export function registerPreviewFind(
   services: WorkbenchServices,
@@ -16,20 +17,32 @@ export function registerPreviewFind(
   const out: Disposable[] = [];
 
   /** The preview a command is for: of `path`, else the active tab when it's a preview. */
-  const target = (path?: string): MarkdownPreview => {
+  /** A viewer with a find bar (the Markdown preview, a PDF, a table…) and that bar. */
+  interface Findable {
+    view: FileView;
+    find: MarkdownFindBar;
+    file: string;
+  }
+  const liveFindable = (tabId: string | undefined): Findable | undefined => {
+    const view = tabId ? dock.liveView(tabId) : undefined;
+    const find = view instanceof FileView ? view.findBar() : undefined;
+    return view instanceof FileView && find ? { view, find, file: view.file } : undefined;
+  };
+  /** The view a command is for: of `path`, else the active tab when it has a find bar. */
+  const target = (path?: string): Findable => {
+    const active = liveFindable(dock.activeTab()?.id);
     if (path) {
       const full = resolve(path);
-      const tab = dock
-        .tabs("markdownPreview")
-        .find((t) => samePath(String(stateField(t.viewState, "path") ?? ""), full));
-      const view = tab ? dock.liveView(tab.id) : undefined;
-      if (view instanceof MarkdownPreview) return view;
-      throw new Error(`No Markdown preview of ${path} is open (viewer.openPreview opens one).`);
+      if (active && samePath(active.file, full)) return active;
+      for (const tab of dock.tabs()) {
+        if (!samePath(String(stateField(tab.viewState, "path") ?? ""), full)) continue;
+        const view = liveFindable(tab.id);
+        if (view) return view;
+      }
+      throw new Error(`No preview of ${path} is open (viewer.openPreview opens one).`);
     }
-    const tab = dock.activeTab();
-    const view = tab ? dock.liveView(tab.id) : undefined;
-    if (view instanceof MarkdownPreview) return view;
-    throw new Error("The active tab isn't a Markdown preview.");
+    if (active) return active;
+    throw new Error("The active tab has no find of its own (a preview or a viewer does).");
   };
   const pathInput = s
     .string()
@@ -56,7 +69,7 @@ export function registerPreviewFind(
       agent: "discoverable",
       run: ({ path, focus, ...options }, ctx) => {
         const view = target(path);
-        view.openFind({ ...options, focus: ctx.caller.kind === "user" && focus !== false });
+        view.view.openFind({ ...options, focus: ctx.caller.kind === "user" && focus !== false });
         return view.find.info();
       },
     }),
@@ -76,7 +89,7 @@ export function registerPreviewFind(
         agent: "discoverable",
         run: ({ path }) => {
           const view = target(path);
-          if (!view.find.isOpen) view.openFind({ focus: false });
+          if (!view.find.isOpen) view.view.openFind({ focus: false });
           view.find.step(direction);
           return view.find.info();
         },
@@ -93,7 +106,7 @@ export function registerPreviewFind(
       agent: "hidden",
       run: ({ path }) => {
         const view = target(path);
-        view.closeFind();
+        view.view.closeFind();
         return { open: false };
       },
     }),
@@ -104,9 +117,8 @@ export function registerPreviewFind(
       description:
         "The active Markdown preview: its file and its find bar's search (open, query, options, match count, current match and its text).",
       get: () => {
-        const tab = dock.activeTab();
-        const view = tab ? dock.liveView(tab.id) : undefined;
-        if (!(view instanceof MarkdownPreview)) return { active: null };
+        const view = liveFindable(dock.activeTab()?.id);
+        if (!view) return { active: null };
         return { active: { path: view.file, find: { ...view.find.info() } } };
       },
     }),

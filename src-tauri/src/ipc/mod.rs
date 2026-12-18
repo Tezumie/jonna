@@ -29,3 +29,4 @@ pub mod skills;
 pub mod speech;
 pub mod sync;
 pub mod team;
+pub mod viewers;

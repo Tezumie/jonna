@@ -127,7 +127,8 @@ another machine or in a container, see [Remote development](19-remote.md).
   Add `:42` to go to line 42. See [Quick access](02-quick-access.md).
 - **File → Open file…** opens any file on your computer, inside the folder or not.
 - Drop files from your file manager onto an editor group to open them there.
-- Images, audio and video, fonts, archives and binary files open in viewers; Jupyter notebooks
+- Images, audio and video, PDFs, 3D models, diagrams, databases, spreadsheets, documents, fonts,
+  archives and binary files open in viewers; Jupyter notebooks
   open as notebooks.
 
 Tabs work as in VS Code: drag one to the side of the editor area to split it, Ctrl+Tab switches

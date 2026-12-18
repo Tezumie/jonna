@@ -456,12 +456,23 @@ Files that aren't text open in viewers:
 
 | Files | Viewer |
 |---|---|
-| `.png` `.jpg` `.jpeg` `.gif` `.webp` `.bmp` `.ico` `.avif` | **Image**: fits the tab until you zoom; click to zoom in, Alt+click to zoom out, Ctrl+wheel to zoom around the pointer; size and zoom shown |
-| `.mp3` `.wav` `.ogg` `.m4a` `.flac`, `.mp4` `.webm` `.mov` | **Media**: your system's player |
+| `.png` `.jpg` `.jpeg` `.gif` `.webp` `.bmp` `.ico` `.avif` `.apng` `.jfif`, and `.tiff` `.tga` `.dds` `.hdr` `.qoi` `.psd`, camera raw (`.cr2` `.nef` `.arw` `.dng`…), `.heic` on Windows | **Image**: fits the tab until you zoom; click to zoom in, Alt+click to zoom out, Ctrl+wheel to zoom around the pointer; size and zoom shown. A Photoshop file shows its flattened picture, a camera raw file the preview stored in it |
+| `.mp3` `.wav` `.ogg` `.m4a` `.flac` `.aiff` `.weba`, `.mp4` `.webm` `.mov` `.mkv` | **Media**: your system's player, playing from disk, so a file of any size opens. `.avi` `.wmv` `.flv` `.mpg` `.wma` and MIDI open too; where your system can't play one, the tab says so |
+| `.pdf` | **PDF**: scroll or type a page number; zoom (Ctrl+wheel, + and -, fit width, fit page), rotate, the outline, links, text you can select, **Find** (Ctrl+F), and a password prompt for protected files |
+| `.glb` `.gltf` `.obj` `.stl` `.ply` | **3D model**: drag to turn, right-drag to move, wheel to zoom, double-click to reset; wireframe, grid, and play for animations |
+| `.drawio` `.excalidraw` | **Diagram**: the drawing, with pan and zoom and a page picker for draw.io; **Open source** shows its text. Mermaid files (`.mmd` `.mermaid`) preview from the editor like Markdown |
+| `.sqlite` `.sqlite3` `.db` | **Database**: its tables and views, rows a page at a time, click a column to sort, and a field for one read-only query. Nothing in the file can be changed from here |
+| `.parquet` | **Parquet**: its columns and rows a page at a time, whatever the file's size |
+| `.xlsx` `.xlsm` | **Spreadsheet**: each sheet as a table: values and dates, not formulas or formatting |
+| `.docx` `.pptx` `.odt` `.odp` | **Document**: its text with headings, lists, tables and a section per slide. Text only: the layout and pictures aren't reproduced |
 | `.ttf` `.otf` `.woff` `.woff2` | **Font**: its name, a sample at several sizes and its characters |
-| `.zip` `.jar` `.war` `.vsix` `.whl` `.nupkg` `.epub` `.apk` | **Archive**: the files inside, with sizes and dates |
+| `.zip` `.jar` `.war` `.vsix` `.whl` `.nupkg` `.epub` `.apk`, `.tar` `.tar.gz` `.tgz` `.tar.bz2` `.tar.xz`, `.7z`, `.rar` | **Archive**: the files inside, with sizes and dates |
 | `.exe` `.dll` `.wasm` `.class` `.pyc` and other binaries | **Hex**: offset, bytes and text, for files up to 50 MB |
 | `.csv` `.tsv` | **Table**, from the editor: **Toggle preview** (Ctrl+Shift+V) or **Open preview to the side** (Ctrl+K V); the first 5000 rows, updated as you type |
+| `.json` `.jsonl` `.ndjson` | **JSON tree**, from the editor the same way: fold and unfold, **Expand all**, **Collapse all**; a long list shows a part at a time |
+
+**Find** (Ctrl+F) works in the viewers that show text: PDF, documents, spreadsheets, Parquet, the
+JSON tree, diagrams and the archive list, as in the Markdown preview.
 
 - **Reopen editor with…** (a tab's menu, or the palette) shows any file in the text editor or any
   viewer, for example a file as hex.

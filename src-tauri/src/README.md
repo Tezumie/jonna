@@ -795,6 +795,27 @@ restarts. Release setup: docs/releasing.md. `update.channel` "beta" (D204) check
 endpoint (`IDE_UPDATE_BETA_ENDPOINT` at build time, else product.json `updates.betaEndpoint`)
 with the same public key; without one the check is stable's.
 
+## viewers/
+
+What the file viewers can't do in the page (D472; commands in `ipc/viewers.rs`):
+- `archives.rs` — lists an archive without unpacking it or reading it whole: ZIP (`zip`), tar
+  with gzip / bzip2 / xz, a lone .gz, 7z (`sevenz-rust2`), and RAR 4 / 5 by walking its headers
+  here. At most 20,000 entries.
+- `database.rs` — SQLite (`rusqlite`, bundled) opened read-only: tables and views with columns
+  and counts, rows a page at a time, one query. An authorizer refuses ATTACH and the functions
+  that read files, a statement that isn't read-only is refused, and a progress handler stops what
+  runs too long.
+- `images.rs` — a PNG or JPEG of an image the webview can't draw: the `image` crate's formats
+  (TIFF, TGA, DDS, HDR, QOI, PNM), a PSD's flattened picture and a camera raw file's embedded
+  JPEG read here, and on Windows whatever its imaging component has a codec for (HEIC). At most
+  8192 px a side.
+- `media.rs` (desktop) — the `media-file` URI scheme: a file of the open workspace in parts, for
+  the page's audio / video player (Range requests, 4 MB a part). The URL carries a token made at
+  start, the path goes through the workspace's scope check, and a remote window's files are
+  refused (the page falls back to reading the file).
+
+`fs_read_range` (`ipc/fs.rs`) reads a part of a file (64 MB at most): the PDF and Parquet viewers.
+
 ## watch/
 
 `notify` + `notify-debouncer-full` (150 ms). Watches only the directories the explorer asks for

@@ -315,6 +315,7 @@ One file per domain:
 | `diagnostics.ts` | `sessionIpc`, `logIpc`, `reportIpc` | `session_info`, `app_relaunch`, `log_write` / `log_recent`, `report_save_zip` (D204) |
 | `accounts.ts` | `accountsIpc` | `accounts_*` |
 | `extensions.ts` | `extIpc` | `ext_*` (installed and unpacked extensions, files, storage, `ext_fetch`, an extension's own keychain secrets `ext_secret_get` / `ext_secret_set`, D233) |
+| `viewers.ts` | `viewersIpc` (D472) | `viewer_archive_list`, `viewer_image_preview` (a length-prefixed JSON header, then the picture), `viewer_media_url` (desktop), `viewer_sqlite_overview` / `_rows` / `_query` |
 | `fs.ts` | `fsIpc`, `encodingIpc` (D204), `historyIpc`, `watchIpc`, `docsWatchIpc`, `indexIpc`, `searchIpc`, `dragDropIpc` | `workspace_*`, `fs_*` (raw bytes; `fs_trash` / `fs_untrash`), `history_*`, `watch_*` (Channel), `index_*`, `search_run` / `search_replace` (Channel), `fs_import_dropped`, webview drag-drop events, `encoding_encode` / `encoding_guess` |
 | `desktop.ts` | `desktopIpc` (D353) | `desktop_info`, `desktop_capture` (BGRA bytes), `desktop_window_at`, `desktop_input`, `desktop_banner`, `desktop_take_stop` |
 | `browser.ts` | `browserIpc` | `browser_proxy`, `browser_window_*`, `browser_embed_*`, `browser_download*`, the `browser_subscribe` Channel (network, bridge, window closed, download) |

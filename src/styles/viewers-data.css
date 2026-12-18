@@ -1,0 +1,340 @@
+/* The data viewers (D472): the shared table (a database's rows, a Parquet file, a workbook's
+   sheet), the database viewer's list of tables and query field, the document preview and the
+   JSON tree. Quiet: surfaces and muted text from the tokens, color only where it tells kinds
+   apart (the JSON tree's values, as the editor colors them). */
+@layer extensions {
+  /* A find bar over what scrolls beside it: its anchor is the first child of a positioned box. */
+  .db-rows {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .data-table-scroller {
+    outline: none;
+  }
+  .data-table th {
+    vertical-align: bottom;
+  }
+  .data-table th.is-sortable {
+    cursor: pointer;
+  }
+  .data-table th.is-sortable:hover {
+    background: var(--bg-hover);
+  }
+  .data-th {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .data-th .icon {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    color: var(--fg-muted);
+  }
+  .data-th-kind {
+    display: block;
+    color: var(--fg-subtle);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    text-transform: lowercase;
+  }
+  .data-table td.data-cell-number {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .data-table td.data-cell-null,
+  .data-table td.data-cell-note {
+    color: var(--fg-subtle);
+    font-style: italic;
+  }
+  .data-pager {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .data-pager[hidden] {
+    display: none;
+  }
+  .data-pager-label {
+    margin-right: var(--space-2);
+  }
+  .data-pager .icon-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  /* ---- Database ---- */
+  .database-view,
+  .data-view,
+  .document-view,
+  .json-view {
+    container-type: inline-size;
+  }
+  .db-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  .db-tables {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 220px;
+    padding: var(--space-2);
+    border-right: 1px solid var(--border-subtle);
+    overflow-y: auto;
+  }
+  .db-table {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-1) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--fg-default);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+  .db-table:hover {
+    background: var(--bg-hover);
+  }
+  .db-table.is-selected {
+    background: var(--bg-active);
+  }
+  .db-table .icon {
+    flex: none;
+    color: var(--fg-muted);
+  }
+  .db-table-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .db-table-count {
+    flex: none;
+    color: var(--fg-subtle);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .db-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .db-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-height: 32px;
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .db-bar:not(:has(> :not([hidden]))) {
+    display: none;
+  }
+  .db-query {
+    flex: 1 1 220px;
+    min-width: 120px;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .db-status {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .db-status:empty {
+    display: none;
+  }
+  /* A narrow tab: the tables as a strip above the rows. */
+  @container (max-width: 560px) {
+    .db-body {
+      flex-direction: column;
+    }
+    .db-tables {
+      flex-direction: row;
+      width: auto;
+      border-right: 0;
+      border-bottom: 1px solid var(--border-subtle);
+      overflow: auto hidden;
+    }
+    .db-table {
+      flex: none;
+      max-width: 200px;
+    }
+  }
+
+  /* ---- A workbook's sheets ---- */
+  .sheet-tabs {
+    display: flex;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .sheet-tab {
+    flex: none;
+    max-width: 200px;
+    padding: var(--space-1) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--fg-muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .sheet-tab:hover {
+    background: var(--bg-hover);
+    color: var(--fg-default);
+  }
+  .sheet-tab.is-selected {
+    background: var(--bg-active);
+    color: var(--fg-default);
+  }
+
+  /* ---- Documents ---- */
+  .doc-scroller {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .doc-body {
+    box-sizing: border-box;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: var(--space-7) var(--space-7) var(--space-9);
+  }
+  .doc-body p {
+    white-space: pre-wrap;
+  }
+  .doc-list-item {
+    position: relative;
+    margin-block: var(--space-1);
+    padding-left: calc(var(--space-6) * (var(--doc-level, 0) + 1));
+  }
+  .doc-list-item::before {
+    content: "•";
+    position: absolute;
+    margin-left: calc(var(--space-4) * -1);
+    color: var(--fg-subtle);
+  }
+  .doc-picture {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-xs);
+    background: var(--bg-active);
+    color: var(--fg-muted);
+    font-size: var(--text-xs);
+  }
+  .doc-slide {
+    margin-block: var(--space-5);
+    padding: var(--space-5) var(--space-6);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-raised);
+  }
+  .doc-slide > h2 {
+    margin-top: var(--space-2);
+  }
+  .doc-slide-number {
+    color: var(--fg-subtle);
+    font-size: var(--text-xs);
+  }
+  .doc-empty {
+    color: var(--fg-subtle);
+  }
+
+  /* ---- JSON tree ---- */
+  .json-scroller {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .json-tree {
+    min-width: max-content;
+    padding: var(--space-3) 0 var(--space-8);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 22px;
+  }
+  .json-row {
+    display: flex;
+    align-items: center;
+    padding-left: calc(var(--space-4) + var(--json-depth, 0) * var(--space-5));
+    padding-right: var(--space-5);
+    white-space: pre;
+  }
+  .json-row.is-parent {
+    cursor: pointer;
+  }
+  .json-row:hover {
+    background: var(--bg-hover);
+  }
+  .json-twist {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    width: 18px;
+    color: var(--fg-muted);
+  }
+  .json-twist .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .json-key {
+    color: var(--syntax-variable);
+  }
+  .json-index,
+  .json-colon,
+  .json-summary {
+    color: var(--fg-subtle);
+  }
+  .json-string {
+    color: var(--syntax-string);
+  }
+  .json-number {
+    color: var(--syntax-number);
+  }
+  .json-boolean,
+  .json-null {
+    color: var(--syntax-keyword);
+  }
+  .json-more {
+    padding-block: var(--space-1);
+  }
+  .json-more:hover {
+    background: none;
+  }
+  .json-more .button {
+    font-family: var(--font-sans, inherit);
+  }
+}

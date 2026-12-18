@@ -3,6 +3,25 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.18
+
+Viewers for the files that had none.
+
+- **Video and audio of any size.** They play from disk now; the 50 MB limit is gone. More
+  formats too (.mkv, .aiff, .weba), and one your system can't play says so.
+- **PDF.** Pages, zoom, fit, rotate, the outline, links, selectable text, and find.
+- **3D models** (.glb, .gltf, .obj, .stl, .ply): turn, zoom, wireframe, grid, animations.
+- **Diagrams.** draw.io and Excalidraw files open as drawings; Mermaid files (.mmd) preview like
+  Markdown.
+- **Databases and tables.** SQLite files show their tables, page and sort, and take a read-only
+  query. Parquet and Excel files open as tables.
+- **Documents.** Word, PowerPoint and OpenDocument files show their text with headings, lists
+  and tables.
+- **A JSON tree**: Open preview on a .json or .jsonl file folds and unfolds it.
+- **More images**: TIFF, TGA, Photoshop (.psd), camera raw previews, and HEIC on Windows.
+- **More archives**: .tar.gz, .7z and .rar list what's inside.
+- **Find (Ctrl+F)** works in the viewers that show text, as in the Markdown preview.
+
 ## 0.1.17
 
 Windows knows the app as an editor.

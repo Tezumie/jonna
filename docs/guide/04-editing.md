@@ -511,7 +511,8 @@ source** goes to the file.
 - Fonts: `markdown.preview.fontFamily`, `markdown.preview.fontSize` (14) and
   `markdown.preview.lineHeight` (1.6).
 
-Images, audio and video, fonts, archives and binary files open in viewers of their own. **Reopen
+Images, audio and video, PDFs, 3D models, diagrams, databases, spreadsheets, documents, fonts,
+archives and binary files open in [viewers](03-user-interface.md#viewers) of their own. **Reopen
 editor with…** switches a file between the text editor and a viewer.
 
 ## Diff editor and compare

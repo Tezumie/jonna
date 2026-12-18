@@ -2,7 +2,7 @@
   "id": "builtin.viewers",
   "version": "0.1.0",
   "displayName": "Viewers",
-  "description": "Image viewer, and live Markdown and SVG previews (to the side, like VS Code).",
+  "description": "Viewers for files that aren't text: images, PDF, audio and video, 3D models, diagrams, databases and table files, documents, archives, fonts; and live previews of Markdown, SVG, CSV and JSON.",
   "activation": ["*"],
   "permissions": ["fs.read"],
   "contributes": {
@@ -56,6 +56,26 @@
         "id": "markdown.closeFind",
         "title": "Close find in preview",
         "category": "Markdown"
+      },
+      {
+        "id": "viewer.action",
+        "title": "Run a viewer's action",
+        "category": "View"
+      },
+      {
+        "id": "database.query",
+        "title": "Query a database file",
+        "category": "Database"
+      },
+      {
+        "id": "database.tables",
+        "title": "List a database file's tables",
+        "category": "Database"
+      },
+      {
+        "id": "archive.list",
+        "title": "List an archive's files",
+        "category": "File"
       }
     ],
     "keybindings": [

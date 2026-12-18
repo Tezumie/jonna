@@ -4681,3 +4681,19 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
    the workspace). A path with spaces, and a drive's root, too.
 3. Sign out and in: Settings > Apps > Default apps lists the program with its types.
 4. Uninstall: gone from all of these, and from HKCU\Software\Classes and RegisteredApplications.
+
+## D472 — More viewers
+1. A video and a sound file over 50 MB: each plays, seeks, and shows its length and size.
+2. A PDF: scroll, type a page number, Ctrl+wheel, fit width, rotate, the outline, a link, select
+   text, Ctrl+F. A protected one asks for its password.
+3. .tiff, .psd, a camera raw file, .heic (Windows): each shows; the label says what is shown.
+4. .tar.gz, .7z, .rar: the files inside are listed. .docx > Reopen with > Archive contents.
+5. An .sqlite file: tables on the left, next page, click a column, `select …` then Enter; an
+   `update` is refused. A .db that isn't SQLite offers the hex viewer.
+6. .parquet and .xlsx: rows page; a workbook's sheets switch; dates read as dates.
+7. .docx, .pptx, .odt: the text with headings, lists, tables, a section per slide; Ctrl+F.
+8. A .json file > Open preview: fold, Expand all, Collapse all, Show more in a long list, edit
+   the file beside it and the tree follows. A .jsonl file.
+9. .glb, .stl, .obj: drag, wheel, double-click resets; wireframe, grid. A compiled .obj offers hex.
+10. .drawio (pages), .excalidraw, .mmd: drawn; zoom, fit; Open source shows the text.
+11. Each of these in a narrow window.

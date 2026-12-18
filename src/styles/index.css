@@ -11,6 +11,8 @@
 @import "./lsp-settings.css";
 @import "./hierarchy.css";
 @import "./views.css";
+@import "./viewers-pdf.css";
+@import "./viewers-model.css";
 @import "./testing.css";
 @import "./notebook.css";
 @import "./scm.css";
@@ -48,6 +50,8 @@
 @import "./agent-discovery-cards.css";
 @import "./agent-widgets.css";
 @import "./markdown-visuals.css";
+@import "./viewers-diagrams.css";
+@import "./viewers-data.css";
 @import "./browser.css";
 @import "./devtools-performance.css";
 @import "./reference.css";

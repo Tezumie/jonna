@@ -8,6 +8,7 @@ import { h, morph, on } from "../../core/dom/index";
 import { Emitter } from "../../core/events/index";
 import { fsIpc } from "../../core/ipc/fs";
 import { remoteImages } from "../../core/ipc/remoteImage";
+import { viewersIpc } from "../../core/ipc/viewers";
 import { DisposableStore } from "../../core/lifecycle/index";
 import { basename, dirname, isNetworkPath, resolveInRoot } from "../../core/paths/index";
 import { fileIconTint } from "../../ui/fileTint";
@@ -21,7 +22,7 @@ import type {
 } from "../../workbench/dock/views";
 import { stateField } from "../../workbench/dock/views";
 import type { WorkbenchServices } from "../../workbench/services";
-import { ImageCanvas, mimeFor } from "./image";
+import { ImageCanvas, mimeFor, needsDecoding } from "./image";
 import { MarkdownFindBar } from "./previewFindBar";
 
 const pathOf = (state: Json): string => {
@@ -86,11 +87,117 @@ export abstract class FileView implements DockView {
     );
   }
 
+  /** The file shown. */
+  get file(): string {
+    return this.path;
+  }
+
+  /** What `ide://viewer` says of this view (its page and zoom, its table, its counts). */
+  viewerInfo(): Json {
+    return {};
+  }
+
+  /**
+   * One of this viewer's own actions, run by the `viewer.action` command (its buttons, an agent):
+   * a view that has some overrides this. Returns what the action leaves (often `viewerInfo()`).
+   */
+  viewerAction(action: string, _value?: unknown): unknown {
+    throw new Error(`This viewer has no action "${action}".`);
+  }
+
+  /** Runs one of this view's actions as the command (what its buttons do). */
+  protected act(action: string, value?: unknown): void {
+    void this.services.dispatcher
+      .execute("viewer.action", { path: this.path, action, ...(value !== undefined && { value }) })
+      .catch(() => {});
+  }
+
+  private findBarValue: MarkdownFindBar | undefined;
+  private findFocusKeys: ((to?: EventTarget | null) => void) | undefined;
+
+  /**
+   * Find in this view (Ctrl/Cmd+F, the markdown.find… commands, D210; any viewer since D472):
+   * searches `body`'s text, scrolls `scroller`. Returns the bar and a zero-height anchor to put
+   * first in what scrolls (or in the view), which keeps the bar at the top right.
+   */
+  protected enableFind(
+    body: HTMLElement,
+    scroller: HTMLElement,
+  ): { bar: MarkdownFindBar; anchor: HTMLElement } {
+    const { context, dispatcher } = this.services;
+    const bar = this.store.add(
+      new MarkdownFindBar({
+        body,
+        scroller,
+        run: (command, input) =>
+          void dispatcher.execute(command, { ...input, path: this.path }).catch(() => {}),
+      }),
+    );
+    this.findBarValue = bar;
+    // `markdownPreviewFocus` (and its find's): the keys Ctrl+F, Enter, Escape… are this view's.
+    const focusKeys = (to: EventTarget | null = document.activeElement) => {
+      const inside = to instanceof Node && this.element.contains(to);
+      context.set("markdownPreviewFocus", inside);
+      context.set("markdownFindVisible", inside && bar.isOpen);
+      context.set("markdownFindInputFocus", inside && bar.holds(to));
+    };
+    this.findFocusKeys = focusKeys;
+    this.store.add(on(this.element, "focusin", (e) => focusKeys(e.target)));
+    // Where focus goes: inside (the bar, the document) keeps the keys, elsewhere drops them.
+    this.store.add(on(this.element, "focusout", (e) => focusKeys(e.relatedTarget)));
+    this.store.add({
+      dispose: () => {
+        if (!this.element.contains(document.activeElement)) return;
+        context.set("markdownPreviewFocus", false);
+        context.set("markdownFindVisible", false);
+        context.set("markdownFindInputFocus", false);
+      },
+    });
+    // A click on what isn't focusable (a table cell, a page) still makes the keys this view's.
+    this.store.add(
+      on(this.element, "mousedown", () => {
+        if (!this.element.contains(document.activeElement))
+          this.element.focus({ preventScroll: true });
+      }),
+    );
+    return { bar, anchor: h("div", { class: "md-find-anchor" }, bar.element) };
+  }
+
+  /** This view's find bar, when it has one. */
+  findBar(): MarkdownFindBar | undefined {
+    return this.findBarValue;
+  }
+
+  /** Called before a search: a view that draws its text lazily (a PDF's pages) draws it all. */
+  prepareFind(): void | Promise<void> {}
+
+  /** Opens the find bar (or updates its search); `focus` puts the cursor in it. */
+  openFind(options: Parameters<MarkdownFindBar["open"]>[0]): void {
+    const bar = this.findBarValue;
+    if (!bar) return;
+    bar.open(options);
+    this.findFocusKeys?.();
+    const ready = this.prepareFind();
+    if (ready) void ready.then(() => !this.store.isDisposed && bar.isOpen && bar.refresh());
+  }
+
+  /** Closes the find bar; focus goes back to the document when it was in the bar. */
+  closeFind(): void {
+    const bar = this.findBarValue;
+    if (!bar) return;
+    const hadFocus = bar.element.contains(document.activeElement);
+    bar.close();
+    if (hadFocus) this.element.focus({ preventScroll: true });
+    this.findFocusKeys?.();
+  }
+
   onShow(): void {
     this.visible = true;
+    this.findBarValue?.refresh();
   }
   onHide(): void {
     this.visible = false;
+    this.findBarValue?.hideHighlights();
   }
   focus(): void {
     this.element.focus();
@@ -137,6 +244,14 @@ class ImageView extends FileView implements Zoomable {
       const stat = await fsIpc.stat(this.path);
       if (stat.mtimeMs === this.mtime) return;
       this.mtime = stat.mtimeMs;
+      if (needsDecoding(this.path)) {
+        // TIFF, Photoshop, camera raw…: the backend turns it into a picture the web view draws.
+        const decoded = await viewersIpc.imagePreview(this.path);
+        if (this.store.isDisposed) return;
+        const blob = new Blob([decoded.bytes as BlobPart], { type: decoded.mime });
+        this.canvas.setUrl(URL.createObjectURL(blob), stat.size, decoded);
+        return;
+      }
       const bytes = await fsIpc.read(this.path);
       if (this.store.isDisposed) return;
       const blob = new Blob([bytes as BlobPart], { type: mimeFor(this.path) });
@@ -228,34 +343,10 @@ export class MarkdownPreview extends FileView {
     private readonly ctx: DockViewContext,
   ) {
     super(path, services, "markdown-preview");
-    this.find = this.store.add(
-      new MarkdownFindBar({
-        body: this.body,
-        scroller: this.element,
-        run: (command, input) => this.run(command, { ...input }),
-      }),
-    );
     // The bar stays at the top right while the document scrolls (a zero-height sticky anchor).
-    this.element.append(h("div", { class: "md-find-anchor" }, this.find.element), this.body);
-    // `markdownPreviewFocus` (and its find's): the keys Ctrl+F, Enter, Escape… are the preview's.
-    const focusKeys = (to: EventTarget | null = document.activeElement) => {
-      const inside = to instanceof Node && this.element.contains(to);
-      services.context.set("markdownPreviewFocus", inside);
-      services.context.set("markdownFindVisible", inside && this.find.isOpen);
-      services.context.set("markdownFindInputFocus", inside && this.find.holds(to));
-    };
-    this.focusKeys = focusKeys;
-    this.store.add(on(this.element, "focusin", (e) => focusKeys(e.target)));
-    // Where focus goes: inside (the bar, the document) keeps the keys, elsewhere drops them.
-    this.store.add(on(this.element, "focusout", (e) => focusKeys(e.relatedTarget)));
-    this.store.add({
-      dispose: () => {
-        if (!this.element.contains(document.activeElement)) return;
-        services.context.set("markdownPreviewFocus", false);
-        services.context.set("markdownFindVisible", false);
-        services.context.set("markdownFindInputFocus", false);
-      },
-    });
+    const { bar, anchor } = this.enableFind(this.body, this.element);
+    this.find = bar;
+    this.element.append(anchor, this.body);
     this.store.add({
       dispose: () => {
         clearTimeout(this.pendingRender);
@@ -311,36 +402,9 @@ export class MarkdownPreview extends FileView {
     return `Preview ${basename(this.path)}`;
   }
 
-  /** The previewed file. */
-  get file(): string {
-    return this.path;
-  }
-
-  /** Updates the focus context keys (the find bar opened or closed). */
-  readonly focusKeys: (to?: EventTarget | null) => void;
-
-  /** Opens the find bar (or updates its search); `focus` puts the cursor in it. */
-  openFind(options: Parameters<MarkdownFindBar["open"]>[0]): void {
-    this.find.open(options);
-    this.focusKeys();
-  }
-
-  /** Closes the find bar; focus goes back to the document when it was in the bar. */
-  closeFind(): void {
-    const hadFocus = this.find.element.contains(document.activeElement);
-    this.find.close();
-    if (hadFocus) this.element.focus({ preventScroll: true });
-    this.focusKeys();
-  }
-
   override onShow(): void {
-    super.onShow();
     this.blocks = null;
-    this.find.refresh();
-  }
-  override onHide(): void {
-    super.onHide();
-    this.find.hideHighlights();
+    super.onShow();
   }
 
   private run(command: string, input: unknown): void {

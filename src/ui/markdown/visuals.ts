@@ -128,6 +128,9 @@ const SVG_ELEMENTS = new Set(
     "marker clipPath mask pattern linearGradient radialGradient stop symbol use a"
   ).split(" "),
 );
+/** A picture held in the drawing itself (base64): nothing is fetched to show it. */
+const SVG_EMBEDDED_IMAGE =
+  /^data:image\/(png|jpe?g|gif|webp|bmp|avif|svg\+xml);base64,[a-z0-9+/]+=*$/i;
 /** CSS in a style attribute that could load or run something. */
 const UNSAFE_STYLE = /url\s*\(|expression\s*\(|javascript:|@import|behavior\s*:/i;
 
@@ -137,15 +140,23 @@ const UNSAFE_STYLE = /url\s*\(|expression\s*\(|javascript:|@import|behavior\s*:/
  * script, style, animate / set, image, foreignObject), no event handlers, no links other than
  * http(s), mailto and in-page, and no style that loads or runs anything.
  */
-function svgNodes(svg: string): Node | null {
+function svgNodes(svg: string, embeddedImages = false): Node | null {
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   const root = doc.documentElement;
   if (root.nodeName !== "svg" || doc.querySelector("parsererror")) return null;
+  // With `embeddedImages` (diagram files): an <image> whose picture is in the drawing itself.
+  const embedded = (el: Element): boolean =>
+    embeddedImages &&
+    el.localName === "image" &&
+    SVG_EMBEDDED_IMAGE.test(el.getAttribute("href") ?? "") &&
+    !el.hasAttribute("xlink:href");
   for (const el of Array.from(root.querySelectorAll("*")))
-    if (!SVG_ELEMENTS.has(el.localName) || el.namespaceURI !== root.namespaceURI) el.remove();
+    if ((!SVG_ELEMENTS.has(el.localName) && !embedded(el)) || el.namespaceURI !== root.namespaceURI)
+      el.remove();
   for (const el of [root, ...Array.from(root.querySelectorAll("*"))])
     for (const { name, value } of Array.from(el.attributes)) {
       if (/^on/i.test(name)) el.removeAttribute(name);
+      else if (name === "href" && embedded(el)) continue;
       else if (/(^|:)href$/i.test(name) && !SVG_ALLOWED_HREF.test(value.trim()))
         el.removeAttribute(name);
       else if (name === "style" && UNSAFE_STYLE.test(value)) el.removeAttribute(name);
@@ -154,6 +165,26 @@ function svgNodes(svg: string): Node | null {
         el.removeAttribute(name);
     }
   return document.importNode(root, true);
+}
+
+/**
+ * A whole Mermaid file for the diagram viewer (`extensions/viewers/diagrams.ts`): the same
+ * renderer and cache as a ```mermaid block, laid out for `width` px of room (0: its natural size).
+ */
+export async function drawMermaid(
+  source: string,
+  width = 0,
+): Promise<{ svg: string } | { error: string }> {
+  await loadPele();
+  return draw(source, width);
+}
+
+/**
+ * An SVG string as cleaned nodes for the page (the same cleaning as Markdown's diagrams), for
+ * the diagram viewer's own drawings too; those may hold pictures embedded as base64.
+ */
+export function cleanDiagramSvg(svg: string, o: { embeddedImages?: boolean } = {}): Node | null {
+  return svgNodes(svg, o.embeddedImages === true);
 }
 
 /** A ```mermaid block as a drawn diagram, with its source a click away. */

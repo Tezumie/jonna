@@ -65,6 +65,7 @@ unless noted.
 | · A full audit: what six independent readers found, what was fixed, what was left; 0.1.15 | D469 |
 | · A chat with no folder open can start a project: agents open folders | D470 |
 | · Windows knows the program as an editor: Open with, file icons, Default apps | D471 |
+| · Viewers for the files that had none: PDF, large media, 3D, diagrams, databases, tables, documents, more images and archives | D472 |
 
 ## Seeded from PLAN §19
 
@@ -16995,3 +16996,86 @@ uninstall wasn't run (it asks for an administrator).
 **Not seen:** the Default apps page. It listed no newly registered program at all, not even a
 minimal test one, in the same Windows session; it probably reads the list at sign-in. VS Code's
 user install isn't on that page either.
+
+## D472 — Viewers for the files that had none
+
+**Asked:** a 60 MB video and a large .wav said "too large to show here (limit 50 MB)"; then, which
+other files have no viewer, and to cover the list: PDF, more video / audio / image formats,
+archives other than ZIP, Office files, databases and data files, a tree for large JSON, 3D
+models, diagram files. With find (Ctrl+F) in the ones that show text, in the IDE's look.
+
+**Decided:**
+
+- **Media plays from disk.** The player's `src` is a URL of a URI scheme of the backend's own
+  (`media-file`, `viewers/media.rs`) that answers Range requests, so nothing is read into the
+  page and size doesn't matter (VS Code's way: a file URL the player seeks in). The URL carries a
+  token made at start, the path goes through the workspace's scope check, a remote window's files
+  are refused. The CSP's `media-src` gains that one scheme; nothing else in it changes. Where the
+  scheme isn't there (a remote window, the web build) the old way stays: a blob: URL, 50 MB at
+  most. More containers are listed (.mkv, .weba, .aiff…), and the ones the system's player may
+  not play (.avi, .wmv, .flv, .mpg, .wma, MIDI) open too and say so when they don't play: no
+  decoders are shipped.
+- **PDF: pdf.js** (as VS Code's new viewer and every browser's; read for behavior, no code taken).
+  Its legacy build (older WebKit lacks what the standard build calls), its worker bundled as one
+  of ours, its cMaps, standard fonts and JPEG 2000 / JBIG2 decoders as chunks imported on first
+  use: nothing is fetched, the CSP is untouched. Pages draw as they come into view; text
+  selection, links, outline, find, rotate, fit modes, password prompt; over 16 MB the file is
+  read in ranges (`fs_read_range`). Left out: Liberation Sans (its license, SIL OFL, isn't on our
+  list: system fonts stand in), ICC color profiles (pdf.js loads them in a way the CSP blocks),
+  forms, annotation editing.
+- **Images the webview can't draw are decoded by the backend** to a PNG or JPEG
+  (`viewer_image_preview`): the `image` crate's TIFF, TGA, DDS, HDR, QOI and PNM; a Photoshop
+  file's flattened picture and a camera raw file's embedded JPEG, both read by code here; HEIC
+  and anything else through Windows' imaging component, on Windows only (a HEIC decoder of our
+  own would mean an LGPL library). Not a raw developer: a raw file shows what the camera stored.
+- **Archives are listed by the backend** without unpacking and without reading the file whole:
+  ZIP, tar with gzip / bzip2 / xz, a lone .gz, 7z, and RAR 4 / 5 by walking its headers here (no
+  RAR code: its license forbids). Listing only: nothing is extracted.
+- **Office files:** .docx, .pptx, .odt, .odp as their text with structure, in the Markdown
+  preview's typography, saying "text only" (a layout engine is a product of its own); .xlsx as
+  tables. Both are read here from the files' XML (`zipRead.ts`, DOMParser): no library.
+- **Databases: SQLite, read-only** (`viewers/database.rs`): tables and views, pages of rows,
+  sort, one query. The file is opened read-only, statements that aren't read-only are refused, an
+  authorizer refuses ATTACH and the functions that read files, a progress handler stops long
+  runs. **Parquet** through hyparquet, reading only the pages shown. A **JSON tree** as a preview
+  of .json / .jsonl, rows made as their parent opens.
+- **3D: three.js**, loaded when a model opens; glTF / GLB, OBJ, STL, PLY. `.obj` goes to it
+  before the hex viewer, and a compiled object file is sent on to hex.
+- **Diagrams:** .mmd through the Markdown preview's own Mermaid renderer, so a file looks as its
+  fenced block does; .drawio and .excalidraw drawn here as SVG (the common shapes; their apps are
+  far larger than a viewer is worth, and say "simplified rendering").
+- **Find is the Markdown preview's**, moved to the base class of file viewers
+  (`FileView.enableFind`): the same bar, keys and `markdown.find*` commands in any viewer with
+  text. **Each viewer's actions are one command**, `viewer.action` (`path`, `action`, `value`),
+  which the viewers' own buttons run, and its state is at `ide://viewer`. For agents also
+  `database.query`, `database.tables`, `archive.list`.
+
+**New dependencies** (all bundled, none loaded from a network):
+
+| Package | License | Size | Why not the platform or our own |
+|---|---|---|---|
+| pdfjs-dist 6.5.438 | Apache-2.0 | worker 1.26 MB, chunk 0.5 MB, data files 2 MB as on-demand chunks | a PDF renderer is years of work; it is what browsers and VS Code use |
+| three 0.187.0 (+ @types/three, dev) | MIT | lazy chunks, about 0.8 MB | WebGL scene, loaders and controls |
+| hyparquet 1.35.2, hyparquet-compressors 1.1.5 (fzstd, hysnappy) | MIT | lazy: 70 KB, and its compressors a few hundred KB more | Parquet's encodings and codecs |
+| rusqlite 0.44 (bundled SQLite) | MIT; SQLite is public domain | SQLite compiled in (not measured; around a megabyte) | reading a database file |
+| sevenz-rust2 0.28, lzma-rust2 0.26 | Apache-2.0 | small | 7z's structure and LZMA; xz for .tar.xz |
+| image 0.25 (more formats on), zip 9 | MIT / Apache-2.0 | already in the tree | TIFF, TGA, DDS… decoders; ZIP's directory |
+
+`npm run licenses`: 74 production packages, none non-permissive; the new crates are MIT or
+Apache-2.0.
+
+**Tried** (`tests/scripts/viewers-d472.jsonc`, samples written by
+`tests/fixtures/setup/viewer-samples.mjs`, in the Windows test build): a PDF (pages, go to page,
+fit, rotate, find), a 58 MB .wav and a 61 MB .mp4 played from disk with their duration and size
+read, a TIFF, a tar.gz, an SQLite file (tables, paging, sort, a query, a refused DELETE), Parquet
+(500 rows in 3 groups, snappy), an .xlsx with two sheets and dates, .docx / .pptx / .odt, the
+JSON tree on 1,200 items, GLB / STL / OBJ, draw.io with two pages, Excalidraw, Mermaid; find in
+each that has text; screenshots at 1280 and at 520 px wide. A 7z made by the system's tar listed.
+Unit tests for the parsers and the Rust modules (PSD, raw previews, RAR 4 / 5 headers built by
+hand, the Range parser).
+
+**Not seen:** macOS and Linux (WKWebView and WebKitGTK: the `media-file` scheme, pdf.js's legacy
+build); a RAR made by a real archiver; HEIC and camera raw files from real cameras; an encrypted
+PDF, and one with JPEG 2000, JBIG2 or CJK fonts (the decoders and cMaps build but weren't loaded);
+a PDF in a window moved to another screen or an auxiliary window; the web build's fallbacks; a
+remote window.

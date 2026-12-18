@@ -1,0 +1,459 @@
+// D472: the viewers for files that aren't text. Each sample (written by
+// tests/fixtures/setup/viewer-samples.mjs) opens in its viewer, the viewer reports its state at
+// ide://viewer, its actions run as viewer.action, and find works in the ones that show text.
+// Media is read from disk in parts: a 60 MB sound opens (the old limit was 50 MB).
+{
+  "name": "viewers-d472",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "node ../setup/viewer-samples.mjs samples", "timeoutMs": 30000 },
+      "expect": { "output": { "$contains": "wrote the viewer samples" } },
+      "timeoutMs": 40000
+    },
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "node ../setup/tone-wav.mjs samples/long.wav 1900",
+        "timeoutMs": 60000
+      },
+      "expect": { "output": { "$contains": "wrote samples/long.wav" } },
+      "timeoutMs": 70000
+    },
+
+    // ---- PDF ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/manual.pdf" },
+      "expect": { "viewer": "pdf" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "viewer": "pdf", "kind": "pdf", "pages": 3, "page": 1 } },
+      "timeoutMs": 20000
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "viewer.action",
+      "input": { "action": "goToPage", "value": 3 },
+      "expect": { "pages": 3 }
+    },
+    { "state": "ide://viewer", "expect": { "active": { "page": 3 } }, "timeoutMs": 5000 },
+    {
+      "run": "viewer.action",
+      "input": { "action": "zoom", "value": "fit-page" },
+      "expect": { "zoomMode": "fit-page" }
+    },
+    { "run": "viewer.action", "input": { "action": "rotate" }, "expect": { "rotation": 90 } },
+    { "run": "viewer.action", "input": { "action": "rotate" } },
+    { "run": "viewer.action", "input": { "action": "rotate" } },
+    { "run": "viewer.action", "input": { "action": "rotate" }, "expect": { "rotation": 0 } },
+    {
+      "run": "markdown.find",
+      "input": { "query": "lamp" },
+      "expect": { "open": true, "matches": 1 },
+      "timeoutMs": 15000
+    },
+    { "run": "markdown.closeFind" },
+
+    // ---- Media from disk ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/long.wav" },
+      "expect": { "viewer": "media" }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".media-view audio", "html": 300 },
+      "expect": [{ "html": { "$contains": "media-file" } }],
+      "timeoutMs": 10000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".media-view .media-info, .media-view .viewer-info", "html": 300 },
+      "expect": [{ "html": { "$contains": "31:40" } }],
+      "timeoutMs": 15000,
+      "print": true
+    },
+
+    // ---- Images the webview can't draw ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/ramp.tiff" },
+      "expect": { "viewer": "image" }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".image-view", "html": 600 },
+      "expect": [{ "html": { "$contains": "32" } }],
+      "timeoutMs": 10000,
+      "print": true
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // ---- Archives ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/bundle.tar.gz" },
+      "expect": { "viewer": "archive" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "kind": "archive", "format": "tar.gz", "files": 2 } },
+      "timeoutMs": 10000
+    },
+    { "run": "markdown.find", "input": { "query": "main.c" }, "expect": { "matches": 1 } },
+    { "run": "markdown.closeFind" },
+    {
+      "run": "archive.list",
+      "input": { "path": "samples/report.docx" },
+      "expect": { "format": "zip", "files": 2 }
+    },
+
+    // ---- Database ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/shop.sqlite" },
+      "expect": { "viewer": "database" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "kind": "sqlite", "table": "authors", "total": 1 } },
+      "timeoutMs": 10000,
+      "print": true
+    },
+    {
+      "run": "viewer.action",
+      "input": { "action": "table", "value": "books" },
+      "expect": { "table": "books", "total": 450, "rows": 200 }
+    },
+    {
+      "run": "viewer.action",
+      "input": { "action": "page", "value": 1 },
+      "expect": { "offset": 200 }
+    },
+    {
+      "run": "viewer.action",
+      "input": { "action": "sort", "value": "price" },
+      "expect": { "offset": 0 },
+      "print": true
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "viewer.action",
+      "input": { "action": "query", "value": "select count(*) as n from books where price < 10" },
+      "expect": { "error": null, "rows": 1 },
+      "print": true
+    },
+    // Nothing can be written.
+    {
+      "run": "viewer.action",
+      "input": { "action": "query", "value": "delete from books" },
+      "expect": { "error": { "$exists": true } },
+      "print": true
+    },
+    {
+      "run": "database.query",
+      "input": { "path": "samples/shop.sqlite", "sql": "select count(*) from books" },
+      "expect": { "rows": [[450]] }
+    },
+    {
+      "run": "database.query",
+      "input": {
+        "path": "samples/shop.sqlite",
+        "sql": "select title from books order by id limit 2"
+      },
+      "expect": { "columns": ["title"], "rows": [["Book 1"], ["Book 2"]] }
+    },
+    {
+      "run": "database.tables",
+      "input": { "path": "samples/shop.sqlite" },
+      "expect": { "sqlite": true }
+    },
+
+    // ---- Parquet ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/sample.parquet" },
+      "expect": { "viewer": "parquet" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "kind": "parquet", "rows": 500, "shown": 200, "error": null } },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "viewer.action",
+      "input": { "action": "page", "value": 1 },
+      "expect": { "offset": 200, "shown": 200 }
+    },
+    {
+      "run": "viewer.action",
+      "input": { "action": "row", "value": 480 },
+      "expect": { "offset": 479, "shown": 21 }
+    },
+    { "run": "markdown.find", "input": { "query": "item 500" }, "expect": { "matches": 1 } },
+    { "run": "markdown.closeFind" },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // ---- Excel ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/orders.xlsx" },
+      "expect": { "viewer": "sheet" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": {
+        "active": {
+          "kind": "workbook",
+          "sheets": ["Orders", "Notes"],
+          "sheet": "Orders",
+          "rows": 451,
+          "columns": 3
+        }
+      },
+      "timeoutMs": 10000
+    },
+    // The first page is rows 1 to 200: "Order 12" and "Order 120" to "Order 129".
+    { "run": "markdown.find", "input": { "query": "Order 12" }, "expect": { "matches": 11 } },
+    { "run": "markdown.closeFind" },
+    {
+      "run": "viewer.action",
+      "input": { "action": "page", "value": 1 },
+      "expect": { "offset": 200 }
+    },
+    {
+      "run": "viewer.action",
+      "input": { "action": "sheet", "value": "Notes" },
+      "expect": { "sheet": "Notes", "rows": 2 }
+    },
+    { "run": "markdown.find", "input": { "query": "audit" }, "expect": { "matches": 1 } },
+    { "run": "markdown.closeFind" },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // ---- Documents ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/report.docx" },
+      "expect": { "viewer": "document" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "kind": "document", "format": "Word document", "words": 20 } },
+      "timeoutMs": 10000,
+      "print": true
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".doc-body h1, .doc-body strong, .doc-body td",
+        "html": 100,
+        "limit": 20
+      },
+      "expect": { "$length": 6 }
+    },
+    { "run": "markdown.find", "input": { "query": "north" }, "expect": { "matches": 2 } },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "markdown.closeFind" },
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/pitch.pptx" },
+      "expect": { "viewer": "document" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "format": "PowerPoint presentation", "slides": 2 } },
+      "timeoutMs": 10000
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/letter.odt" },
+      "expect": { "viewer": "document" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "format": "OpenDocument text" } },
+      "timeoutMs": 10000
+    },
+    {
+      "run": "markdown.find",
+      "input": { "query": "lighthouse photos" },
+      "expect": { "matches": 1 }
+    },
+    { "run": "markdown.closeFind" },
+
+    // ---- JSON tree ----
+    {
+      "run": "viewer.openPreview",
+      "input": { "path": "samples/catalog.json" },
+      "expect": { "tabId": { "$exists": true } }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": {
+        "active": { "viewer": "json", "kind": "json", "type": "object", "size": 3, "error": null }
+      },
+      "timeoutMs": 10000
+    },
+    { "run": "viewer.action", "input": { "action": "toggle", "value": "$.items" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".json-more button", "html": 200 },
+      "expect": [{ "html": { "$contains": "Show 1,000 more of 1,200" } }]
+    },
+    { "run": "viewer.action", "input": { "action": "toggle", "value": "$.items[0]" } },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "viewer.action", "input": { "action": "collapseAll" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".json-row", "html": 10, "limit": 20 },
+      "expect": { "$length": 4 }
+    },
+    {
+      "run": "markdown.find",
+      "input": { "query": "Book 150" },
+      "expect": { "matches": 1 },
+      "timeoutMs": 15000
+    },
+    { "run": "markdown.closeFind" },
+    { "run": "viewer.openPreview", "input": { "path": "samples/events.jsonl" } },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "kind": "jsonl", "type": "array", "size": 3 } },
+      "timeoutMs": 10000
+    },
+
+    // ---- 3D ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/triangle.glb" },
+      "expect": { "viewer": "model" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "kind": "model", "status": "ready", "triangles": 1, "vertices": 3 } },
+      "timeoutMs": 20000,
+      "print": true
+    },
+    {
+      "run": "viewer.action",
+      "input": { "action": "wireframe", "value": true },
+      "expect": { "wireframe": true }
+    },
+    {
+      "run": "viewer.action",
+      "input": { "action": "grid", "value": false },
+      "expect": { "grid": false }
+    },
+    { "run": "viewer.action", "input": { "action": "resetView" } },
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/wedge.stl" },
+      "expect": { "viewer": "model" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "status": "ready", "triangles": 2 } },
+      "timeoutMs": 20000
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/square.obj" },
+      "expect": { "viewer": "model" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "status": "ready", "triangles": 2 } },
+      "timeoutMs": 20000
+    },
+
+    // ---- Diagrams ----
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/plan.drawio" },
+      "expect": { "viewer": "drawing" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": {
+        "active": {
+          "kind": "drawio",
+          "pages": 2,
+          "page": 0,
+          "pageName": "Overview",
+          "shapes": 2,
+          "connectors": 1,
+          "error": null
+        }
+      },
+      "timeoutMs": 10000,
+      "print": true
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "viewer.action",
+      "input": { "action": "page", "value": 1 },
+      "expect": { "page": 1, "pageName": "Details" }
+    },
+    { "run": "viewer.action", "input": { "action": "zoom", "value": "in" } },
+    { "run": "viewer.action", "input": { "action": "zoom", "value": "fit" } },
+    {
+      "run": "editor.openFile",
+      "input": { "path": "samples/sketch.excalidraw" },
+      "expect": { "viewer": "drawing" }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "kind": "excalidraw", "shapes": 2, "error": null } },
+      "timeoutMs": 10000,
+      "print": true
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "viewer.openPreview",
+      "input": { "path": "samples/flow.mmd" },
+      "expect": { "tabId": { "$exists": true } }
+    },
+    {
+      "state": "ide://viewer",
+      "expect": { "active": { "kind": "mermaid", "error": null } },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".diagram-canvas svg text, .diagram-canvas svg foreignObject",
+        "html": 200,
+        "limit": 20
+      },
+      "expect": { "$contains": "Publish" },
+      "timeoutMs": 20000
+    },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // ---- A narrow window ----
+    { "run": "dev.setWindowSize", "input": { "width": 520, "height": 600 } },
+    { "run": "editor.openFile", "input": { "path": "samples/shop.sqlite" } },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "editor.openFile", "input": { "path": "samples/manual.pdf" } },
+    { "wait": 1200 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

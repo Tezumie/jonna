@@ -3,15 +3,27 @@
 // (Ctrl/Cmd+Shift+V, Ctrl/Cmd+K V) like VS Code; "Reopen with…" switches between the text editor
 // and every viewer of a file. New viewers: register a dock view type taking `{ path }` and a
 // `services.viewers` entry.
+import type { Json } from "../../core/dock/index";
 import type { BuiltinExtension } from "../../core/extensions/index";
+import { viewersIpc } from "../../core/ipc/viewers";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { samePath } from "../../core/paths/index";
 import { effect } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import { stateField } from "../../workbench/dock/views";
 import type { WorkbenchServices } from "../../workbench/services";
+import { DATABASE_EXTENSIONS, databaseViewerDescriptors } from "./database";
+import {
+  DRAWIO_EXTENSIONS,
+  diagramViewerDescriptors,
+  EXCALIDRAW_EXTENSIONS,
+  MERMAID_EXTENSIONS,
+} from "./diagrams";
+import { DOCUMENT_EXTENSIONS, documentViewerDescriptors } from "./documents";
 import manifest from "./extension.json";
 import { IMAGE_EXTENSIONS } from "./image";
+import { JSON_EXTENSIONS, jsonViewerDescriptors } from "./jsonTree";
+import { MODEL_EXTENSIONS, modelViewerDescriptors } from "./model";
 import {
   AUDIO_EXTENSIONS,
   BINARY_EXTENSIONS,
@@ -19,9 +31,16 @@ import {
   moreViewerDescriptors,
   VIDEO_EXTENSIONS,
 } from "./more";
+import { PDF_EXTENSIONS, pdfViewerDescriptors } from "./pdf";
 import { registerPreviewFind } from "./previewFindCommands";
-import { ARCHIVE_EXTENSIONS, FONT_EXTENSIONS, richViewerDescriptors } from "./rich";
-import { viewerDescriptors, type Zoomable } from "./views";
+import {
+  ARCHIVE_EXTENSIONS,
+  FONT_EXTENSIONS,
+  richViewerDescriptors,
+  ZIPPED_DOCUMENT_EXTENSIONS,
+} from "./rich";
+import { PARQUET_EXTENSIONS, SHEET_EXTENSIONS, sheetViewerDescriptors } from "./sheets";
+import { FileView, viewerDescriptors, type Zoomable } from "./views";
 
 export const viewersExtension: BuiltinExtension<WorkbenchServices> = {
   manifest,
@@ -31,8 +50,90 @@ export const viewersExtension: BuiltinExtension<WorkbenchServices> = {
       ...viewerDescriptors(services),
       ...moreViewerDescriptors(services),
       ...richViewerDescriptors(services),
+      // D472: PDF, 3D models, diagrams, databases and table files, documents, the JSON tree.
+      ...pdfViewerDescriptors(services),
+      ...modelViewerDescriptors(services),
+      ...diagramViewerDescriptors(services),
+      ...databaseViewerDescriptors(services),
+      ...sheetViewerDescriptors(services),
+      ...documentViewerDescriptors(services),
+      ...jsonViewerDescriptors(services),
     ])
       sub.add(dock.views.register(d));
+    // D472. The 3D viewer comes before the hex viewer: `.obj` is a model more often than a
+    // compiled object file, and the model viewer tells the two apart and sends the latter on.
+    for (const v of [
+      { id: "pdf", label: "PDF viewer", viewType: "pdfView", extensions: PDF_EXTENSIONS },
+      {
+        id: "model",
+        label: "3D model viewer",
+        viewType: "modelView",
+        extensions: MODEL_EXTENSIONS,
+      },
+      {
+        id: "database",
+        label: "Database viewer",
+        viewType: "databaseView",
+        extensions: DATABASE_EXTENSIONS,
+      },
+      {
+        id: "parquet",
+        label: "Parquet viewer",
+        viewType: "parquetView",
+        extensions: PARQUET_EXTENSIONS,
+      },
+      {
+        id: "sheet",
+        label: "Spreadsheet viewer",
+        viewType: "sheetView",
+        extensions: SHEET_EXTENSIONS,
+      },
+      {
+        id: "document",
+        label: "Document preview",
+        viewType: "documentView",
+        extensions: DOCUMENT_EXTENSIONS,
+      },
+      // A drawing's file is opened to be looked at; its text is a tab action away.
+      {
+        id: "drawing",
+        label: "Diagram preview",
+        viewType: "diagramPreview",
+        extensions: [...DRAWIO_EXTENSIONS, ...EXCALIDRAW_EXTENSIONS],
+      },
+    ])
+      sub.add(viewers.register({ ...v, kind: "default" }));
+    sub.add(
+      viewers.register({
+        id: "diagram",
+        label: "Diagram preview",
+        viewType: "diagramPreview",
+        // The drawings too, so "Open source" / "Open preview" switch between them and their text.
+        extensions: [...MERMAID_EXTENSIONS, ...DRAWIO_EXTENSIONS, ...EXCALIDRAW_EXTENSIONS],
+        kind: "preview",
+        icon: "layout-dashboard",
+      }),
+    );
+    sub.add(
+      viewers.register({
+        id: "json",
+        label: "JSON tree",
+        viewType: "jsonTree",
+        extensions: JSON_EXTENSIONS,
+        kind: "preview",
+        icon: "braces",
+      }),
+    );
+    // Office files are ZIPs: their parts, from "Reopen with…".
+    sub.add(
+      viewers.register({
+        id: "archiveParts",
+        label: "Archive contents",
+        viewType: "archive",
+        extensions: ZIPPED_DOCUMENT_EXTENSIONS,
+        kind: "option",
+      }),
+    );
     // VS Code's markdown.preview.fontFamily / fontSize / lineHeight (D279), as variables the
     // preview's document reads (there is no document without a screen).
     if (services.hasScreen) markdownPreviewVariables(sub, services);
@@ -108,7 +209,11 @@ export const viewersExtension: BuiltinExtension<WorkbenchServices> = {
       sub.add(dispatcher.register({ category: "View", ...c }));
     // `activePreview`: the active tab is a file preview (Ctrl+Shift+V switches back from it).
     const previewTypes = () =>
-      new Set(["markdownPreview", "svgPreview", "csvPreview"].filter((t) => dock.views.get(t)));
+      new Set(
+        ["markdownPreview", "svgPreview", "csvPreview", "jsonTree", "diagramPreview"].filter((t) =>
+          dock.views.get(t),
+        ),
+      );
     sub.add(
       effect(() => {
         dock.root.value;
@@ -303,9 +408,14 @@ export const viewersExtension: BuiltinExtension<WorkbenchServices> = {
       run: async ({ path, with: choice }) => {
         const target = path ? resolve(path) : activePath();
         if (!target) throw new Error("No file to reopen.");
+        const seen = new Set<string>();
         const options = [
           { id: "text", label: "Text editor", description: "Edit the file's text" },
-          ...viewers.for(target).map((v) => ({ id: v.id, label: v.label, description: "" })),
+          ...viewers
+            .for(target)
+            // One viewer may be listed twice (as a file's default and as its preview).
+            .filter((v) => !seen.has(v.viewType) && seen.add(v.viewType))
+            .map((v) => ({ id: v.id, label: v.label, description: "" })),
         ];
         // Any file can be looked at as bytes (VS Code's Hex Editor).
         if (!options.some((o) => o.id === "hex"))
@@ -334,6 +444,125 @@ export const viewersExtension: BuiltinExtension<WorkbenchServices> = {
         return { with: picked };
       },
     });
+
+    /** The viewer a command is for: the active tab's, or (with `path`) the one showing that file. */
+    const viewerFor = (path?: string): FileView => {
+      const active = dock.activeTab();
+      const live = (tabId: string | undefined) => {
+        const view = tabId ? dock.liveView(tabId) : undefined;
+        return view instanceof FileView ? view : undefined;
+      };
+      const current = live(active?.id);
+      if (!path) {
+        if (current) return current;
+        throw new Error("The active tab isn't a file viewer.");
+      }
+      const full = resolve(path);
+      if (current && samePath(current.file, full)) return current;
+      for (const tab of dock.tabs()) {
+        if (!samePath(String(stateField(tab.viewState, "path") ?? ""), full)) continue;
+        const view = live(tab.id);
+        if (view) return view;
+      }
+      throw new Error(`No viewer of ${path} is open (viewer.open opens one).`);
+    };
+
+    register({
+      id: "viewer.action",
+      title: "Run a viewer's action",
+      description:
+        'Runs one of a file viewer\'s own actions on the viewer of `path` (default: the active tab) and returns the viewer\'s state (as ide://viewer reports it). PDF: goToPage (value: page number), nextPage, previousPage, zoomIn, zoomOut, zoom (value: "fit-width", "fit-page" or a number where 1 is 100%), rotate, outline (value: true / false). 3D model: resetView, wireframe, grid, play (value: true / false). Diagram: zoom (value: "in", "out", "fit"), page (value: page number from 0). Database: table (value: name), query (value: SQL, read-only), sort (value: column), page (value: 1 or -1). Parquet: page (1 / -1), row (value: row number). Spreadsheet: sheet (value: name or number from 0), page (1 / -1). JSON tree: toggle (value: a path like $.items[0]), expandAll, collapseAll.',
+      input: s.object({
+        path: s
+          .string()
+          .describe("The file whose viewer to act on (default: the active tab)")
+          .optional(),
+        action: s.string().describe("The action's name"),
+        value: s.unknown().describe("The action's argument, when it takes one").optional(),
+      }),
+      effects: [],
+      agent: "discoverable",
+      palette: false,
+      run: async ({ path, action, value }) => {
+        const view = viewerFor(path);
+        return (await view.viewerAction(action, value)) ?? view.viewerInfo();
+      },
+    });
+
+    register({
+      id: "database.query",
+      title: "Query a database file",
+      category: "Database",
+      description:
+        "Runs one read-only SQL statement (SELECT, a PRAGMA that reads, EXPLAIN) against an SQLite file in the workspace and returns `columns` and `rows` (at most `limit`, default 200, max 1000; `truncated` says more exist). Nothing can be changed: a statement that writes fails. Cells are null, numbers, text, `{ int }` for integers past 2^53, `{ blob }` with a byte count, or `{ text, more }` for text that was cut. `database.tables` lists the tables first.",
+      input: s.object({
+        path: s.string().describe("The SQLite file, absolute or relative to the workspace root"),
+        sql: s.string().describe("One statement"),
+        limit: s.number().optional(),
+      }),
+      effects: ["read"],
+      agent: "discoverable",
+      palette: false,
+      run: ({ path, sql, limit }) => viewersIpc.sqliteQuery(resolve(path), sql, limit ?? 200),
+    });
+
+    register({
+      id: "database.tables",
+      title: "List a database file's tables",
+      category: "Database",
+      description:
+        "Lists an SQLite file's tables and views with their columns (name, declared type, primary key, not null) and row counts (null when counting took too long). `sqlite` is false when the file isn't an SQLite database.",
+      input: s.object({
+        path: s.string().describe("The SQLite file, absolute or relative to the workspace root"),
+      }),
+      effects: ["read"],
+      agent: "discoverable",
+      palette: false,
+      run: ({ path }) => viewersIpc.sqliteOverview(resolve(path)),
+    });
+
+    register({
+      id: "archive.list",
+      title: "List an archive's files",
+      category: "File",
+      description:
+        "Lists what an archive holds without unpacking it: ZIP (and .jar, .docx…), tar with gzip / bzip2 / xz, a lone .gz, 7z and RAR. Returns the format, the file count, the unpacked and packed sizes, and the first `limit` entries (default 500; name, dir, size, compressed, modifiedMs, encrypted).",
+      input: s.object({
+        path: s.string().describe("The archive, absolute or relative to the workspace root"),
+        limit: s.number().optional(),
+      }),
+      effects: ["read"],
+      agent: "discoverable",
+      palette: false,
+      run: async ({ path, limit }) => {
+        const listing = await viewersIpc.archiveList(resolve(path));
+        const max = Math.max(1, Math.min(20_000, limit ?? 500));
+        return {
+          ...listing,
+          entries: listing.entries.slice(0, max),
+          truncated: listing.truncated || listing.entries.length > max,
+        };
+      },
+    });
+
+    sub.add(
+      services.state.register("ide://viewer", {
+        description:
+          "The active tab's file viewer, when it is one: the file, the viewer's id (pdf, model, diagram, database, parquet, sheet, document, json, archive, image, media…) and its own state (a PDF's page and zoom, a database's table and rows, a model's counts…). `active` is null in any other tab.",
+        get: () => {
+          const tab = dock.activeTab();
+          const view = tab ? dock.liveView(tab.id) : undefined;
+          if (!tab || !(view instanceof FileView)) return { active: null };
+          return {
+            active: {
+              path: view.file,
+              viewer: viewers.byViewType(tab.viewType)?.id ?? tab.viewType,
+              ...(view.viewerInfo() as Record<string, Json>),
+            },
+          };
+        },
+      }),
+    );
 
     register({
       id: "viewer.zoom",

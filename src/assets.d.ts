@@ -14,3 +14,14 @@ declare module "virtual:node-host" {
   const text: string;
   export default text;
 }
+
+// pdf.js's data files, imported as bytes: build.mjs loads .bcmap, .pfb and .wasm with esbuild's
+// binary loader, each as a chunk of its own (pdf.ts asks for them on first use).
+declare module "pdfjs-dist/wasm/*.wasm" {
+  const bytes: Uint8Array;
+  export default bytes;
+}
+declare module "pdfjs-dist/standard_fonts/*.pfb" {
+  const bytes: Uint8Array;
+  export default bytes;
+}

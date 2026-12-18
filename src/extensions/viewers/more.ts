@@ -6,6 +6,7 @@
 // - "csvPreview": .csv / .tsv as a table with a sticky header, live as the file is edited.
 import { h, on } from "../../core/dom/index";
 import { fsIpc } from "../../core/ipc/fs";
+import { viewersIpc } from "../../core/ipc/viewers";
 import type { DockViewDescriptor } from "../../workbench/dock/views";
 import type { WorkbenchServices } from "../../workbench/services";
 import { guessDelimiter, hexRow, parseDelimited } from "./formats";
@@ -34,8 +35,42 @@ export const BINARY_EXTENSIONS = [
   ".pdb",
   ".node",
 ];
-export const AUDIO_EXTENSIONS = [".mp3", ".wav", ".ogg", ".oga", ".m4a", ".aac", ".flac", ".opus"];
-export const VIDEO_EXTENSIONS = [".mp4", ".webm", ".ogv", ".mov", ".m4v"];
+// What the system's player may not play is listed too (.avi, .wmv, .wma, MIDI…): it says so
+// in the tab, which beats the file's bytes as text.
+export const AUDIO_EXTENSIONS = [
+  ".mp3",
+  ".wav",
+  ".ogg",
+  ".oga",
+  ".m4a",
+  ".m4b",
+  ".aac",
+  ".flac",
+  ".opus",
+  ".weba",
+  ".aif",
+  ".aiff",
+  ".aifc",
+  ".wma",
+  ".amr",
+  ".mid",
+  ".midi",
+];
+export const VIDEO_EXTENSIONS = [
+  ".mp4",
+  ".webm",
+  ".ogv",
+  ".mov",
+  ".m4v",
+  ".mkv",
+  ".avi",
+  ".wmv",
+  ".flv",
+  ".mpg",
+  ".mpeg",
+  ".3gp",
+  ".3g2",
+];
 export const CSV_EXTENSIONS = [".csv", ".tsv"];
 
 const MEDIA_MIME: Record<string, string> = {
@@ -47,6 +82,23 @@ const MEDIA_MIME: Record<string, string> = {
   ".aac": "audio/aac",
   ".flac": "audio/flac",
   ".opus": "audio/ogg",
+  ".m4b": "audio/mp4",
+  ".weba": "audio/webm",
+  ".aif": "audio/aiff",
+  ".aiff": "audio/aiff",
+  ".aifc": "audio/aiff",
+  ".wma": "audio/x-ms-wma",
+  ".amr": "audio/amr",
+  ".mid": "audio/midi",
+  ".midi": "audio/midi",
+  ".mkv": "video/x-matroska",
+  ".avi": "video/x-msvideo",
+  ".wmv": "video/x-ms-wmv",
+  ".flv": "video/x-flv",
+  ".mpg": "video/mpeg",
+  ".mpeg": "video/mpeg",
+  ".3gp": "video/3gpp",
+  ".3g2": "video/3gpp2",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".ogv": "video/ogg",
@@ -58,8 +110,33 @@ const extOf = (path: string) => path.slice(path.lastIndexOf(".")).toLowerCase();
 function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
+
+/** "1:02:03" or "4:05". */
+function durationLabel(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "";
+  const s = Math.round(seconds);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const h = Math.floor(s / 3600);
+  return h
+    ? `${h}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
+    : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+}
+
+/** What the system's player doesn't decode on most computers, by extension. */
+const UNLIKELY: Record<string, string> = {
+  ".avi": "AVI",
+  ".wmv": "Windows Media Video",
+  ".flv": "Flash Video",
+  ".mpg": "MPEG-1/2",
+  ".mpeg": "MPEG-1/2",
+  ".wma": "Windows Media Audio",
+  ".amr": "AMR",
+  ".mid": "MIDI",
+  ".midi": "MIDI",
+};
 
 /** Reads the file unless it's too big; the view shows `message` instead. */
 async function readLimited(path: string): Promise<{ bytes: Uint8Array } | { message: string }> {
@@ -163,42 +240,91 @@ class MediaView extends FileView {
     void this.load();
   }
 
+  /**
+   * Where the player reads from: the file on disk, a part at a time (the desktop app, a file on
+   * this computer: any size, D472), else the whole file in memory (a remote window, the web
+   * build), which stops at 50 MB.
+   */
+  private async source(
+    ext: string,
+  ): Promise<{ url: string; size: number; streamed?: boolean } | { message: string }> {
+    const stat = await fsIpc.stat(this.path);
+    try {
+      return { url: await viewersIpc.mediaUrl(this.path), size: stat.size, streamed: true };
+    } catch {
+      // No streaming here: the file is read whole below.
+    }
+    if (stat.size > MAX_BYTES)
+      return {
+        message: `${sizeLabel(stat.size)} is too large to play from here (limit 50 MB for a file that isn't on this computer).`,
+      };
+    return { url: await this.blobUrl(ext), size: stat.size };
+  }
+
+  /** The whole file in memory, as a URL the player reads. */
+  private async blobUrl(ext: string): Promise<string> {
+    const bytes = await fsIpc.read(this.path);
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = URL.createObjectURL(
+      new Blob([bytes as BlobPart], { type: MEDIA_MIME[ext] ?? "application/octet-stream" }),
+    );
+    return this.url;
+  }
+
   private async load(): Promise<void> {
     const ext = extOf(this.path);
     const video = VIDEO_EXTENSIONS.includes(ext);
     try {
-      const r = await readLimited(this.path);
+      const r = await this.source(ext);
       if (this.store.isDisposed) return;
       if ("message" in r) {
         this.element.append(h("div", { class: "empty-state" }, r.message));
         return;
       }
-      this.element.append(
-        h(
-          "div",
-          { class: "media-info" },
-          `${video ? "Video" : "Audio"} · ${sizeLabel(r.bytes.length)}`,
-        ),
-      );
-      this.url = URL.createObjectURL(
-        new Blob([r.bytes as BlobPart], { type: MEDIA_MIME[ext] ?? "application/octet-stream" }),
-      );
+      const kind = video ? "Video" : "Audio";
+      const info = h("div", { class: "media-info" }, `${kind} · ${sizeLabel(r.size)}`);
       const player = h(video ? "video" : "audio", {
         class: "media-player",
         controls: true,
-        src: this.url,
+        src: r.url,
         preload: "metadata",
       }) as HTMLMediaElement;
       const error = h("div", { class: "empty-state", hidden: true });
       this.store.add(
+        on(player, "loadedmetadata", () => {
+          const parts = [kind];
+          if (player instanceof HTMLVideoElement && player.videoWidth)
+            parts.push(`${player.videoWidth} × ${player.videoHeight}`);
+          const length = durationLabel(player.duration);
+          if (length) parts.push(length);
+          parts.push(sizeLabel(r.size));
+          info.textContent = parts.join(" · ");
+        }),
+      );
+      // A player that can't read from the backend's stream (some systems' players only take
+      // what the page itself holds) gets the file the old way once, when it's small enough.
+      let fallback = r.streamed === true && r.size <= MAX_BYTES;
+      this.store.add(
         on(player, "error", () => {
-          error.textContent =
-            "This file can't be played here (format not supported by the system's player).";
+          if (fallback) {
+            fallback = false;
+            void this.blobUrl(ext).then(
+              (url) => {
+                if (!this.store.isDisposed) player.src = url;
+              },
+              () => player.dispatchEvent(new Event("error")),
+            );
+            return;
+          }
+          const format = UNLIKELY[ext];
+          error.textContent = format
+            ? `This file can't be played here: ${format} isn't a format the system's player decodes.`
+            : "This file can't be played here (its format or codec isn't supported by the system's player).";
           error.hidden = false;
           player.hidden = true;
         }),
       );
-      this.element.append(player, error);
+      this.element.append(info, player, error);
     } catch (err) {
       this.element.append(
         h("div", { class: "empty-state" }, err instanceof Error ? err.message : String(err)),
@@ -209,6 +335,17 @@ class MediaView extends FileView {
   override onHide(): void {
     super.onHide();
     this.element.querySelector<HTMLMediaElement>("audio, video")?.pause();
+  }
+
+  override dispose(): void {
+    // Stops the player reading the file (a stream from disk goes on otherwise).
+    const player = this.element.querySelector<HTMLMediaElement>("audio, video");
+    if (player) {
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+    }
+    super.dispose();
   }
 }
 

@@ -43,7 +43,8 @@ await esbuild.build({
   sourcemap: "inline",
   define: { __DEV__: "true" },
   // Icons as text, as build.mjs loads them: modules that draw an icon can be tested too.
-  loader: { ".svg": "text" },
+  // pdf.js's data files (the PDF viewer imports them on first use) are nothing here.
+  loader: { ".svg": "text", ".bcmap": "empty", ".pfb": "empty", ".wasm": "empty" },
   logLevel: "warning",
   // `import text from "./file?raw"` (as in build.mjs): the file's contents as a string.
   plugins: [

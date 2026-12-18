@@ -17,6 +17,7 @@ export class ImageCanvas {
   private scale: number | null = null;
   private url: string | null = null;
   private bytes = 0;
+  private source: { width: number; height: number; note: string | null } | null = null;
   /** Called when zoom changes (the tab's actions show fit vs. 100%). */
   onZoom: () => void = () => {};
 
@@ -58,11 +59,20 @@ export class ImageCanvas {
     this.store.add({ dispose: () => this.setUrl(null, 0) });
   }
 
-  /** Shows the image at `url` (a blob: URL this canvas now owns and revokes). */
-  setUrl(url: string | null, bytes: number): void {
+  /**
+   * Shows the image at `url` (a blob: URL this canvas now owns and revokes). `source`: the
+   * file's own picture when what is drawn was decoded from it (its size, and what is shown when
+   * that isn't the whole file).
+   */
+  setUrl(
+    url: string | null,
+    bytes: number,
+    source: { width: number; height: number; note: string | null } | null = null,
+  ): void {
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = url;
     this.bytes = bytes;
+    this.source = source;
     this.error.hidden = true;
     if (url) this.img.src = url;
     else this.img.removeAttribute("src");
@@ -130,7 +140,10 @@ export class ImageCanvas {
       // Pixel art stays crisp when enlarged.
       this.img.classList.toggle("is-pixelated", scale > 2);
       const size = this.bytes ? ` · ${formatBytes(this.bytes)}` : "";
-      this.label.textContent = `${w} × ${hgt}${size} · ${Math.round(scale * 100)}%${fit ? " (fit)" : ""}`;
+      // A decoded picture: the file's own size, and the zoom against it.
+      const own = this.source ?? { width: w, height: hgt, note: null };
+      const zoom = Math.round(((w * scale) / Math.max(1, own.width)) * 100);
+      this.label.textContent = `${own.width} × ${own.height}${size} · ${zoom}%${fit ? " (fit)" : ""}${own.note ? ` · ${own.note}` : ""}`;
     }
   }
 
@@ -147,6 +160,11 @@ export function formatBytes(n: number): string {
 
 const MIME: Record<string, string> = {
   ".png": "image/png",
+  ".apng": "image/apng",
+  ".jpe": "image/jpeg",
+  ".jfif": "image/jpeg",
+  ".pjpeg": "image/jpeg",
+  ".cur": "image/x-icon",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".gif": "image/gif",
@@ -158,7 +176,67 @@ const MIME: Record<string, string> = {
 };
 
 /** Raster formats the webview can draw (opened in the image viewer by default). */
-export const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".avif"];
+/** What the web view draws by itself. */
+const NATIVE_IMAGE_EXTENSIONS = [
+  ".png",
+  ".apng",
+  ".jpg",
+  ".jpeg",
+  ".jpe",
+  ".jfif",
+  ".pjpeg",
+  ".gif",
+  ".webp",
+  ".bmp",
+  ".ico",
+  ".cur",
+  ".avif",
+];
+/** What the backend decodes first (D472): camera raw files show their embedded preview. */
+export const DECODED_IMAGE_EXTENSIONS = [
+  ".tif",
+  ".tiff",
+  ".tga",
+  ".dds",
+  ".hdr",
+  ".qoi",
+  ".ppm",
+  ".pgm",
+  ".pbm",
+  ".pnm",
+  ".psd",
+  ".psb",
+  ".heic",
+  ".heif",
+  ".hif",
+  ".cr2",
+  ".cr3",
+  ".crw",
+  ".nef",
+  ".nrw",
+  ".arw",
+  ".sr2",
+  ".srf",
+  ".dng",
+  ".orf",
+  ".rw2",
+  ".raf",
+  ".pef",
+  ".srw",
+  ".3fr",
+  ".erf",
+  ".kdc",
+  ".dcr",
+  ".mrw",
+  ".mos",
+  ".rwl",
+  ".iiq",
+];
+export const IMAGE_EXTENSIONS = [...NATIVE_IMAGE_EXTENSIONS, ...DECODED_IMAGE_EXTENSIONS];
+
+export function needsDecoding(path: string): boolean {
+  return DECODED_IMAGE_EXTENSIONS.includes(path.slice(path.lastIndexOf(".")).toLowerCase());
+}
 
 export function mimeFor(path: string): string {
   const dot = path.lastIndexOf(".");

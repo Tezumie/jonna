@@ -4,8 +4,12 @@
 // (Notebooks moved to the editor: editor/notebook, D188.)
 // - "archive": a ZIP archive's contents (.zip .jar .war .vsix .whl .nupkg .epub .apk) as a
 //   table: path, size, compressed size, modified date.
+
+import type { Json } from "../../core/dock/index";
 import { h } from "../../core/dom/index";
 import { fsIpc } from "../../core/ipc/fs";
+import { IpcError } from "../../core/ipc/invoke";
+import { type ArchiveListing, viewersIpc } from "../../core/ipc/viewers";
 import { basename } from "../../core/paths/index";
 import type { DockViewDescriptor } from "../../workbench/dock/views";
 import type { WorkbenchServices } from "../../workbench/services";
@@ -17,20 +21,62 @@ export const ARCHIVE_EXTENSIONS = [
   ".zip",
   ".jar",
   ".war",
+  ".ear",
   ".vsix",
   ".whl",
   ".nupkg",
   ".epub",
   ".apk",
+  ".aar",
+  ".ipa",
+  ".xpi",
+  ".crx",
+  ".tar",
+  ".tgz",
+  ".tar.gz",
+  ".gz",
+  ".tbz2",
+  ".tar.bz2",
+  ".bz2",
+  ".txz",
+  ".tar.xz",
+  ".xz",
+  ".7z",
+  ".rar",
 ];
+/** Office files are ZIPs too: "Reopen with… → Archive contents" lists their parts. */
+export const ZIPPED_DOCUMENT_EXTENSIONS = [
+  ".docx",
+  ".docm",
+  ".xlsx",
+  ".xlsm",
+  ".pptx",
+  ".pptm",
+  ".odt",
+  ".ods",
+  ".odp",
+];
+
+const FORMAT_NAMES: Record<string, string> = {
+  zip: "ZIP",
+  tar: "tar",
+  "tar.gz": "tar, gzip",
+  "tar.bz2": "tar, bzip2",
+  "tar.xz": "tar, xz",
+  gz: "gzip",
+  bz2: "bzip2",
+  xz: "xz",
+  "7z": "7z",
+  rar: "RAR",
+};
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
 function sizeLabel(bytes: number): string {
-  if (bytes < 0) return "> 4 GB";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
 async function readLimited(path: string): Promise<Uint8Array> {
@@ -108,61 +154,124 @@ class ArchiveView extends FileView {
     void this.load();
   }
 
+  private listing: ArchiveListing | null = null;
+
+  /**
+   * The archive's list: read by the backend from the file on disk (any size; tar, 7z and RAR
+   * too, D472), else (a remote window's file) a ZIP's from its bytes.
+   */
+  private async list(): Promise<ArchiveListing> {
+    try {
+      return await viewersIpc.archiveList(this.path);
+    } catch (err) {
+      // What the backend read and couldn't make sense of is the answer; only "can't read it
+      // from here" falls back.
+      if (!(err instanceof IpcError) || !/remote/i.test(err.message)) throw err;
+    }
+    const bytes = await readLimited(this.path);
+    const zip = parseZip(bytes);
+    if (!zip) throw new Error("This isn't a ZIP archive (or it's damaged).");
+    const files = zip.entries.filter((e) => !e.dir);
+    return {
+      format: "zip",
+      entries: zip.entries.map((e) => ({
+        name: e.name,
+        dir: e.dir,
+        size: e.size,
+        compressed: e.compressed,
+        modifiedMs: e.modified ? e.modified.getTime() : null,
+        encrypted: e.encrypted,
+      })),
+      files: files.length,
+      unpacked: files.reduce((t, e) => t + Math.max(0, e.size), 0),
+      truncated: false,
+      comment: zip.comment,
+      packed: bytes.length,
+    };
+  }
+
+  override viewerInfo(): Json {
+    const l = this.listing;
+    return l
+      ? {
+          kind: "archive",
+          format: l.format,
+          files: l.files,
+          unpacked: l.unpacked,
+          packed: l.packed,
+        }
+      : { kind: "archive" };
+  }
+
   private async load(): Promise<void> {
     try {
-      const bytes = await readLimited(this.path);
+      const listing = await this.list();
       if (this.store.isDisposed) return;
-      const zip = parseZip(bytes);
-      if (!zip) throw new Error("This isn't a ZIP archive (or it's damaged).");
-      const files = zip.entries.filter((e) => !e.dir);
-      const total = files.reduce((t, e) => t + Math.max(0, e.size), 0);
+      this.listing = listing;
+      const files = listing.entries.filter((e) => !e.dir);
       const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name));
       const shown = sorted.slice(0, 5000);
+      const scroller = h("div", { class: "csv-scroller" });
+      const { anchor } = this.enableFind(scroller, scroller);
       this.element.append(
         h(
           "div",
           { class: "viewer-info" },
-          `${files.length} files · ${sizeLabel(total)} unpacked · ${sizeLabel(bytes.length)} packed${zip.comment ? ` · ${zip.comment}` : ""}${shown.length < sorted.length ? " · showing the first 5000" : ""}`,
+          [
+            FORMAT_NAMES[listing.format] ?? listing.format,
+            `${listing.files.toLocaleString("en-US")} ${listing.files === 1 ? "file" : "files"}`,
+            ...(listing.unpacked ? [`${sizeLabel(listing.unpacked)} unpacked`] : []),
+            `${sizeLabel(listing.packed)} packed`,
+            ...(listing.comment ? [listing.comment] : []),
+            ...(shown.length < listing.files
+              ? [`showing the first ${shown.length.toLocaleString("en-US")}`]
+              : []),
+          ].join(" · "),
         ),
+        anchor,
+        scroller,
+      );
+      if (!shown.length) {
+        scroller.append(h("div", { class: "empty-state" }, "No files are listed in this archive."));
+        return;
+      }
+      scroller.append(
         h(
-          "div",
-          { class: "csv-scroller" },
+          "table",
+          { class: "csv-table archive-table" },
           h(
-            "table",
-            { class: "csv-table archive-table" },
+            "thead",
+            null,
             h(
-              "thead",
+              "tr",
               null,
+              h("th", null, "Path"),
+              h("th", null, "Size"),
+              h("th", null, "Packed"),
+              h("th", null, "Modified"),
+            ),
+          ),
+          h(
+            "tbody",
+            null,
+            ...shown.map((e) =>
               h(
                 "tr",
                 null,
-                h("th", null, "Path"),
-                h("th", null, "Size"),
-                h("th", null, "Packed"),
-                h("th", null, "Modified"),
-              ),
-            ),
-            h(
-              "tbody",
-              null,
-              ...shown.map((e) =>
                 h(
-                  "tr",
-                  null,
-                  h(
-                    "td",
-                    { class: "archive-name", title: e.name },
-                    `${e.name}${e.encrypted ? " (encrypted)" : ""}`,
-                  ),
-                  h("td", { class: "archive-size" }, sizeLabel(e.size)),
-                  h("td", { class: "archive-size" }, sizeLabel(e.compressed)),
-                  h("td", null, e.modified ? e.modified.toLocaleString() : ""),
+                  "td",
+                  { class: "archive-name", title: e.name },
+                  `${e.name}${e.encrypted ? " (encrypted)" : ""}`,
                 ),
+                h("td", { class: "archive-size" }, e.size < 0 ? "" : sizeLabel(e.size)),
+                h("td", { class: "archive-size" }, e.compressed < 0 ? "" : sizeLabel(e.compressed)),
+                h("td", null, e.modifiedMs === null ? "" : new Date(e.modifiedMs).toLocaleString()),
               ),
             ),
           ),
         ),
       );
+      this.findBar()?.refresh();
     } catch (err) {
       this.element.append(
         h("div", { class: "empty-state" }, err instanceof Error ? err.message : String(err)),

@@ -70,7 +70,16 @@ async function buildHeadless() {
     define: { __DEV__: JSON.stringify(devFeatures), __CLI_NAME__: JSON.stringify(cliName) },
     legalComments: prod ? "external" : "inline",
     logLevel: "info",
-    loader: { ".svg": "text", ".css": "empty", ".ttf": "empty", ".woff2": "empty" },
+    loader: {
+      ".svg": "text",
+      ".css": "empty",
+      ".ttf": "empty",
+      ".woff2": "empty",
+      // The PDF viewer's data files (a view: never made here).
+      ".bcmap": "empty",
+      ".pfb": "empty",
+      ".wasm": "empty",
+    },
   };
   const raw = {
     name: "raw",
@@ -211,7 +220,16 @@ const common = {
   define: { __DEV__: JSON.stringify(devFeatures) },
   legalComments: prod ? "external" : "inline",
   logLevel: "info",
-  loader: { ".ttf": "file", ".woff2": "file", ".svg": "text" },
+  loader: {
+    ".ttf": "file",
+    ".woff2": "file",
+    ".svg": "text",
+    // pdf.js's data files as bytes in chunks of their own (extensions/viewers/pdf.ts): the
+    // window's CSP lets nothing fetch them.
+    ".bcmap": "binary",
+    ".pfb": "binary",
+    ".wasm": "binary",
+  },
 };
 
 /**
@@ -342,6 +360,8 @@ const workerOptions = {
     "extension.worker": "src/workers/extension.worker.ts",
     // The agent's workflow scripts run here (D338).
     "workflow.worker": "src/workers/workflow.worker.ts",
+    // pdf.js's parser as it ships (the build that carries its own polyfills), for the PDF viewer.
+    "pdf.worker": join(root, "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"),
   },
   outdir: join(outdir, "workers"),
   format: "iife",

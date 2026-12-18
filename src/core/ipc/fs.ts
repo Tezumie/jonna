@@ -103,6 +103,9 @@ export const fsIpc = {
   /** Raw bytes, no JSON encoding. */
   read: async (path: string): Promise<Uint8Array> =>
     new Uint8Array(await call<ArrayBuffer>("fs_read", { path })),
+  /** Up to `length` bytes from `offset` (fewer at the end; 64 MB a call at most): large files' viewers. */
+  readRange: async (path: string, offset: number, length: number): Promise<Uint8Array> =>
+    new Uint8Array(await call<ArrayBuffer>("fs_read_range", { path, offset, length })),
   /** Atomic write of raw bytes. Workspace files get a local-history snapshot tagged `source`. */
   write: (path: string, bytes: Uint8Array, source = "save"): Promise<void> =>
     changing(

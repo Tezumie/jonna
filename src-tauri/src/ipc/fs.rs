@@ -271,6 +271,41 @@ pub async fn fs_read(state: State<'_, AppState>, path: String) -> Result<Respons
     Ok(Response::new(std::fs::read(resolved)?))
 }
 
+/// The most one `fs_read_range` call returns.
+const MAX_RANGE: u64 = 64 << 20;
+
+/// Reads up to `length` bytes from `offset` (fewer at the file's end): a viewer of a large file
+/// (a PDF, a Parquet file) reads the parts it shows instead of the whole file (D472).
+#[tauri::command]
+pub async fn fs_read_range(
+    state: State<'_, AppState>,
+    path: String,
+    offset: u64,
+    length: u64,
+) -> Result<Response> {
+    let length = length.min(MAX_RANGE);
+    if let Some(p) = remote_path(&state, &path)? {
+        // The remote protocol sends whole files (48 MB at most): the part is cut out here.
+        let bytes = remote::fs::read(&p).await?;
+        let start = usize::try_from(offset)
+            .unwrap_or(usize::MAX)
+            .min(bytes.len());
+        let end = start.saturating_add(length as usize).min(bytes.len());
+        return Ok(Response::new(bytes[start..end].to_vec()));
+    }
+    let resolved = crate::ipc::settings::resolve_path(&state, &path)?;
+    Ok(Response::new(read_range(&resolved, offset, length)?))
+}
+
+fn read_range(path: &std::path::Path, offset: u64, length: u64) -> Result<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path)?;
+    file.seek(SeekFrom::Start(offset))?;
+    let mut out = Vec::new();
+    file.take(length).read_to_end(&mut out)?;
+    Ok(out)
+}
+
 /// Writes raw bytes atomically. Body = file bytes; header `x-path` = percent-encoded path.
 #[tauri::command]
 pub async fn fs_write(state: State<'_, AppState>, request: Request<'_>) -> Result<()> {

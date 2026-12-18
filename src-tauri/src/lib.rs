@@ -62,6 +62,7 @@ mod team;
 mod update;
 mod url_scheme;
 mod user_folders;
+mod viewers;
 mod watch;
 #[cfg(feature = "desktop")]
 mod window_bounds;
@@ -462,6 +463,7 @@ macro_rules! all_commands {
         command_table! {
             desktop_only [
                 ipc::app::app_show_cursor,
+                ipc::viewers::viewer_media_url,
                 ipc::app::app_request_attention,
                 ipc::app::app_exit,
                 ipc::app::app_new_window,
@@ -620,6 +622,12 @@ macro_rules! all_commands {
                 ipc::fs::workspace_file_write,
                 ipc::fs::workspace_untitled_path,
                 ipc::fs::fs_read,
+                ipc::fs::fs_read_range,
+                ipc::viewers::viewer_archive_list,
+                ipc::viewers::viewer_image_preview,
+                ipc::viewers::viewer_sqlite_overview,
+                ipc::viewers::viewer_sqlite_rows,
+                ipc::viewers::viewer_sqlite_query,
                 ipc::remote_image::remote_image,
                 ipc::acp_agents::acp_registry_platform,
                 ipc::acp_agents::acp_registry_fetch,
@@ -1153,6 +1161,17 @@ pub fn run() {
                 }
             }
         })
+        // Large audio and video, read from disk a part at a time (viewers/media.rs).
+        .register_asynchronous_uri_scheme_protocol(
+            viewers::media::SCHEME,
+            |ctx, request, responder| {
+                let app = ctx.app_handle().clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    let state = app.state::<AppState>();
+                    responder.respond(viewers::media::respond(&state, &request));
+                });
+            },
+        )
         .invoke_handler(all_commands!())
         .build(tauri::generate_context!());
 

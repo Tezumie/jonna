@@ -1,0 +1,59 @@
+/* The 3D model viewer (extensions/viewers/model.ts): an info row with its toggles, and the
+   canvas filling the rest. The scene's own colors are read from the tokens in code. */
+@layer extensions {
+  .model-info {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--size-control-sm);
+    padding-block: var(--space-1);
+  }
+  /* A narrow window cuts the summary's end; the buttons stay. */
+  .model-summary {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .model-actions {
+    display: flex;
+    flex: none;
+    gap: var(--space-1);
+  }
+  .model-actions[hidden],
+  .model-actions > [hidden],
+  .model-stage[hidden],
+  .model-notice[hidden] {
+    display: none;
+  }
+  .model-actions .icon-button.is-active {
+    background: var(--bg-active);
+    color: var(--fg-default);
+  }
+  .model-stage {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    cursor: grab;
+  }
+  .model-stage:active {
+    cursor: grabbing;
+  }
+  .model-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+  }
+  .model-notice {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+}

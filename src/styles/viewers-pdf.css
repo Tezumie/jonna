@@ -1,0 +1,305 @@
+/* The PDF viewer (extensions/viewers/pdf.ts): a slim toolbar, an optional outline, and the pages
+   under each other on a sunken ground. A page stays white in every theme, as PDFs are. */
+@layer extensions {
+  .pdf-view {
+    container-type: inline-size;
+  }
+  .pdf-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-5);
+    padding: var(--space-1) var(--space-4);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .pdf-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .pdf-toolbar .icon-button[hidden] {
+    display: none;
+  }
+  .pdf-toolbar .icon-button:disabled {
+    color: var(--fg-disabled);
+    background: none;
+    cursor: default;
+  }
+  .pdf-toolbar .icon-button.is-on {
+    background: var(--bg-selected);
+    color: var(--fg-default);
+  }
+  .pdf-page-input {
+    width: 44px;
+    height: var(--size-control-sm);
+    margin-left: var(--space-2);
+    padding: 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .pdf-page-count {
+    padding: 0 var(--space-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pdf-zoom-button {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-width: 58px;
+    height: var(--size-control-sm);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    transition:
+      background-color var(--motion-fast),
+      color var(--motion-fast);
+  }
+  .pdf-zoom-button:hover {
+    background: var(--bg-hover);
+    color: var(--fg-default);
+  }
+  .pdf-zoom-button .icon {
+    width: 12px;
+    height: 12px;
+  }
+  /* A narrow tab keeps the page field and zoom in / out; the rest is a key or a wheel away. */
+  @container (max-width: 300px) {
+    .pdf-toolbar .pdf-secondary,
+    .pdf-page-count {
+      display: none;
+    }
+  }
+
+  .pdf-main {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .pdf-stage {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .pdf-scroller {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    /* Fit width measures the view: a scrollbar that appears afterwards mustn't narrow it. */
+    scrollbar-gutter: stable;
+    outline: none;
+    background: var(--bg-surface-sunken);
+  }
+  .pdf-scroller[hidden],
+  .pdf-notice[hidden],
+  .pdf-outline[hidden],
+  .pdf-outline-children[hidden] {
+    display: none;
+  }
+  .pdf-notice {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  .pdf-password-row {
+    display: flex;
+    gap: var(--space-3);
+    width: 100%;
+  }
+  .pdf-password-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* The gap and padding are set by the view, which computes where each page is from them. */
+  .pdf-pages {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 100%;
+    /* What pdf.js's text layer sizes itself by: CSS pixels per point, rounded to whole pixels. */
+    --total-scale-factor: 1;
+    --scale-round-x: 1px;
+    --scale-round-y: 1px;
+  }
+  .pdf-page {
+    position: relative;
+    flex: none;
+    overflow: hidden;
+    background: var(--bg-web-canvas);
+    box-shadow: var(--shadow-1);
+  }
+  .pdf-page.is-failed {
+    background: var(--bg-surface-raised);
+  }
+  .pdf-page.is-failed::after {
+    content: "This page can't be drawn.";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: var(--space-5);
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+  /* Stretched to the page while a zoom is moving; drawn again at its size when it rests. */
+  .pdf-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The text layer: pdf.js places each run of text over its picture, in percent of the page and
+     with these custom properties, so that selection and find work on text nobody sees. It is
+     blended onto the page, which keeps the letters dark under a selection or a find match. */
+  .pdf-text {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    transform-origin: 0 0;
+    line-height: 1;
+    text-align: initial;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-size-adjust: none;
+    -webkit-text-size-adjust: none;
+    forced-color-adjust: none;
+    mix-blend-mode: multiply;
+    user-select: text;
+    -webkit-user-select: text;
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+  }
+  .pdf-text :is(span, br) {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0 0;
+  }
+  .pdf-text > span {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+  /* A turned page: the layer keeps the page's own width and height and is turned onto it. */
+  .pdf-text[data-main-rotation="90"] {
+    transform: rotate(90deg) translateY(-100%);
+  }
+  .pdf-text[data-main-rotation="180"] {
+    transform: rotate(180deg) translate(-100%, -100%);
+  }
+  .pdf-text[data-main-rotation="270"] {
+    transform: rotate(270deg) translateX(-100%);
+  }
+  .pdf-text ::selection {
+    background: color-mix(in srgb, var(--accent) 40%, transparent);
+    color: transparent;
+  }
+  /* Find's current match colors its text elsewhere; here the text is the picture below. */
+  .pdf-text ::highlight(md-find-current) {
+    color: transparent;
+  }
+
+  .pdf-links {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .pdf-link {
+    position: absolute;
+    cursor: pointer;
+    pointer-events: auto;
+    border-radius: var(--radius-sm);
+    transition: background-color var(--motion-fast);
+  }
+  .pdf-link:hover {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .pdf-link:focus-visible {
+    outline: 1px solid var(--focus-ring);
+  }
+
+  .pdf-outline {
+    flex: none;
+    width: 240px;
+    max-width: 45%;
+    padding: var(--space-2);
+    overflow: auto;
+    border-right: 1px solid var(--border-subtle);
+    font-size: var(--text-sm);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .pdf-outline-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: var(--size-row);
+    border-radius: var(--radius-sm);
+    color: var(--fg-muted);
+  }
+  .pdf-outline-row:hover {
+    background: var(--bg-hover);
+    color: var(--fg-default);
+  }
+  .pdf-outline-twist {
+    cursor: pointer;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 18px;
+    height: 100%;
+    color: var(--fg-subtle);
+  }
+  .pdf-outline-twist .icon {
+    width: 12px;
+    height: 12px;
+    transition: transform var(--motion-fast);
+  }
+  .pdf-outline-twist.is-open .icon {
+    transform: rotate(90deg);
+  }
+  .pdf-outline-twist.is-leaf {
+    visibility: hidden;
+  }
+  .pdf-outline-title {
+    cursor: pointer;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 var(--space-2) 0 0;
+    overflow: hidden;
+    color: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pdf-outline-title.is-bold {
+    font-weight: 600;
+  }
+  .pdf-outline-title.is-italic {
+    font-style: italic;
+  }
+}
