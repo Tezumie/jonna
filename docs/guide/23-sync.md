@@ -210,6 +210,11 @@ from a computer that has your work.
 Projects aren't written into folders on their own. Open the folder (or an empty one) and
 choose **This folder is one of my synced projects…**, then **Continue from another computer**.
 
+### A project I synced from this computer says "Not on this computer"
+This computer's note of which folder syncs as it is gone. Open the folder: it syncs from here
+again by itself, within a minute. If you stopped it from this computer, or another folder here
+is the project, choose **This folder is one of my synced projects** in Sync > Projects.
+
 ### Sync says it is off on this computer, and I didn't turn it off
 The account was reset, or this computer was removed from it. Your keys are kept for 30 days:
 turn sync back on from the Sync tab if the account lists this computer again, or choose

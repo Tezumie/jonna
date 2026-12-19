@@ -308,7 +308,9 @@ unless sync is open to the account and on or pending here. Runs `sync.show {page
 **Settings:** `sync.settings`, `sync.keybindings`, `sync.snippets`, `sync.rules`, `sync.agents`,
 `sync.commands`, `sync.outputStyles`, `sync.skills`, `sync.chats`, `sync.snapshots` (what syncs,
 all on), `sync.ignoredSettings`, `sync.historyDays` (30; days the project was worked on, 0 keeps
-everything), `sync.snapshotScope` (`remote` | `everything`), `sync.projects` (managed by the IDE).
+everything), `sync.snapshotScope` (`remote` | `everything`), `sync.projects` (managed by the IDE), `sync.stoppedProjects` (managed by the IDE: the projects
+stopped from this computer; a folder this computer synced before is otherwise noted again by
+itself when it is opened, D481).
 
 **State:** `ide://sync` — `available`, `offered` (the account could subscribe), `lapsedUntil`
 (null, or when what is synced is deleted once the subscription ended, in ms), `team` (null, or

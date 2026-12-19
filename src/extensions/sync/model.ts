@@ -364,6 +364,66 @@ export function buildOverview(
   return overview;
 }
 
+/**
+ * Whether this computer wrote something of a project (its entry, a chat, a snapshot): it synced
+ * from here before. From the same records as the overview.
+ */
+export function madeHere(
+  records: readonly OverviewRecord[],
+  projectId: string,
+  deviceId: string | null,
+): boolean {
+  if (deviceId === null) return false;
+  return records.some((record) => {
+    if (record.deleted) return false;
+    const { collection } = record;
+    if (collection === "projects") return record.id === projectId && record.device === deviceId;
+    if (collection === `chats.${projectId}`) return record.device === deviceId;
+    if (collection !== `snap.${projectId}`) return false;
+    // A snapshot names its computer inside (the service's word stands in when it isn't read).
+    const sealed = parsed(record.text);
+    return (str(sealed.device) ?? record.device) === deviceId;
+  });
+}
+
+/**
+ * Whether the open folder is noted again, by itself, as a folder that syncs from this computer.
+ * Only when nothing is being decided for the person: the folder is a project of the account
+ * that this computer synced before, no other folder here syncs as it, and the person didn't
+ * stop it from this computer. A project from another computer, or a second copy of one that
+ * syncs from here, waits for them to say so in the Sync tab.
+ */
+export function relinks(folder: {
+  /** The folder's identity, when it has one. */
+  id: string | null;
+  /** The account has a project with that identity. */
+  known: boolean;
+  /** This folder is noted here already (as this project or as another). */
+  noted: boolean;
+  /** Another folder on this computer is noted as that project. */
+  elsewhere: boolean;
+  /** The person stopped syncing that project from this computer. */
+  stopped: boolean;
+  /** This computer wrote something of it (`madeHere`). */
+  madeHere: boolean;
+}): boolean {
+  return (
+    folder.id !== null &&
+    folder.known &&
+    !folder.noted &&
+    !folder.elsewhere &&
+    !folder.stopped &&
+    folder.madeHere
+  );
+}
+
+/** Where a project is, in a few words under its name, when no folder here syncs as it. */
+export function awayWords(lastHere: boolean): string {
+  return lastHere
+    ? "In your account. No folder on this computer is noted as it"
+    : "In your account, from another computer";
+}
+
 /** A folder's own name ("C:\\work\\site" → "site"). */
 export function folderName(path: string | null): string {
   return path?.replace(/\\/g, "/").split("/").filter(Boolean).pop() ?? "";

@@ -3,6 +3,14 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.22
+
+- **A project finds its folder again.** If this computer's note of which folder syncs as a
+  project is lost, opening the folder brings it back by itself, as long as this computer synced
+  it before and you didn't stop it here.
+- **Clearer words** for a project that has no folder on this computer: it no longer says "from
+  another computer" when its last change was made on this one.
+
 ## 0.1.21
 
 - **Fixed: stored keys reading as missing.** When the computer's keychain had no room left

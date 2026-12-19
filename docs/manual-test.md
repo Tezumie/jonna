@@ -4757,3 +4757,13 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
 2. A new profile (`--user-data-dir`): add a provider's key. One entry for the key appears, none
    for `provider.keys-moved`, and `secrets.json` in the profile has that mark as `"1"`.
 3. With sync on, restart: the Sync tab shows the overview, not "couldn't be checked".
+
+## D481 — A folder this computer synced before is noted again
+
+1. With a project syncing from this computer, close the IDE and remove its entry from
+   `sync.projects` in the user settings file. Open the IDE with no folder: Sync > Projects shows
+   it as "Not on this computer", with "No folder on this computer is noted as it" under its name.
+2. Open the project's folder: within a minute the activity says it syncs from this computer
+   again, and the project shows its folder and snapshots.
+3. Stop syncing this project, close the folder and open it again: it stays off.
+4. Sync this project: it is on again, and step 1 and 2 work again.

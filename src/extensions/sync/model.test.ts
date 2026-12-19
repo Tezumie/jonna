@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   activityLine,
   attentionItems,
+  awayWords,
   backoffMs,
   buildOverview,
   changedCount,
@@ -26,6 +27,7 @@ import {
   lapsedReason,
   lapsedSentence,
   lapsedUntil,
+  madeHere,
   type OverviewRecord,
   overviewTiles,
   pageByKey,
@@ -35,6 +37,7 @@ import {
   planUrl,
   platformLabel,
   projectCounts,
+  relinks,
   retentionDate,
   retentionText,
   SHARE_COMMANDS,
@@ -296,6 +299,51 @@ test("sync: storage filling up, and how long history is kept", () => {
   assert.equal(retentionText(30), "Keeps the last 30 days this project was worked on");
   assert.equal(retentionText(1), "Keeps the last day this project was worked on");
   assert.equal(retentionText(0), "Keeps every snapshot");
+});
+
+test("sync: a folder this computer synced before is noted again by itself", () => {
+  const record = (
+    collection: string,
+    id: string,
+    device: string | null,
+    text = "{}",
+  ): OverviewRecord => ({
+    collection,
+    id,
+    deleted: false,
+    device,
+    updatedAt: null,
+    text,
+    info: null,
+  });
+  // Its entry, a chat or a snapshot written here counts; another project's doesn't.
+  assert.equal(madeHere([record("projects", "p1", "d1")], "p1", "d1"), true);
+  assert.equal(madeHere([record("chats.p1", "c1", "d1")], "p1", "d1"), true);
+  assert.equal(madeHere([record("snap.p1", "s1", "d2", '{"device":"d1"}')], "p1", "d1"), true);
+  assert.equal(madeHere([record("snap.p1", "s1", "d1", '{"device":"d2"}')], "p1", "d1"), false);
+  assert.equal(madeHere([record("projects", "p2", "d1")], "p1", "d1"), false);
+  assert.equal(madeHere([record("projects", "p1", "d2")], "p1", "d1"), false);
+  assert.equal(madeHere([record("projects", "p1", "d1")], "p1", null), false);
+
+  const yes = {
+    id: "p1",
+    known: true,
+    noted: false,
+    elsewhere: false,
+    stopped: false,
+    madeHere: true,
+  };
+  assert.equal(relinks(yes), true);
+  // Nothing is decided for the person: each of these waits for them.
+  assert.equal(relinks({ ...yes, id: null }), false);
+  assert.equal(relinks({ ...yes, known: false }), false);
+  assert.equal(relinks({ ...yes, noted: true }), false);
+  assert.equal(relinks({ ...yes, elsewhere: true }), false);
+  assert.equal(relinks({ ...yes, stopped: true }), false);
+  assert.equal(relinks({ ...yes, madeHere: false }), false);
+
+  assert.match(awayWords(true), /No folder on this computer/);
+  assert.match(awayWords(false), /from another computer/);
 });
 
 test("sync: a status that couldn't be read is said, not left as checking", () => {

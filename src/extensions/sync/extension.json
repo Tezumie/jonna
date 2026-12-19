@@ -432,6 +432,15 @@
         "description": "Managed by the IDE: which folders on this computer sync, and as which project. Turn a project's sync on or off in the Sync tab.",
         "order": 14,
         "title": "Synced projects"
+      },
+      "sync.stoppedProjects": {
+        "type": "array",
+        "items": { "type": "string" },
+        "default": [],
+        "scope": "user",
+        "description": "Managed by the IDE: the projects you stopped syncing from this computer. Their folders aren't noted as syncing again by themselves; turn a project's sync back on in the Sync tab.",
+        "order": 15,
+        "title": "Projects stopped on this computer"
       }
     }
   }

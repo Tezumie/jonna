@@ -51,7 +51,9 @@ import {
   EMPTY_OVERVIEW,
   folderName,
   LAPSED_ACTIVITY,
+  madeHere,
   passSentence,
+  relinks,
   type SyncEvent,
   type SyncOverview,
   type SyncPageId,
@@ -393,6 +395,22 @@ export class SyncController implements Disposable {
       }
     }
     return out;
+  }
+
+  /** The projects the person stopped syncing from this computer (ids): never noted again by itself. */
+  private stopped(): string[] {
+    const value = this.services.settings.peek<unknown>("sync.stoppedProjects");
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+  }
+
+  /** Notes that the person stopped (or started again) syncing these projects from here. */
+  private async setStopped(ids: readonly string[], stopped: boolean): Promise<void> {
+    const before = this.stopped();
+    const next = stopped
+      ? [...new Set([...before, ...ids])]
+      : before.filter((id) => !ids.includes(id));
+    if (next.length === before.length) return;
+    await this.services.settings.update("sync.stoppedProjects", next, "user");
   }
 
   // ------------------------------------------------------------ the ports
@@ -832,6 +850,9 @@ export class SyncController implements Disposable {
       await this.refreshProject();
       const versions = this.versions();
       await this.tick();
+      // The account was just read: an open folder that doesn't sync may be one of its projects
+      // (known now, and noted again if this computer synced it before).
+      if (this.project.peek()?.on === false) await this.refreshProject();
       if (this.engine.blocked) {
         // Something sealed with keys this computer doesn't hold yet: reading the status is
         // what fetches them. Then the account is read again.
@@ -970,10 +991,13 @@ export class SyncController implements Disposable {
       .filter(([key, entry]) => key === pathKey(folder) || entry.path === folder)
       .map(([key]) => key);
     if (keys.length === 0) return false;
+    const ids = keys.flatMap((key) => projects[key]?.id ?? []);
     for (const key of keys) {
       delete projects[key];
       this.missingFolders.delete(key);
     }
+    // Before the folder list: the open folder must not be noted again by itself meanwhile.
+    await this.setStopped(ids, true);
     await this.services.settings.update("sync.projects", projects, "user");
     await this.refreshProject();
     this.readOverview();
@@ -1038,6 +1062,7 @@ export class SyncController implements Disposable {
       delete projects[key];
       this.missingFolders.delete(key);
     }
+    await this.setStopped([id], true);
     await this.services.settings.update("sync.projects", projects, "user");
     await this.refreshProject();
     this.readOverview();
@@ -1071,19 +1096,51 @@ export class SyncController implements Disposable {
     const identity = await syncIpc
       .project(this.base(), root, product.workspaceFolderName, false)
       .catch(() => null);
-    const mine = this.projects()[pathKey(root)]?.id;
+    let mine = this.projects()[pathKey(root)]?.id;
+    const known =
+      !!identity && this.engine.records("projects").some((r) => r.id === identity.id && !r.deleted);
+    // A folder this computer synced before, and the note of it is gone (the settings file was
+    // replaced, the folder moved): noted again, without asking for what was already said.
+    if (identity && (await this.relink(root, identity.id, known, mine !== undefined)))
+      mine = identity.id;
     const project: SyncProject = {
       root,
       id: identity?.id ?? null,
       kind: identity?.kind ?? null,
       // The id it was turned on with must still be its id (a folder swapped for another isn't).
       on: !!identity && mine === identity.id,
-      known:
-        !!identity &&
-        this.engine.records("projects").some((r) => r.id === identity.id && !r.deleted),
+      known,
     };
     this.project.value = project;
     return project;
+  }
+
+  /** Notes the open folder as the project it synced as before, when `relinks` says so. */
+  private async relink(root: string, id: string, known: boolean, noted: boolean): Promise<boolean> {
+    const folders = this.projects();
+    const again = relinks({
+      id,
+      known,
+      noted,
+      elsewhere: Object.entries(folders).some(
+        ([key, entry]) => entry.id === id && key !== pathKey(root),
+      ),
+      stopped: this.stopped().includes(id),
+      madeHere: madeHere(this.engine.allRecords(), id, this.status.peek()?.deviceId ?? null),
+    });
+    if (!again) return false;
+    const saved = await this.services.settings
+      .update("sync.projects", { ...folders, [pathKey(root)]: { id, path: root } }, "user")
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!saved) return false;
+    this.readOverview();
+    this.note(
+      `${folderName(root) || root} syncs from this computer again: it synced from here before.`,
+    );
+    return true;
   }
 
   /** Turns sync on or off for the open project, from this computer. */
@@ -1127,7 +1184,12 @@ export class SyncController implements Disposable {
           { title: "Sync" },
         );
       }
-    } else delete projects[pathKey(root)];
+      await this.setStopped([identity.id], false);
+    } else {
+      const was = projects[pathKey(root)]?.id;
+      delete projects[pathKey(root)];
+      if (was) await this.setStopped([was], true);
+    }
     await this.services.settings.update("sync.projects", projects, "user");
     await this.refreshProject();
     this.readSnapshots();

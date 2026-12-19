@@ -74,6 +74,7 @@ unless noted.
 | · What the full suite found before 0.1.19: startup layout, the terminal's place, typing in a background window, Inspect tokens | D478 |
 | · Sync keys that vanish: the tab says so and offers to join again; a keychain that doesn't answer deletes nothing | D479 |
 | · A keychain with no room is still read: the startup check asks instead of writing, marks stay out of it, UI tests don't use it | D480 |
+| · A folder this computer synced before is noted again by itself; a project with no folder here says so | D481 |
 
 ## Seeded from PLAN §19
 
@@ -17352,3 +17353,32 @@ after the leftovers were deleted the same build syncs again on the owner's compu
 
 **Not seen:** a keychain that is full while the app runs with this change (the leftovers were
 removed first).
+
+## D481 — A folder this computer synced before is noted again
+
+The owner's project showed "Not on this computer" and "In your account, from another computer"
+while its own card said the last change was made on this computer. Which folders sync from a
+computer is a note in its user settings (`sync.projects`), and that note was gone from the
+owner's settings file (what removed it isn't known; nothing in sync does, short of Stop
+syncing). The account still had the project and its 23 snapshots.
+
+- **Noted again by itself.** When the open folder's identity is a project of the account, this
+  computer wrote something of it before (`madeHere`: its entry, a chat or a snapshot carries
+  this computer's id), no other folder here is noted as it, and the person didn't stop it from
+  this computer, the folder is written back into `sync.projects` and the activity says so
+  (`relinks`, in `refreshProject`, which also runs once the account was read in a pass). Nothing
+  is decided for the person: a project from another computer, or a second copy of one that
+  syncs from here, still waits for "This folder is one of my synced projects".
+- **Stopping is remembered.** Stop syncing this project, Stop syncing from this computer and
+  Forget this folder note the project's id in `sync.stoppedProjects` (a local setting, never
+  synced); turning its sync on again removes it. Without that, a stopped folder would have come
+  back the next time it was opened.
+- **The words.** A project with no folder here whose last change was made here reads "In your
+  account. No folder on this computer is noted as it", and the text under it says that opening
+  the folder brings it back. "From another computer" is said only when that is so.
+
+**Tested:** unit tests for `madeHere`, `relinks` and the words.
+
+**Not seen:** the relink in a window. There is no sync service in UI tests, and the owner had
+linked the folder again by hand (which is how the account's project was confirmed to match the
+folder) before a build with this could be tried on it.

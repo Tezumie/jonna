@@ -15,6 +15,7 @@ import {
   type AttentionItem,
   activityLine,
   attentionItems,
+  awayWords,
   changedOn,
   countOf,
   FILE_KINDS,
@@ -740,7 +741,7 @@ function projectDetail(kit: PageKit, project: OverviewProject, status: SyncStatu
         ),
         project.folder
           ? h("div", { class: "sync-item-detail sync-path", title: project.folder }, project.folder)
-          : h("div", { class: "sync-item-detail" }, "In your account, from another computer"),
+          : h("div", { class: "sync-item-detail" }, awayWords(project.lastHere)),
       ),
       h(
         "div",
@@ -835,7 +836,9 @@ function projectDetail(kit: PageKit, project: OverviewProject, status: SyncStatu
     const canLink = !!open && !open.on;
     rest = [
       kit.text(
-        "Its chats and snapshots are in your account. To get it on this computer, open its folder here (clone or copy the project first), then say that the folder is this project: its chats arrive, and you can continue from its latest snapshot.",
+        project.lastHere
+          ? "Its chats and snapshots are in your account, and it synced from this computer before. Open its folder here and it syncs again by itself. If it doesn't (another folder here is noted as it, or you stopped it), say that the folder is this project."
+          : "Its chats and snapshots are in your account. To get it on this computer, open its folder here (clone or copy the project first), then say that the folder is this project: its chats arrive, and you can continue from its latest snapshot.",
         true,
       ),
       canLink
