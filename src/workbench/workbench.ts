@@ -130,8 +130,10 @@ export class Workbench implements Disposable {
           const found = deps.dock.findTab(tabId);
           const ref = found?.group.tabs[found.index];
           // A group's only tab is the whole group: drag it as the group (the lifted window).
+          // Not the floating window's: its only tab is dragged out as a tab (the window is
+          // moved by its strip).
           const groupEl = found && this.dockRenderer?.group(found.group.id)?.element;
-          if (found && found.group.tabs.length === 1 && groupEl) {
+          if (found && found.group.tabs.length === 1 && groupEl && !found.group.floating) {
             drag?.arm({ kind: "group", groupId: found.group.id }, event, groupEl, "");
             return;
           }
@@ -143,8 +145,10 @@ export class Workbench implements Disposable {
               deps.dock.title(ref),
             );
         },
-        onGroupPointerDown: (groupId, event, el) =>
-          drag?.arm({ kind: "group", groupId }, event, el, ""),
+        onGroupPointerDown: (groupId, event, el) => {
+          if (deps.dock.findGroup(groupId)?.floating) this.dockRenderer?.floating.startMove(event);
+          else drag?.arm({ kind: "group", groupId }, event, el, "");
+        },
       }),
     );
     drag = this.store.add(

@@ -50,9 +50,20 @@ export function registerTabOptions(sub: DisposableStore, services: WorkbenchServ
       return undefined;
     }),
   );
+  // Which views open in the floating window by themselves (D483).
+  sub.add(
+    effect(() => {
+      const list = settings.get<unknown>("workbench.floatingWindow.views");
+      dock.floatingTypes.value = new Set(
+        Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [],
+      );
+      return undefined;
+    }),
+  );
   sub.add(
     effect(() => {
       const root = dock.root.value;
+      context.set("floatingWindowOpen", dock.floatingGroup() !== undefined);
       const groupId = dock.focusedGroupId.value;
       const group = groupId ? dock.findGroup(groupId) : undefined;
       const active = allTabs(root).find((t) => t.id === group?.activeTabId);

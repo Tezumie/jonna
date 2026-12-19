@@ -75,7 +75,10 @@ export class GroupElement implements Disposable {
   private node: GroupNode;
   private frame = 0;
   private readonly maximize: HTMLElement;
+  private readonly dockBack: HTMLElement;
+  private readonly closeWindow: HTMLElement;
   private shownMaximized = false;
+  private shownFloating = false;
   /** Go back / Go forward, shown when workbench.navigationControl.location is "tabBar". */
   private readonly nav: HTMLElement;
 
@@ -100,6 +103,15 @@ export class GroupElement implements Disposable {
     );
     this.split = split;
     this.maximize = maximize;
+    // The floating window's own two (D483), shown only on its group: back into the layout, close.
+    this.dockBack = this.actionButton(
+      "dock",
+      "Move back into the layout",
+      "layout.dockFloatingWindow",
+    );
+    this.closeWindow = this.actionButton("x", "Close window", "layout.closeFloatingWindow");
+    this.dockBack.hidden = true;
+    this.closeWindow.hidden = true;
     this.viewActions = h("div", { class: "dock-view-actions" });
     this.nav = this.navButtons();
     this.strip = h(
@@ -107,7 +119,16 @@ export class GroupElement implements Disposable {
       { class: "dock-strip" },
       this.nav,
       this.tabsHost,
-      h("div", { class: "dock-strip-actions" }, this.viewActions, overflow, split, maximize),
+      h(
+        "div",
+        { class: "dock-strip-actions" },
+        this.viewActions,
+        overflow,
+        split,
+        this.dockBack,
+        maximize,
+        this.closeWindow,
+      ),
     );
     this.body = h("div", { class: "dock-body", role: "tabpanel" });
     this.element = h(
@@ -292,11 +313,17 @@ export class GroupElement implements Disposable {
     this.node = node;
     this.element.classList.toggle("is-focused", focused);
     this.element.classList.toggle("is-maximized", maximized);
+    const floating = node.floating === true;
+    this.element.classList.toggle("is-floating", floating);
+    this.dockBack.hidden = !floating;
+    this.closeWindow.hidden = !floating;
     // Maximized: the button restores (inward arrows).
-    if (maximized !== this.shownMaximized) {
+    if (maximized !== this.shownMaximized || floating !== this.shownFloating) {
       this.shownMaximized = maximized;
+      this.shownFloating = floating;
       this.maximize.replaceChildren(icon(maximized ? "minimize-2" : "maximize-2"));
-      const label = maximized ? "Restore group" : "Maximize group";
+      const what = floating ? "window" : "group";
+      const label = maximized ? `Restore ${what}` : `Maximize ${what}`;
       this.maximize.setAttribute("aria-label", label);
       setTooltip(this.maximize, label, "layout.toggleMaximize");
     }
@@ -354,7 +381,9 @@ export class GroupElement implements Disposable {
       ? [...(descriptor?.actions?.(state) ?? []), ...(view?.actions?.() ?? [])]
       : [];
     const canDuplicate = !!active && (descriptor?.duplicate?.(state) ?? null) !== null;
-    this.split.hidden = !active || (!canDuplicate && this.node.tabs.length < 2);
+    // The floating window has no sides to split.
+    this.split.hidden =
+      !active || this.node.floating === true || (!canDuplicate && this.node.tabs.length < 2);
     const key = JSON.stringify(actions);
     if (key === this.actionsKey) return;
     this.actionsKey = key;
@@ -566,7 +595,7 @@ export class GroupElement implements Disposable {
   }
 
   private actionButton(
-    name: "columns-2" | "maximize-2",
+    name: "columns-2" | "maximize-2" | "dock" | "x",
     label: string,
     command: string,
     extra: object = {},

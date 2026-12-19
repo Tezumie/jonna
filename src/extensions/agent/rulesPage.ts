@@ -195,32 +195,37 @@ class RulesView implements DockView {
       // The file opens in the editor, as a skill's SKILL.md does (D401): its text is edited there,
       // and ⋯ keeps when it applies and who gets it.
       open: () => this.run("editor.openFile", { path: r.abs }),
-      more: () =>
-        pickRowAction(this.services, r.path, [
-          {
-            id: "open",
-            label: "Open",
-            run: () => this.run("editor.openFile", { path: r.abs }),
-          },
-          // The team's file is read only: nothing about it is changed from here.
-          ...(r.team
-            ? []
-            : [{ id: "edit", label: "When it applies…", run: () => this.open(r.path) }]),
-          {
-            id: "toggle",
-            label: r.disabled ? "Turn on" : "Turn off",
-            run: () => setEnabled(r.disabled === true),
-          },
-          ...(r.user || r.team
-            ? []
-            : [
-                {
-                  id: "delete",
-                  label: "Delete",
-                  run: () => this.run("agent.deleteRule", { path: r.path }),
-                },
-              ]),
-        ]),
+      more: (anchor) =>
+        pickRowAction(
+          this.services,
+          r.path,
+          [
+            {
+              id: "open",
+              label: "Open",
+              run: () => this.run("editor.openFile", { path: r.abs }),
+            },
+            // The team's file is read only: nothing about it is changed from here.
+            ...(r.team
+              ? []
+              : [{ id: "edit", label: "When it applies…", run: () => this.open(r.path) }]),
+            {
+              id: "toggle",
+              label: r.disabled ? "Turn on" : "Turn off",
+              run: () => setEnabled(r.disabled === true),
+            },
+            ...(r.user || r.team
+              ? []
+              : [
+                  {
+                    id: "delete",
+                    label: "Delete",
+                    run: () => this.run("agent.deleteRule", { path: r.path }),
+                  },
+                ]),
+          ],
+          anchor,
+        ),
     });
     if (this.editing !== r.path) return row;
     return h("div", { class: "page-row-open" }, row, this.editForm(st, r));

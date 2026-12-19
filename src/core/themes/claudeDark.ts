@@ -29,8 +29,8 @@ const clay = "#d97757";
  * Claude's focus and selection blue: the second accent (lists, resize handles and drops, D276)
  * and, since D477, the accent itself (buttons, focus, badges, progress).
  */
-const blue = "#2c84db";
-const blueHover = "#2572c0";
+const blue = "#257de0";
+const blueHover = "#1f6cc4";
 const link = "#57a4e9";
 
 /** Syntax colors as the Claude app's code view draws them. */

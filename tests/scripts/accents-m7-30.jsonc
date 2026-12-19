@@ -13,7 +13,7 @@
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".tree-row.is-selected", "html": 10 },
-      "expect": [{ "background": { "$contains": "0.172549 0.517647 0.858824" } }],
+      "expect": [{ "background": { "$contains": "0.145098 0.490196 0.878431" } }],
       "print": true
     },
     { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
@@ -48,7 +48,7 @@
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".tree-row.is-selected", "html": 10 },
-      "expect": [{ "background": { "$not": { "$contains": "0.172549 0.517647" } } }],
+      "expect": [{ "background": { "$not": { "$contains": "0.145098 0.490196" } } }],
       "print": true
     }
   ]

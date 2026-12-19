@@ -63,6 +63,8 @@ export function registerViewers(
     store.add(
       services.dock.views.register({
         type,
+        // Its page is drawn outside its element: the floating window would cover it (D483).
+        floatable: false,
         title: (state) => `${basename(pathOf(state)) || viewer.title}`,
         icon: () => icon,
         tooltip: (state) => `${pathOf(state)} (${viewer.title}, ${manifest.displayName})`,

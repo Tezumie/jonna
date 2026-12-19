@@ -642,7 +642,7 @@ export function createWorkbenchExtension(
       sub.add(
         services.state.register("ide://layout", {
           description:
-            "The dock: split tree, groups (id, tabs with id/viewType/title/dirty, active tab, focused, hidden, size in px), focused and maximized group, bottom/right region groups; plus the sidebar (visible, width, active view).",
+            "The dock: split tree, groups (id, tabs with id/viewType/title/dirty, active tab, focused, hidden, size in px), focused and maximized group, bottom/right region groups; the floating window's group (`floatingGroupId`, a group marked `floating`, drawn over the window and not part of the layout; `floatingMaximized`); plus the sidebar (visible, width, active view).",
           get: () => layoutTree(services, workbench.dockSize()),
         }),
       );

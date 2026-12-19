@@ -19,7 +19,9 @@ export function showGroupMenu(deps: GroupDeps, node: GroupNode, at: MenuAnchor):
   const state = active ? (dock.liveView(active.id)?.serialize() ?? active.viewState) : null;
   const canDuplicate = !!active && (dock.descriptor(active)?.duplicate?.(state) ?? null) !== null;
   const canSplit = !!active && (canDuplicate || node.tabs.length > 1);
-  const maximized = node.maximized === true;
+  const floating = node.floating === true;
+  const maximized = floating ? dock.floatingMaximized.peek() : node.maximized === true;
+  const what = floating ? "window" : "group";
 
   // The IDE's own, then every extension's tool (searchable once the list is long).
   const tools = deps.tools?.() ?? [];
@@ -49,7 +51,7 @@ export function showGroupMenu(deps: GroupDeps, node: GroupNode, at: MenuAnchor):
     {
       label: "Split",
       icon: "columns-2",
-      disabled: !canSplit,
+      disabled: !canSplit || node.floating === true,
       submenu: (
         [
           ["up", "Split up", "rows-2"],
@@ -85,7 +87,7 @@ export function showGroupMenu(deps: GroupDeps, node: GroupNode, at: MenuAnchor):
     });
   items.push(
     {
-      label: maximized ? "Restore group" : "Maximize group",
+      label: maximized ? `Restore ${what}` : `Maximize ${what}`,
       icon: maximized ? "minimize-2" : "maximize-2",
       separatorBefore: node.tabs.length === 0,
       keybinding: key("layout.toggleMaximize"),
@@ -98,12 +100,24 @@ export function showGroupMenu(deps: GroupDeps, node: GroupNode, at: MenuAnchor):
       disabled: node.tabs.length === 0,
       run: run("layout.closeSavedTabs", { groupId }),
     },
-    {
-      label: "Close group",
-      icon: "x",
-      keybinding: key("layout.closeGroup"),
-      run: run("layout.closeGroup", { groupId }),
-    },
+    floating
+      ? {
+          label: "Close window",
+          icon: "x",
+          run: run("layout.closeFloatingWindow", {}),
+        }
+      : {
+          label: "Close group",
+          icon: "x",
+          keybinding: key("layout.closeGroup"),
+          run: run("layout.closeGroup", { groupId }),
+        },
   );
+  if (floating)
+    items.splice(items.length - 2, 0, {
+      label: "Move back into the layout",
+      icon: "dock",
+      run: run("layout.dockFloatingWindow", {}),
+    });
   return showMenu(at, items, "Group actions");
 }

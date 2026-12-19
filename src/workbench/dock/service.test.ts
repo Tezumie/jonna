@@ -357,3 +357,150 @@ test("a view whose tab left the tree some other way is disposed after the change
   await Promise.resolve();
   assert.equal((kept as FakeView | undefined)?.disposed, false);
 });
+
+// ---- The floating window (D483) ----
+
+test("floating window: a type set to open there does; the layout under it is untouched", () => {
+  const { dock } = setup();
+  dock.views.register({
+    type: "settings",
+    title: () => "Settings",
+    icon: () => "file",
+    singleton: true,
+    editorLike: true,
+    create: () => ({ element: {} as HTMLElement, serialize: () => null, dispose: () => {} }),
+  });
+  dock.floatingTypes.value = new Set(["settings"]);
+  const before = JSON.stringify(dock.root.peek());
+  const id = dock.openView("settings");
+  const floating = dock.floatingGroup();
+  assert.equal(floating?.tabs[0]?.id, id);
+  assert.equal(dock.focusedGroupId.peek(), floating?.id);
+  // Opened again: the same tab, still there.
+  assert.equal(dock.openView("settings"), id);
+  assert.equal(dock.floatingGroup()?.tabs.length, 1);
+  // An explicit place wins over the setting.
+  void dock.closeTab(id);
+  assert.equal(dock.floatingGroup(), undefined);
+  assert.equal(JSON.stringify(dock.root.peek()), before);
+});
+
+test("floating window: move a tab in, copy one in, and back into the layout", () => {
+  const { dock } = setup();
+  const a = dock.openView("editor", { path: "a" }, "main");
+  const b = dock.openView("editor", { path: "b" }, "main");
+  assert.equal(dock.floatTab(a), a);
+  const floating = dock.floatingGroup();
+  assert.deepEqual(
+    floating?.tabs.map((t) => t.id),
+    [a],
+  );
+  // A copy: a second tab with the same content, the original stays.
+  const copy = dock.floatTab(b, true);
+  assert.ok(copy && copy !== b);
+  assert.equal(dock.floatingGroup()?.tabs.length, 2);
+  assert.ok(dock.findTab(b) && !dock.findTab(b)?.group.floating);
+  // A view that can't be shown twice isn't copied.
+  const terminal = dock.tabs("terminal")[0];
+  assert.equal(terminal ? dock.floatTab(terminal.id, true) : "x", null);
+  // One tab back, then the rest: the window closes.
+  assert.equal(dock.dockFloating(a), true);
+  assert.equal(dock.findTab(a)?.group.floating, undefined);
+  assert.equal(dock.floatingGroup()?.tabs.length, 1);
+  assert.equal(dock.dockFloating(), true);
+  assert.equal(dock.floatingGroup(), undefined);
+  assert.equal(dock.dockFloating(), false);
+});
+
+test("floating window: the last tab moved there leaves the welcome page, not a blank dock", () => {
+  const { dock } = setup();
+  const welcome = dock.tabs("welcome")[0];
+  assert.ok(welcome);
+  const a = dock.openView("editor", { path: "a" }, "main");
+  void dock.closeTab(welcome.id);
+  // With a chat or the terminal still on screen nothing is added (D368); with nothing left, it is.
+  for (const t of [...dock.tabs("terminal"), ...dock.tabs("agent")]) void dock.closeTab(t.id);
+  dock.floatTab(a);
+  assert.equal(dock.tabs("welcome").length, 1);
+  assert.equal(dock.findTab(dock.tabs("welcome")[0]?.id ?? "")?.group.floating, undefined);
+});
+
+test("floating window: maximize is its own; a view that can't float stays out; not restored", () => {
+  const { dock } = setup();
+  dock.views.register({
+    type: "page",
+    title: () => "Page",
+    icon: () => "file",
+    floatable: false,
+    create: () => ({ element: {} as HTMLElement, serialize: () => null, dispose: () => {} }),
+  });
+  const a = dock.openView("editor", { path: "a" }, "main");
+  dock.floatTab(a);
+  const floating = dock.floatingGroup();
+  assert.ok(floating);
+  dock.toggleMaximize(floating.id);
+  assert.equal(dock.floatingMaximized.peek(), true);
+  assert.equal(dock.maximizedGroupId(), null);
+  const page = dock.openView("page", null, "floating");
+  assert.equal(dock.findTab(page)?.group.floating, undefined);
+  assert.equal(dock.floatTab(page), null);
+  assert.throws(() => dock.moveTab(page, { groupId: floating.id }));
+  // A drop on its side lands in it.
+  const b = dock.openView("editor", { path: "b" }, "main");
+  dock.moveTab(b, { groupId: floating.id, split: "right" });
+  assert.equal(dock.floatingGroup()?.tabs.length, 2);
+  // Saved: nothing floats after a restart, the tabs are in the layout.
+  const saved = dock.serialize() as unknown as { root: unknown };
+  assert.equal(JSON.stringify(saved).includes('"floating"'), false);
+  assert.equal(JSON.stringify(saved).includes('"path":"a"'), true);
+});
+
+test("floating window: a page opened from one moved into the layout stays in the layout", () => {
+  const { dock } = setup();
+  for (const type of ["settings", "keybindings"])
+    dock.views.register({
+      type,
+      title: () => type,
+      icon: () => "file",
+      singleton: true,
+      editorLike: true,
+      create: () => ({ element: {} as HTMLElement, serialize: () => null, dispose: () => {} }),
+    });
+  dock.floatingTypes.value = new Set(["settings", "keybindings"]);
+  const settings = dock.openView("settings", null, "main");
+  assert.equal(dock.findTab(settings)?.group.floating, true);
+  dock.dockFloating();
+  // The settings are a tab now, and in front: the shortcuts open beside them.
+  const keys = dock.openView("keybindings", null, "main");
+  assert.equal(dock.findTab(keys)?.group.id, dock.findTab(settings)?.group.id);
+  assert.equal(dock.floatingGroup(), undefined);
+  // From a file, they float again.
+  void dock.closeTab(keys);
+  dock.openView("editor", { path: "a" }, "main");
+  const again = dock.openView("keybindings", null, "main");
+  assert.equal(dock.findTab(again)?.group.floating, true);
+});
+
+test("floating window: a page open in the layout joins the window when opened from it", () => {
+  const { dock } = setup();
+  dock.views.register({
+    type: "settings",
+    title: () => "Settings",
+    icon: () => "file",
+    singleton: true,
+    editorLike: true,
+    create: () => ({ element: {} as HTMLElement, serialize: () => null, dispose: () => {} }),
+  });
+  const agent = dock.tabs("agent")[0];
+  assert.ok(agent);
+  const a = dock.openView("editor", { path: "a" }, "main");
+  dock.floatTab(a);
+  // Opened from elsewhere: it is only brought forward where it is.
+  dock.openView("agent");
+  assert.equal(dock.findTab(agent.id)?.group.floating, undefined);
+  // Opened while the user works in the window: it moves in.
+  dock.floatingHasFocus = () => true;
+  assert.equal(dock.openView("agent"), agent.id);
+  assert.equal(dock.findTab(agent.id)?.group.floating, true);
+  assert.equal(dock.floatingGroup()?.activeTabId, agent.id);
+});

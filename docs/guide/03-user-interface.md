@@ -296,6 +296,29 @@ current one. The last 50 places are kept. In a terminal, Alt+Left and Alt+Right 
 The level is kept in `window.zoomLevel` (0 is 100 %). To change only the editor's text, use
 `editor.fontSize` (see [Editing](04-editing.md)).
 
+## The floating window
+
+Settings, Keyboard shortcuts, the guide, release notes, Customize, Usage and Sync open in a
+window that floats over the IDE, so what you were working on stays where it is.
+
+- Drag it by the empty part of its tab strip; drag an edge or a corner to resize it. Each time
+  it opens it starts centered at its usual size.
+- The buttons on its strip: **Move back into the layout** (its tabs become ordinary tabs),
+  **Maximize window** and **Close window**.
+- It has tabs: a page you open from inside it (Keyboard shortcuts from the settings, a page of
+  Customize) opens beside the first. What you open from the rest of the IDE, such as a file in
+  the explorer, opens in the layout as usual.
+- Any tab can go there: right-click it and choose **Move into floating window**, or **Copy into
+  floating window** for a second view of a file. A tab in the window has **Move back into the
+  layout**. Browser tabs and extensions' pages can't float; they have **Move into new window**.
+- If you move a page such as Customize into the layout, the pages you open from it open in the
+  layout too.
+- The setting **Open in the floating window** (`workbench.floatingWindow.views`) lists what
+  opens there by itself. Empty the list and everything opens as a tab.
+
+The window isn't kept over a restart: its pages close, and a file you moved there is a tab
+again.
+
 ## Tabs in a window of their own
 
 Some tabs can move into a separate window, handy on a second screen: the browser preview, a

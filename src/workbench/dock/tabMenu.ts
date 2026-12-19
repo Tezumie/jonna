@@ -123,18 +123,57 @@ export function showTabMenu(
           run: run("layout.pinEditor", { tabId: tab.id }),
         },
   ]);
+  const inFloating = dock.findTab(tab.id)?.group.floating === true;
   groups.push([
     {
       label: "Split right",
+      disabled: inFloating,
       icon: "columns-2",
       run: focusThen("layout.splitActive", { direction: "right" }),
     },
     {
       label: "Split down",
+      disabled: inFloating,
       icon: "rows-2",
       run: focusThen("layout.splitActive", { direction: "down" }),
     },
-    { label: "Maximize group", icon: "maximize-2", run: focusThen("layout.toggleMaximize", {}) },
+    {
+      label: inFloating ? "Maximize window" : "Maximize group",
+      icon: "maximize-2",
+      run: focusThen("layout.toggleMaximize", {}),
+    },
+  ]);
+  // The floating window (D483): into it, a copy into it (what can be shown twice), or back.
+  const floating = inFloating;
+  const live = dock.liveView(tab.id)?.serialize() ?? tab.viewState;
+  const canCopy = (dock.descriptor(tab)?.duplicate?.(live) ?? null) !== null;
+  groups.push([
+    ...(floating
+      ? [
+          {
+            label: "Move back into the layout",
+            icon: "dock" as const,
+            run: run("layout.dockFloatingWindow", { tabId: tab.id }),
+          },
+        ]
+      : dock.canFloat(tab)
+        ? [
+            {
+              label: "Move into floating window",
+              icon: "picture-in-picture-2" as const,
+              run: run("layout.moveToFloatingWindow", { tabId: tab.id }),
+            },
+            ...(canCopy
+              ? [
+                  {
+                    label: "Copy into floating window",
+                    icon: "picture-in-picture-2" as const,
+                    run: run("layout.moveToFloatingWindow", { tabId: tab.id, copy: true }),
+                  },
+                ]
+              : []),
+          ]
+        : []),
     ...(dock.descriptor(tab)?.detachable
       ? [
           {

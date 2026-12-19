@@ -707,6 +707,145 @@
     white-space: nowrap;
   }
 
+  /* ---- The floating window (D483, floating.ts) ---- */
+  /* On the body, over the whole page and letting the pointer through: above the pages a browser
+     tab draws outside its element, under menus (which open later, at the same level). */
+  .dock-floating-layer {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-dropdown);
+    pointer-events: none;
+  }
+  .dock-floating {
+    position: absolute;
+    display: flex;
+    pointer-events: auto;
+    /* Rounded whatever the panels are (--radius-lg is 0 in the flush layout). */
+    border-radius: var(--radius-lifted);
+    box-shadow: var(--shadow-2);
+  }
+  .dock-floating[hidden] {
+    display: none;
+  }
+  .dock-floating.is-opening {
+    animation: dock-floating-in var(--motion-slow) var(--ease-enter);
+  }
+  @keyframes dock-floating-in {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+  .dock-floating.is-maximized {
+    box-shadow: var(--shadow-1);
+  }
+  /* The frame draws the edge itself and clips what's in it: the group's own corners (and a
+     view's, a strip's background) left the shadow's hairline broken at the corners. */
+  .dock-floating-frame {
+    flex: 1;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--border-strong);
+    border-radius: inherit;
+    background: var(--bg-surface);
+    overflow: hidden;
+  }
+  .dock-floating-frame > .dock-group {
+    flex: 1;
+    border-radius: 0;
+  }
+  .dock-floating.is-maximized {
+    border-radius: var(--radius-lg);
+  }
+  /* Its strip is the window's title bar: dragging its empty part moves the window. */
+  .dock-floating:not(.is-maximized) .dock-strip {
+    cursor: grab;
+  }
+  .dock-floating .dock-strip .dock-tab,
+  .dock-floating .dock-strip button {
+    cursor: pointer;
+  }
+  /* Resize handles: a few pixels around the frame, the corners a little longer. */
+  .dock-floating-edge {
+    position: absolute;
+    z-index: var(--z-sticky);
+  }
+  .dock-floating.is-maximized .dock-floating-edge {
+    display: none;
+  }
+  .dock-floating-edge.is-n,
+  .dock-floating-edge.is-s {
+    left: var(--space-5);
+    right: var(--space-5);
+    height: 6px;
+    cursor: ns-resize;
+  }
+  .dock-floating-edge.is-e,
+  .dock-floating-edge.is-w {
+    top: var(--space-5);
+    bottom: var(--space-5);
+    width: 6px;
+    cursor: ew-resize;
+  }
+  .dock-floating-edge.is-n {
+    top: -3px;
+  }
+  .dock-floating-edge.is-s {
+    bottom: -3px;
+  }
+  .dock-floating-edge.is-e {
+    right: -3px;
+  }
+  .dock-floating-edge.is-w {
+    left: -3px;
+  }
+  .dock-floating-edge.is-ne,
+  .dock-floating-edge.is-nw,
+  .dock-floating-edge.is-se,
+  .dock-floating-edge.is-sw {
+    width: var(--space-5);
+    height: var(--space-5);
+  }
+  .dock-floating-edge.is-ne {
+    top: -3px;
+    right: -3px;
+    cursor: nesw-resize;
+  }
+  .dock-floating-edge.is-sw {
+    bottom: -3px;
+    left: -3px;
+    cursor: nesw-resize;
+  }
+  .dock-floating-edge.is-nw {
+    top: -3px;
+    left: -3px;
+    cursor: nwse-resize;
+  }
+  .dock-floating-edge.is-se {
+    bottom: -3px;
+    right: -3px;
+    cursor: nwse-resize;
+  }
+  /* While it is moved or resized, the pointer keeps the shape of what was grabbed. */
+  body.is-resizing-n,
+  body.is-resizing-s {
+    cursor: ns-resize;
+  }
+  body.is-resizing-e,
+  body.is-resizing-w {
+    cursor: ew-resize;
+  }
+  body.is-resizing-ne,
+  body.is-resizing-sw {
+    cursor: nesw-resize;
+  }
+  body.is-resizing-nw,
+  body.is-resizing-se {
+    cursor: nwse-resize;
+  }
+
   /* ---- Iframe layer (docs/dock.md §6) ---- */
   /* No stacking context of its own (absolute, no z-index): each page is stacked by itself, so
      overlays (drop previews, menus, the lifted group) can sit between pages (D185). */

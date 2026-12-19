@@ -307,7 +307,8 @@ server and a mock ACP agent.
 `setupCommands.ts` (`agent.showSetup`, `agent.connectProvider`, `agent.removeProvider`,
 `agent.detectTools`, `agent.pullStarterModel`, `agent.installAgent`), `view/setup.ts` (the shared
 panel: page and first-run card), `view/setupPage.ts` (the "AI models" tab, view type
-`agent.setup`).
+`agent.setup`). A row has at most one button for what it is there for and a ⋯ menu for the rest
+(`rowActions`, D483); `pickRowAction` (`view/pageKit.ts`) shows a menu at the button it is given.
 
 **More providers (D212):** `providerPresets.ts` (the ~20 presets: featured ones on the first rows,
 the rest under "View more"; `aliases`, `hosts`, `editAddress` for Azure/Bedrock), `providerMatch.ts`

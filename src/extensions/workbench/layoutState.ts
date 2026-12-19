@@ -45,6 +45,7 @@ export function layoutTree(services: WorkbenchServices, size: { width: number; h
       activeTabId: node.activeTabId,
       focused: dock.focusedGroupId.peek() === node.id,
       hidden: node.hidden === true,
+      ...(node.floating && { floating: true }),
       size: { width: Math.round((r?.w ?? 0) * width), height: Math.round((r?.h ?? 0) * height) },
     });
     return { kind: "group", id: node.id };
@@ -55,6 +56,9 @@ export function layoutTree(services: WorkbenchServices, size: { width: number; h
     maximizedGroupId: dock.maximizedGroupId(),
     groups,
     tree,
+    /** The floating window's group (layout.moveToFloatingWindow), null when it isn't open. */
+    floatingGroupId: dock.floatingGroup()?.id ?? null,
+    floatingMaximized: dock.floatingMaximized.peek(),
     /** Tabs shown in a window of their own (layout.moveToNewWindow). */
     detached: [...dock.detached.peek()],
     regions: {

@@ -91,15 +91,20 @@ class DocsView implements DockView {
               label: status.state === "new" ? "Read now" : "Read again",
               run: () => this.run("agent.refreshDocs", { name: src.name }),
             };
-      const menu = () =>
-        pickRowAction(this.services, `@docs:${src.name}`, [
-          refresh,
-          {
-            id: "remove",
-            label: "Remove",
-            run: () => this.run("agent.removeDocs", { name: src.name }),
-          },
-        ]);
+      const menu = (anchor?: HTMLElement) =>
+        pickRowAction(
+          this.services,
+          `@docs:${src.name}`,
+          [
+            refresh,
+            {
+              id: "remove",
+              label: "Remove",
+              run: () => this.run("agent.removeDocs", { name: src.name }),
+            },
+          ],
+          anchor,
+        );
       return cardRow(st, {
         attrs: { "data-docs": src.name },
         glyph: icon("library"),
@@ -114,7 +119,7 @@ class DocsView implements DockView {
                 : "New",
         ],
         details: [src.url, detail],
-        open: menu,
+        open: () => menu(),
         more: menu,
       });
     });

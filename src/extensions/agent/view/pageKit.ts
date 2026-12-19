@@ -5,6 +5,7 @@
 import { h, on } from "../../../core/dom/index";
 import type { DisposableStore } from "../../../core/lifecycle/index";
 import { type IconName, icon } from "../../../ui/Icon";
+import { showMenu } from "../../../ui/Menu";
 import type { WorkbenchServices } from "../../../workbench/services";
 
 /** Runs a command; a failure is shown as a notification and gives null. */
@@ -102,14 +103,35 @@ export interface RowAction {
   id: string;
   label: string;
   run: () => unknown;
+  icon?: IconName;
+  destructive?: boolean;
+  separatorBefore?: boolean;
 }
 
-/** Shows a row's ⋯ menu in the quick pick and runs the chosen item. */
+/**
+ * Shows a row's ⋯ menu and runs the chosen item: a menu under the button (`anchor`, D483), as
+ * the rest of the IDE's ⋯ buttons do; in the quick pick only when there's no button to open from.
+ */
 export function pickRowAction(
   services: WorkbenchServices,
   placeholder: string,
   actions: RowAction[],
+  anchor?: HTMLElement,
 ): Promise<void> {
+  if (anchor?.isConnected) {
+    showMenu(
+      anchor,
+      actions.map((a) => ({
+        label: a.label,
+        ...(a.icon && { icon: a.icon }),
+        ...(a.destructive && { destructive: true }),
+        ...(a.separatorBefore && { separatorBefore: true }),
+        run: () => void a.run(),
+      })),
+      placeholder,
+    );
+    return Promise.resolve();
+  }
   return services.quickInput
     .pick(
       actions.map(({ id, label }) => ({ id, label })),
@@ -134,7 +156,7 @@ export function cardRow(
     badges?: (string | null | false)[];
     details?: (string | null | false)[];
     open?: () => unknown;
-    more?: () => unknown;
+    more?: (anchor: HTMLElement) => unknown;
     end?: (HTMLElement | null)[];
     off?: boolean;
   },
@@ -152,7 +174,7 @@ export function cardRow(
     store.add(
       on(moreButton, "click", (ev) => {
         ev.stopPropagation();
-        void more();
+        void more(moreButton);
       }),
     );
   const open = o.open;

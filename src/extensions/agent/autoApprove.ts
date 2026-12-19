@@ -88,26 +88,31 @@ class AutoApproveView implements DockView {
       const glyph = CATEGORY_ICONS[category];
       const entries = Object.entries(rules[category] ?? {});
       const rows = entries.map(([pattern, allow]) => {
-        const menu = () =>
-          pickRowAction(this.services, pattern, [
-            {
-              id: "flip",
-              label: allow ? "Ask instead" : "Allow instead",
-              run: () => this.run("agent.setAutoApprove", { category, pattern, allow: !allow }),
-            },
-            {
-              id: "remove",
-              label: "Remove",
-              run: () => this.run("agent.setAutoApprove", { category, pattern, allow: "remove" }),
-            },
-          ]);
+        const menu = (anchor?: HTMLElement) =>
+          pickRowAction(
+            this.services,
+            pattern,
+            [
+              {
+                id: "flip",
+                label: allow ? "Ask instead" : "Allow instead",
+                run: () => this.run("agent.setAutoApprove", { category, pattern, allow: !allow }),
+              },
+              {
+                id: "remove",
+                label: "Remove",
+                run: () => this.run("agent.setAutoApprove", { category, pattern, allow: "remove" }),
+              },
+            ],
+            anchor,
+          );
         return cardRow(st, {
           attrs: { "data-pattern": pattern, "data-category": category },
           glyph: icon(glyph),
           name: h("code", null, pattern),
           label: pattern,
           badges: [allow ? "Allow" : "Ask"],
-          open: menu,
+          open: () => menu(),
           more: menu,
         });
       });

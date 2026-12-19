@@ -115,6 +115,12 @@ export interface DockViewDescriptor {
   actions?(state: Json): TabAction[];
   /** Can it move into a window of its own (`layout.moveToNewWindow`, D101)? */
   detachable?: boolean;
+  /**
+   * False for a view that can't be shown in the floating window (D483): one whose content is
+   * drawn outside its element (a browser tab's page, a webview's frame), which the window
+   * would cover.
+   */
+  floatable?: boolean;
   /** Can `layout.splitActive` duplicate it (open the same content in a new group)? */
   duplicate?(state: Json): Json | null;
   create(state: Json, ctx: DockViewContext): DockView;

@@ -90,7 +90,8 @@ export function moveGroup(
     activeTabId: source.activeTabId,
   };
   if ("root" in to) {
-    if (allGroups(root).filter((g) => !g.hidden).length < 2) return root;
+    if (allGroups(root).filter((g) => !g.hidden && !g.floating).length < 2 && !source.floating)
+      return root;
     const edged = splitRoot(removeGroup(root, groupId), to.root, moved, fraction);
     return normalize(edged) ?? edged;
   }
@@ -133,14 +134,14 @@ function activate(root: DockNode, tabId: string): DockNode {
 /** Unit-space rectangles of every visible group (hidden groups give their space to siblings). */
 export function layoutRects(root: DockNode): Map<string, UnitRect> {
   const rects = new Map<string, UnitRect>();
-  const maximized = allGroups(root).find((g) => g.maximized && !g.hidden);
+  const maximized = allGroups(root).find((g) => g.maximized && !g.hidden && !g.floating);
   if (maximized) {
     rects.set(maximized.id, { x: 0, y: 0, w: 1, h: 1 });
     return rects;
   }
   const visit = (node: DockNode, rect: UnitRect) => {
     if (node.kind === "group") {
-      if (!node.hidden) rects.set(node.id, rect);
+      if (!node.hidden && !node.floating) rects.set(node.id, rect);
       return;
     }
     const visible = node.children.map((c) => isVisible(c));
@@ -161,9 +162,9 @@ export function layoutRects(root: DockNode): Map<string, UnitRect> {
   return rects;
 }
 
-/** True if any group under `node` is visible. */
+/** True if any group under `node` is laid out (not hidden, not the floating window's). */
 export function isVisible(node: DockNode): boolean {
-  return node.kind === "group" ? !node.hidden : node.children.some(isVisible);
+  return node.kind === "group" ? !node.hidden && !node.floating : node.children.some(isVisible);
 }
 
 const EPS = 1e-6;
@@ -262,7 +263,7 @@ export function mainGroup(
     const r = rects.get(g.id);
     return r ? r.w * r.h : 0;
   };
-  const groups = allGroups(root).filter((g) => !g.hidden);
+  const groups = allGroups(root).filter((g) => !g.hidden && !g.floating);
   const editorGroups = groups.filter((g) => g.tabs.some(isEditorish));
   return [...(editorGroups.length > 0 ? editorGroups : groups)].sort(
     (a, b) => area(b) - area(a),
@@ -275,6 +276,7 @@ export function mainGroup(
 export function deserialize(value: unknown): DockNode | null {
   const groupIds = new Set<string>();
   const tabIds = new Set<string>();
+  let floatingSeen = false;
   const parse = (v: unknown): DockNode | null => {
     if (typeof v !== "object" || v === null) return null;
     const o = v as Record<string, unknown>;
@@ -307,6 +309,12 @@ export function deserialize(value: unknown): DockNode | null {
         activeTabId: typeof o.activeTabId === "string" ? o.activeTabId : null,
       };
       if (o.hidden === true) group.hidden = true;
+      // One floating window: a second group marked so is an ordinary group.
+      if (o.floating === true && !floatingSeen) {
+        floatingSeen = true;
+        group.floating = true;
+        delete group.hidden;
+      }
       return group;
     }
     if (o.kind === "split") {
@@ -345,6 +353,7 @@ export function serialize(root: DockNode): Json {
           })),
           activeTabId: node.activeTabId,
           ...(node.hidden ? { hidden: true } : {}),
+          ...(node.floating ? { floating: true } : {}),
         }
       : {
           kind: "split",

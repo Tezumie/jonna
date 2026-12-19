@@ -343,6 +343,8 @@ export class ExtensionContributedViews implements Disposable {
     store.add(
       this.deps.services.dock.views.register({
         type,
+        // Its page is drawn outside its element: the floating window would cover it (D483).
+        floatable: false,
         title: () => title,
         icon: () => viewIcon,
         // Its own image as the tab's icon too (D260).

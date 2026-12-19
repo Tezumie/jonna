@@ -15,6 +15,12 @@ zoom), fonts, and moving your setup between machines with profiles and the VS Co
 
 ### The Settings page
 
+Settings open in the [floating window](03-user-interface.md#the-floating-window); **Move back
+into the layout** on its strip makes them a tab.
+
+**Icons in menus** (`workbench.menuIcons`, under Appearance) turns the icons in right-click and
+⋯ menus off, for menus with text only.
+
 The navigation on the left has the search box on top, then the pages in groups: **Appearance**,
 **Editor**, **Files and explorer**, **Search**, **Terminal**; the agent and AI pages; **Source
 control**, **Browser and network**, **Run and debug**, **Testing**, **Language servers**;

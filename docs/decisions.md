@@ -76,6 +76,7 @@ unless noted.
 | · A keychain with no room is still read: the startup check asks instead of writing, marks stay out of it, UI tests don't use it | D480 |
 | · A folder this computer synced before is noted again by itself; a project with no folder here says so | D481 |
 | · Plan limits on a Usage page laid out again, tokens first; the Context card's two settings, a Connectors card, details per chat; sites inside the tab by default | D482 |
+| · A floating window for pages and any tab; provider rows with one button and a menu; menus without icons | D483 |
 
 ## Seeded from PLAN §19
 
@@ -17434,3 +17435,68 @@ scripts that were there.
 
 **Not seen:** the plan limits with a real Claude Code or Codex account in a window before the
 release (the owner tried the dev build); the Connectors card in a UI script.
+
+## D483 — A floating window, provider rows with a menu, menus without icons
+
+A batch from the owner's use of 0.1.23.
+
+- **The floating window.** VS Code opens its settings in a window over the editor; the owner
+  asked for that, for any tab. It is one dock group marked `floating` in the tree
+  (`core/dock`): in the tree, so its tabs open, close, move and drag like any others and their
+  views stay alive, but left out of the geometry (`layoutRects`, `isVisible`, `mainGroup`,
+  `hasShownTab`, the regions), so the layout under it doesn't change. `workbench/dock/floating.ts`
+  draws it: a frame on the page's body (above the pages a browser tab draws outside its
+  element, under menus and the palette), moved by its tab strip, resized from its edges, with
+  Move back into the layout, Maximize (it fills the dock's area; the layout's own maximize is
+  untouched) and Close on the strip. It is not modal: there is no scrim, and the rest of the
+  window works under it.
+  - **One window, with tabs.** More pages join it as tabs. Several windows were left out: one
+    is what VS Code's settings window is, and a second screen has "Move into new window".
+  - **What opens there.** `workbench.floatingWindow.views` lists view types that open in it
+    when their command asks for no place or the editor area: the settings, the keyboard
+    shortcuts and their reference, the guide, the release notes, Customize, Usage and Sync. An
+    empty list turns it off. Any tab's menu has Move into floating window, and Copy into
+    floating window where the view can be shown twice (`descriptor.duplicate`).
+  - **Where things open follows where the user works.** The window notes whether the last
+    press or key was in it or in the rest of the workbench (the palette and menus are neither).
+    While it was in the window, what opens in the editor area opens in the window (a page's
+    link, a file from the palette), and a page that is already a tab of the layout moves into
+    the window rather than coming forward behind it. Otherwise things open in the layout, also
+    when the window's group is the focused one (a file clicked in the explorer). A first
+    version went by keyboard focus alone and sent every file a command opened into the window.
+  - **A page moved into the layout keeps its pages there.** With such a page as the active tab
+    of the focused group, a floating view type opens beside it as a tab.
+  - **It starts the same every time**: centered on the window, about three quarters of it
+    (VS Code's is 73 % by 77 %), most of a small window; its place and size last until it
+    closes. It doesn't come back after a restart: `serialize` leaves out the pages that open
+    there by themselves and puts the others in the main group.
+  - **What can't float**: a browser tab, an extension's webview or viewer
+    (`descriptor.floatable: false`): their pages are drawn outside their element and the window
+    would cover them. They have their own OS window (D97's "Move into new window").
+  - Drops on the window go into its strip or its middle (it has no sides to split); its only
+    tab drags out as a tab; the last tab on screen moved into it leaves the welcome page.
+  - Commands: `layout.moveToFloatingWindow` (`tabId`, `copy`), `layout.dockFloatingWindow`
+    (`tabId`), `layout.closeFloatingWindow`; `layout.toggleMaximize` on its group is its own
+    maximize. State: `floatingGroupId`, `floatingMaximized` and `floating` on the group in
+    `ide://layout`. Context key `floatingWindowOpen`.
+  - Its corners are rounded in both panel styles (`--radius-lifted`; `--radius-lg` is 0 in the
+    flush layout), and the frame draws its own edge and clips the group: the shadow's hairline
+    alone broke at the corners.
+- **Models and providers: one button and a menu per row.** The rows had up to four text links
+  each ("Change key", "Check again", "Remove"…), a different set per row, so nothing lined up.
+  Each row has at most one button for what it is there for (Use, Install, Turn on, Download,
+  Start), in one column, and a ⋯ for the rest; a connected provider has only the ⋯. The one
+  button stays out of the menu: it is what the row is for. The ⋯ of these rows, and of the
+  rules, docs and auto-approve rows, opens a menu at the button (`pickRowAction` with an anchor)
+  rather than the quick pick.
+- **`workbench.menuIcons`** (on by default): off, menus are text only (`setMenuIcons` in
+  `ui/Menu.ts`); checks and faces stay.
+- **Claude Dark's blue** is the one on the provider's own usage page (#257de0, hover #1f6cc4),
+  and the Usage page's bars have a faint edge in the bar's color.
+
+**Checked:** unit tests for the tree (`floatingBounds.test.ts`), the service (open, move, copy,
+dock, maximize, restore, the two "where it opens" rules); `floating-window-d483` in the app, and
+the scripts that open the pages which float now.
+
+**Not seen:** dragging and resizing the window, and tabs dragged in and out of it, in a script
+(the owner tried them in the dev build); the provider rows' menus in a script.

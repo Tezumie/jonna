@@ -44,6 +44,8 @@ export const ICONS = [
   "corner-down-left",
   // The Usage page and the Context card's two settings (D482).
   "ruler", "fold-vertical",
+  // Turn off (the providers page's row menu) and a tab moved into the floating window (D483).
+  "power", "picture-in-picture-2", "dock",
 ];
 
 // Our own glyphs (not Lucide): layout-region toggles in their "on" form (filled region), drawn

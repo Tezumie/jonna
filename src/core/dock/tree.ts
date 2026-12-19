@@ -44,7 +44,41 @@ export function allTabs(root: DockNode): TabRef[] {
  * something, so the welcome tab isn't needed to fill it (D368).
  */
 export function hasShownTab(root: DockNode, except?: string): boolean {
-  return allGroups(root).some((g) => !g.hidden && g.tabs.some((t) => t.id !== except));
+  return allGroups(root).some(
+    (g) => !g.hidden && !g.floating && g.tabs.some((t) => t.id !== except),
+  );
+}
+
+/** The floating window's group, if one is open (D483). */
+export function floatingGroup(root: DockNode): GroupNode | undefined {
+  return allGroups(root).find((g) => g.floating);
+}
+
+/** The tabs laid out in the dock: every tab but the floating window's. */
+export function dockedTabs(root: DockNode): TabRef[] {
+  return allGroups(root)
+    .filter((g) => !g.floating)
+    .flatMap((g) => g.tabs);
+}
+
+/** The share a floating group holds in the tree: it isn't drawn there, so next to nothing. */
+const FLOATING_SHARE = 0.001;
+
+/**
+ * Puts `tab` in the floating window: its group when one is open, else a new group `newGroupId`
+ * at the tree's edge. The tab is added, not moved: remove it from where it was first.
+ */
+export function addFloatingTab(root: DockNode, tab: TabRef, newGroupId: string): DockNode {
+  const open = floatingGroup(root);
+  if (open) return addTab(root, open.id, tab, undefined, true);
+  const group: GroupNode = {
+    kind: "group",
+    id: newGroupId,
+    tabs: [tab],
+    activeTabId: tab.id,
+    floating: true,
+  };
+  return splitRoot(root, "bottom", group, FLOATING_SHARE);
 }
 
 /** Parent split and index of a node with `groupId`, or undefined for the root. */

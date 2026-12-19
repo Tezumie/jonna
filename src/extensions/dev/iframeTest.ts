@@ -23,6 +23,8 @@ export function registerIframeTest(sub: DisposableStore, services: WorkbenchServ
   sub.add(
     dock.views.register({
       type: "iframe-test",
+      // Its page is drawn outside its element: the floating window would cover it (D483).
+      floatable: false,
       title: () => "Iframe test",
       icon: () => "globe",
       create: (_state, ctx): DockView => {

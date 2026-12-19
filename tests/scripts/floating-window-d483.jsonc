@@ -1,0 +1,124 @@
+// The floating window (D483): one dock group drawn over the window. The settings open in it by
+// themselves (workbench.floatingWindow.views); any tab moves or is copied into it; its strip has
+// Move back into the layout, Maximize and Close; a browser tab can't float; with the setting
+// empty everything opens as a tab.
+{
+  "name": "floating-window-d483",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    { "state": "ide://layout", "expect": { "floatingGroupId": null } },
+    // ---- The settings open in the window ----
+    { "run": "settings.open", "input": {} },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating:not([hidden]) .dock-tab[data-view-type='settings']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 8000
+    },
+    {
+      "state": "ide://layout",
+      "expect": { "floatingGroupId": { "$exists": true, "$not": null }, "floatingMaximized": false }
+    },
+    // Not a tab of the layout.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock .dock-tab[data-view-type='settings']" },
+      "expect": { "$length": 0 }
+    },
+    { "wait": 600 },
+    { "run": "workbench.screenshot", "input": { "save": true } },
+    // (Screenshots are named by the second: the next one must not replace this one.)
+    { "wait": 1100 },
+    // ---- A file opened by a command goes to the layout, not the window ----
+    { "run": "editor.openFile", "input": { "path": "README.md" }, "timeoutMs": 10000 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating .dock-tab[data-view-type='editor']" },
+      "expect": { "$length": 0 }
+    },
+    // ---- A copy of it into the window: two tabs there, the file still in the layout ----
+    { "run": "layout.moveToFloatingWindow", "input": { "copy": true }, "save": "copy" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating .dock-tab" },
+      "expect": { "$length": 2 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock .dock-tab[data-view-type='editor']" },
+      "expect": { "$length": 1 }
+    },
+    // ---- Maximize is the window's own ----
+    { "run": "layout.toggleMaximize", "input": {}, "expect": { "maximizedGroupId": null } },
+    { "state": "ide://layout", "expect": { "floatingMaximized": true } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating.is-maximized" },
+      "expect": { "$length": 1 }
+    },
+    { "run": "workbench.screenshot", "input": { "save": true } },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".dock-floating button[aria-label='Restore window']" }
+    },
+    { "state": "ide://layout", "expect": { "floatingMaximized": false }, "timeoutMs": 5000 },
+    // ---- One tab back into the layout, by the command ----
+    {
+      "run": "layout.dockFloatingWindow",
+      "input": { "tabId": "${copy.tabId}" },
+      "expect": { "moved": true }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock .dock-tab[data-view-type='editor']" },
+      "expect": { "$length": 2 },
+      "timeoutMs": 5000
+    },
+    // ---- The rest by its button: the window is gone, the settings are a tab ----
+    {
+      "run": "dev.click",
+      "input": { "selector": ".dock-floating button[aria-label='Move back into the layout']" }
+    },
+    { "state": "ide://layout", "expect": { "floatingGroupId": null }, "timeoutMs": 5000 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock .dock-tab[data-view-type='settings']" },
+      "expect": { "$length": 1 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating:not([hidden])" },
+      "expect": { "$length": 0 }
+    },
+    // ---- Moved in again, then closed with the X ----
+    { "run": "layout.moveToFloatingWindow", "input": {} },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating:not([hidden]) .dock-tab[data-view-type='settings']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".dock-floating button[aria-label='Close window']" }
+    },
+    { "state": "ide://layout", "expect": { "floatingGroupId": null }, "timeoutMs": 5000 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-tab[data-view-type='settings']" },
+      "expect": { "$length": 0 }
+    },
+    // ---- With the list empty, the settings are a tab ----
+    { "run": "settings.set", "input": { "key": "workbench.floatingWindow.views", "value": [] } },
+    { "run": "settings.open", "input": {} },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock .dock-tab[data-view-type='settings']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 8000
+    },
+    { "state": "ide://layout", "expect": { "floatingGroupId": null } },
+    { "run": "settings.reset", "input": { "key": "workbench.floatingWindow.views" } }
+  ]
+}

@@ -42,7 +42,9 @@ export class DockService extends DockModel {
     const showing = groups.some((g) => !g.hidden);
     if (
       showing &&
-      !dock.allGroups(this.root.peek()).some((g) => !g.hidden && !groups.some((r) => r.id === g.id))
+      !dock
+        .allGroups(this.root.peek())
+        .some((g) => !g.hidden && !g.floating && !groups.some((r) => r.id === g.id))
     )
       return false;
     this.setGroupsHidden(
@@ -61,7 +63,7 @@ export class DockService extends DockModel {
     const isPanel = (t: TabRef) => this.views.get(t.viewType)?.defaultPlacement === "bottom";
     return dock
       .allGroups(root)
-      .find((g) => !g.hidden && g.tabs.length > 0 && g.tabs.every(isPanel));
+      .find((g) => !g.hidden && !g.floating && g.tabs.length > 0 && g.tabs.every(isPanel));
   }
 
   // ---- Opening and moving -------------------------------------------------------------
@@ -81,6 +83,17 @@ export class DockService extends DockModel {
     if (descriptor.singleton) {
       const existing = this.tabs(viewType)[0];
       if (existing) {
+        // Opened from the floating window while it sits in the layout: shown there it would
+        // come forward behind the window, unseen. It joins the window instead (D483).
+        if (
+          !options.background &&
+          (placement === undefined || placement === "main") &&
+          this.floatingGroup() &&
+          this.floatingHasFocus() &&
+          !this.findTab(existing.id)?.group.floating &&
+          this.floatTab(existing.id)
+        )
+          return existing.id;
         if (!options.background) this.activateTab(existing.id, focus);
         return existing.id;
       }
@@ -94,18 +107,52 @@ export class DockService extends DockModel {
     };
     let target = placement ?? descriptor.defaultPlacement ?? "main";
     let root = this.root.peek();
+    // The floating window (D483): a view type set to open there, and whatever opens in the
+    // editor area from inside it (a page a floating page links to) while it has the keyboard.
+    const floating = dock.floatingGroup(root);
+    if (descriptor.floatable !== false && (placement === undefined || placement === "main")) {
+      // "main" is what their commands ask for: the editor area, where the window stands in.
+      if (this.floatingTypes.peek().has(viewType)) {
+        // Unless the user moved such a page into the layout and is on it: what they open from
+        // there (Customize's pages, the shortcuts from the settings) stays in the layout with it.
+        const focused = this.focusedGroup();
+        const active = focused?.tabs.find((t) => t.id === focused.activeTabId);
+        const fromDocked =
+          !!focused &&
+          !focused.floating &&
+          !!active &&
+          this.floatingTypes.peek().has(active.viewType) &&
+          !this.floatingHasFocus();
+        target = fromDocked ? { groupId: focused.id } : "floating";
+      } else if (floating && target === "main" && this.floatingHasFocus()) target = "floating";
+    } else if (target === "floating" && descriptor.floatable === false) target = "main";
+    // Beside the floating window's group is in it: it has no sides.
+    if (typeof target === "object" && "split" in target && floating?.id === target.groupId)
+      target = descriptor.floatable === false ? "main" : { groupId: target.groupId };
+    // Its group as the place to open in (the focused group, to a file's command): only what can
+    // float, and only while the user works there. A file clicked in the explorer with the
+    // settings floating opens in the layout.
+    else if (
+      typeof target === "object" &&
+      "groupId" in target &&
+      floating?.id === target.groupId &&
+      (descriptor.floatable === false || !this.floatingHasFocus())
+    )
+      target = "main";
     // A group fills the dock (maximized): what opens without a place of its own, or in the
     // editor area (a file from the explorer, D398), goes in it, so it shows rather than opening
     // out of sight (D233); what names another place (the bottom panel) goes there, and bringing
     // it forward restores the layout (activateTab).
     const maximized = this.maximizedGroupId();
-    if (maximized && (placement === undefined || placement === "main"))
+    if (maximized && target !== "floating" && (placement === undefined || placement === "main"))
       target = { groupId: maximized };
     const noEditorArea =
       target === "main" &&
       descriptor.editorLike === true &&
-      !dock.allTabs(root).some(this.isEditorLike);
-    if (noEditorArea && dock.hasShownTab(root)) {
+      !dock.dockedTabs(root).some(this.isEditorLike);
+    if (target === "floating") {
+      root = dock.addFloatingTab(root, tab, this.newId("g"));
+    } else if (noEditorArea && dock.hasShownTab(root)) {
       // No editor is open beside a chat or the terminal (D368, D473): the file gets an editor
       // area of its own, not a tab in their group. On the side the layout says: right of the
       // chat where the chat is the window (the agent layout), left of it otherwise.
@@ -227,27 +274,42 @@ export class DockService extends DockModel {
     this.decorations.value = this.decorations.peek() + 1;
   }
 
+  /** A drop beside the floating window's group goes into it: it has no sides to split. */
+  private intoFloating(to: TabTarget): TabTarget {
+    return "split" in to && this.findGroup(to.groupId)?.floating ? { groupId: to.groupId } : to;
+  }
+
   /** Same operation as drag and drop. */
-  moveTab(tabId: string, to: TabTarget): void {
+  moveTab(tabId: string, target: TabTarget): void {
+    const to = this.intoFloating(target);
     const found = this.findTab(tabId);
     if (!found) throw new Error(`No tab ${tabId}`);
+    const into = "groupId" in to ? this.findGroup(to.groupId) : undefined;
+    const tab = found.group.tabs[found.index];
+    if (into?.floating && tab && !this.canFloat(tab))
+      throw new Error(`${this.title(tab)} can't be shown in the floating window.`);
     const side = "split" in to ? to.split : "root" in to ? to.root : undefined;
     const fraction = side
       ? this.fractionFor(found.group.tabs[found.index]?.viewType ?? "", side)
       : 0.5;
     const next = dock.moveTab(this.root.peek(), tabId, to, this.newId("g"), fraction);
-    this.set(next);
+    // The last tab on screen moved into the floating window: the dock doesn't go blank.
+    this.set(this.ensureEditorRegion(next, found.group.id));
     this.activateTab(tabId, true);
   }
 
   /** Moves a whole group (dragging it by its tab strip); see dock.moveGroup. */
-  moveGroup(groupId: string, to: TabTarget): void {
+  moveGroup(groupId: string, target: TabTarget): void {
+    const to = this.intoFloating(target);
     const group = this.findGroup(groupId);
     if (!group) throw new Error(`No group ${groupId}`);
+    const into = "groupId" in to ? this.findGroup(to.groupId) : undefined;
+    const stuck = into?.floating ? group.tabs.find((t) => !this.canFloat(t)) : undefined;
+    if (stuck) throw new Error(`${this.title(stuck)} can't be shown in the floating window.`);
     const active = group.tabs.find((t) => t.id === group.activeTabId) ?? group.tabs[0];
     // Next to a group: half of it; at a dock edge: the view type's usual share.
     const fraction = "root" in to ? this.fractionFor(active?.viewType ?? "", to.root) : 0.5;
-    this.set(dock.moveGroup(this.root.peek(), groupId, to, fraction));
+    this.set(this.ensureEditorRegion(dock.moveGroup(this.root.peek(), groupId, to, fraction)));
     if (active) this.activateTab(active.id, true);
   }
 
@@ -256,8 +318,11 @@ export class DockService extends DockModel {
     const groupId = this.groupOf(root, tabId);
     // A tab brought forward behind a maximized group: the layout comes back so it can be seen
     // (D233). Background activations (focus false) leave it.
+    // The floating window is over the layout either way: a tab there leaves it as it is.
     const maximized = dock.allGroups(root).find((g) => g.maximized);
-    if (focus && maximized && maximized.id !== groupId) root = dock.setMaximized(root, null);
+    const inFloating = dock.findGroup(root, groupId)?.floating === true;
+    if (focus && maximized && maximized.id !== groupId && !inFloating)
+      root = dock.setMaximized(root, null);
     // A tab brought forward in a hidden region (the chat panel toggled off): the region shows,
     // as VS Code reveals a hidden panel for what's opened in it. Background activations leave it.
     if (focus && groupId && dock.findGroup(root, groupId)?.hidden) {
@@ -325,8 +390,9 @@ export class DockService extends DockModel {
     // itself, D473 for any last editor).
     const before = this.root.peek();
     const lastEditor =
+      !found.group.floating &&
       this.isEditorLike(found.group.tabs[found.index] as TabRef) &&
-      !dock.allTabs(before).some((t) => t.id !== tabId && this.isEditorLike(t)) &&
+      !dock.dockedTabs(before).some((t) => t.id !== tabId && this.isEditorLike(t)) &&
       !dock.hasShownTab(before, tabId);
     let root = lastEditor ? this.ensureEditorRegionIn(before, groupId, tabId) : before;
     const wasActive = found.group.activeTabId === tabId;
@@ -373,16 +439,88 @@ export class DockService extends DockModel {
   toggleMaximize(groupId?: string): void {
     const id = groupId ?? this.focusedGroupId.peek();
     if (!id) return;
+    // The floating window's own maximize: it fills the dock's area, the layout stays as it is.
+    if (this.findGroup(id)?.floating) {
+      this.floatingMaximized.value = !this.floatingMaximized.peek();
+      return;
+    }
     const maximized = dock.allGroups(this.root.peek()).find((g) => g.maximized);
     this.set(dock.setMaximized(this.root.peek(), maximized?.id === id ? null : id));
   }
 
   maximizedGroupId(): string | null {
     // A hidden group's maximize isn't drawn (render.ts): files don't go into it (D407).
-    return dock.allGroups(this.root.peek()).find((g) => g.maximized && !g.hidden)?.id ?? null;
+    return (
+      dock.allGroups(this.root.peek()).find((g) => g.maximized && !g.hidden && !g.floating)?.id ??
+      null
+    );
   }
 
-  setGroupsHidden(groupIds: readonly string[], hidden: boolean): void {
+  // ---- The floating window (D483) ---------------------------------------------------------
+
+  /**
+   * Moves a tab into the floating window (opening it), or with `copy` opens the same content
+   * there and leaves the tab where it is. Returns the id of the tab in the window, or null for
+   * a view that can't float or can't be copied.
+   */
+  floatTab(tabId: string, copy = false): string | null {
+    const found = this.findTab(tabId);
+    const tab = found?.group.tabs[found.index];
+    if (!found || !tab || !this.canFloat(tab)) return null;
+    if (copy) {
+      const live = this.live.get(tabId)?.view.serialize() ?? tab.viewState;
+      const state = this.descriptor(tab)?.duplicate?.(live);
+      if (state === null || state === undefined) return null;
+      return this.openView(tab.viewType, state, "floating");
+    }
+    if (found.group.floating) {
+      this.activateTab(tabId, true);
+      return tabId;
+    }
+    let root = dock.removeTab(this.root.peek(), tabId);
+    root = dock.addFloatingTab(root, structuredClone(tab), this.newId("g"));
+    this.set(this.ensureEditorRegion(root, found.group.id));
+    this.activateTab(tabId, true);
+    return tabId;
+  }
+
+  /**
+   * Moves the floating window's tabs back into the layout (one tab, or all of them): into the
+   * main group, the moved tab in front. False when nothing floats.
+   */
+  dockFloating(tabId?: string): boolean {
+    const group = this.floatingGroup();
+    if (!group || (tabId && !group.tabs.some((t) => t.id === tabId))) return false;
+    const root = this.root.peek();
+    const main = dock.mainGroup(root, this.isEditorLike);
+    if (!main) {
+      // Nothing is laid out (hidden regions only): the window's group becomes the layout's.
+      const next = structuredClone(root);
+      const g = dock.findGroup(next, group.id);
+      if (g) delete g.floating;
+      this.set(next);
+      this.focusGroup(group.id);
+      return true;
+    }
+    if (tabId) this.moveTab(tabId, { groupId: main.id });
+    else this.moveGroup(group.id, { groupId: main.id });
+    if (!this.floatingGroup()) this.floatingMaximized.value = false;
+    return true;
+  }
+
+  /** Closes the floating window: each of its tabs, asking where one has unsaved changes. */
+  async closeFloating(): Promise<boolean> {
+    const group = this.floatingGroup();
+    if (!group) return true;
+    const closed = await this.closeGroup(group.id);
+    if (closed) this.floatingMaximized.value = false;
+    return closed;
+  }
+
+  setGroupsHidden(ids: readonly string[], hidden: boolean): void {
+    // The floating window isn't a region: it is closed or moved back, never hidden.
+    const floating = this.floatingGroup()?.id;
+    const groupIds = ids.filter((id) => id !== floating);
     let root = dock.setHidden(this.root.peek(), groupIds, hidden);
     // Never hide everything: keep the main region visible.
     if (!dock.isVisible(root)) root = dock.setHidden(root, groupIds, false);
@@ -469,6 +607,21 @@ export class DockService extends DockModel {
       if (tab) tab.viewState = live.view.serialize();
     }
     for (const tabId of transient) root = dock.removeTab(root, tabId);
+    // The floating window doesn't come back after a restart (D483): a page that opens there
+    // by itself (settings, the guide) is left out, and anything moved there is a tab of the
+    // main group again.
+    const floating = dock.floatingGroup(root);
+    if (floating) {
+      for (const tab of floating.tabs)
+        if (this.floatingTypes.peek().has(tab.viewType)) root = dock.removeTab(root, tab.id);
+      const left = dock.floatingGroup(root);
+      const main = dock.mainGroup(root, this.isEditorLike);
+      if (left && main) {
+        const active = main.activeTabId;
+        root = dock.moveGroup(root, left.id, { groupId: main.id });
+        if (active) root = dock.setActiveTab(root, active);
+      } else if (left) delete left.floating;
+    }
     root = this.ensureEditorRegion(root);
     return {
       version: STATE_VERSION,

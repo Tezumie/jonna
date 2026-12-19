@@ -153,6 +153,9 @@ The dock as plain JSON (docs/dock.md §1): an n-ary split tree of tab groups. DO
 - `tabs.ts` (D279) — `tabsOverLimit` (which tabs workbench.editor.limit closes: least recently
   used, never pinned, unsaved or just opened) and `dropIndex` (where a dragged tab lands in rows or
   in a column). Pinned tabs (`TabRef.pinned`, `setTabPinned`) stay first in their group.
+- The floating window (D483): a group with `floating` is in the tree but not laid out (at most
+  one; `floatingGroup`, `dockedTabs`, `addFloatingTab` in `tree.ts`). `floatingBounds.ts` — its
+  box in pixels: the starting box, clamping to the window, resizing from an edge.
 
 ## navigation/
 

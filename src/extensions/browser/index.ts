@@ -82,6 +82,8 @@ export const browserExtension: BuiltinExtension<WorkbenchServices> = {
     sub.add(
       dock.views.register({
         type: "browser",
+        // Its page is drawn outside its element: the floating window would cover it (D483).
+        floatable: false,
         title: (st) => {
           const a = addressFromState(st, root());
           if (!a) return "Browser";

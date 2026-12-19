@@ -4785,3 +4785,24 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
 6. Usage: Tokens is chosen; switch to Cost and back: the tiles, the chart and the rows follow.
    Narrow the tab to 400px: nothing overlaps.
 7. Let the agent edit a file: the "1 file changed" strip and the message box are one shape.
+
+## D483 — A floating window, provider rows with a menu, menus without icons
+
+1. Open Settings: it opens in a window over the IDE, centered, with rounded corners. Drag its
+   tab strip: it moves. Drag an edge and a corner: it resizes. Close it and open it again: it is
+   back at its starting size and place.
+2. Its strip: Maximize fills the dock's area and restores; Move back into the layout makes its
+   tabs ordinary tabs; the X closes them.
+3. With Settings floating, click a file in the explorer: it opens in the layout. Click in the
+   settings, then open Keyboard shortcuts from them: a second tab in the window.
+4. Right-click a file's tab: Move into floating window, and Copy into floating window (the file
+   stays where it was too). A browser tab has neither.
+5. Move Customize back into the layout, then open Usage from it: a tab beside it. Open
+   Customize in the layout, then choose it from the floating settings: it moves into the window.
+6. Empty `workbench.floatingWindow.views`: Settings opens as a tab. Restart with the window
+   open: no window, and a file that was in it is a tab.
+7. A window 700 px wide: the floating window fits in it.
+8. Customize → Models and providers: every row has at most one button and a ⋯, in line; the ⋯
+   opens a menu at the button (Change key…, Check again, Remove).
+9. Settings → Icons in menus off: right-click menus have no icons; on again, they do.
+10. Claude Dark: the accent is the blue of the usage bars, which have a faint edge.

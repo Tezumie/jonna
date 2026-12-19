@@ -451,6 +451,8 @@ export class ExtensionWebviewPanels implements Disposable {
     this.store.add(
       services.dock.views.register({
         type,
+        // Its page is drawn outside its element: the floating window would cover it (D483).
+        floatable: false,
         title: (state) => panelOf(state)?.title ?? manifest.displayName,
         icon: (state) => panelOf(state)?.icon ?? safeIcon(undefined, "globe"),
         // Its own icon file (VS Code's `iconPath`, D263).

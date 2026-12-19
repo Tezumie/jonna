@@ -7,6 +7,7 @@ import * as dock from "../../core/dock/index";
 import { h, on } from "../../core/dom/index";
 import { type Disposable, DisposableStore, toDisposable } from "../../core/lifecycle/index";
 import { effect } from "../../core/reactive/index";
+import { FloatingWindow } from "./floating";
 import { type GroupDeps, GroupElement } from "./group";
 import { dragPair } from "./keepRightWidth";
 import type { DockService } from "./service";
@@ -22,6 +23,8 @@ export class DockRenderer implements Disposable {
   /** Cells by split path + child index, for size updates without a rebuild. */
   private cells = new Map<string, HTMLElement>();
   private structureKey = "";
+  /** The floating window's frame (D483); its group is one of `groups`. */
+  readonly floating: FloatingWindow;
 
   constructor(
     host: HTMLElement,
@@ -31,10 +34,18 @@ export class DockRenderer implements Disposable {
     this.element = h("div", { class: "dock", "aria-label": "Editor and panel area" });
     host.appendChild(this.element);
     this.store.add(toDisposable(() => this.element.remove()));
+    this.floating = this.store.add(new FloatingWindow(this.element));
+    dock.floatingHasFocus = () => this.floating.inUse();
+    this.store.add(
+      toDisposable(() => {
+        dock.floatingHasFocus = () => false;
+      }),
+    );
     this.store.add(
       effect(() => {
         const root = dock.root.value;
         const focused = dock.focusedGroupId.value;
+        dock.floatingMaximized.value;
         dock.decorations.value;
         dock.detached.value;
         dock.tabOptions.value;
@@ -70,7 +81,7 @@ export class DockRenderer implements Disposable {
   }
 
   private render(root: DockNode, focused: string | null): void {
-    const maximized = dock.allGroups(root).find((g) => g.maximized && !g.hidden);
+    const maximized = dock.allGroups(root).find((g) => g.maximized && !g.hidden && !g.floating);
     const key = JSON.stringify(this.shape(maximized ?? root));
     const rebuilt = key !== this.structureKey;
     if (rebuilt) {
@@ -86,8 +97,17 @@ export class DockRenderer implements Disposable {
       this.dragPreview?.();
     }
     const live = new Set<string>();
+    const floating = dock.floatingGroup(root);
+    if (floating) {
+      // Drawn in its own frame over the window, whatever the layout under it shows.
+      live.add(floating.id);
+      const group = this.groupElement(floating.id);
+      const filled = this.dock.floatingMaximized.peek();
+      this.floating.show(group.element, filled);
+      group.update(floating, floating.id === focused, filled);
+    } else this.floating.hide();
     for (const node of dock.allGroups(root)) {
-      if (node.hidden || (maximized && node !== maximized)) continue;
+      if (node.floating || node.hidden || (maximized && node !== maximized)) continue;
       live.add(node.id);
       const group = this.groupElement(node.id);
       group.update(node, node.id === focused, node === maximized);
@@ -105,7 +125,7 @@ export class DockRenderer implements Disposable {
 
   /** Structural fingerprint: directions, child order, group ids (not sizes, tabs or focus). */
   private shape(node: DockNode): unknown {
-    if (node.kind === "group") return node.hidden ? null : node.id;
+    if (node.kind === "group") return node.hidden || node.floating ? null : node.id;
     return [node.direction, node.children.map((c) => this.shape(c))];
   }
 

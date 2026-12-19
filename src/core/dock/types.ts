@@ -29,6 +29,12 @@ export interface GroupNode {
   maximized?: boolean;
   /** Temporarily hidden (Ctrl+J, title-bar region toggles); keeps its size for restore. */
   hidden?: boolean;
+  /**
+   * The floating window's group (D483): in the tree, so its tabs are tabs like any other, but
+   * not laid out with the rest. It takes no room, has no place (no region, no neighbor) and is
+   * drawn over the window. At most one.
+   */
+  floating?: boolean;
 }
 
 export interface SplitNode {

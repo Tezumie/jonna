@@ -3,6 +3,23 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.24
+
+A floating window.
+
+- **Settings open in a floating window**, over what you were doing, as do Keyboard shortcuts,
+  the guide, release notes, Customize, Usage and Sync. Drag it by its tabs, resize it from its
+  edges, maximize it, move it back into the layout or close it. Pages you open from it open in
+  it as tabs.
+- **Any tab can float.** Right-click a tab: **Move into floating window**, or **Copy into
+  floating window** to keep it where it is too.
+- **You choose what floats**: the setting **Open in the floating window**; empty it and
+  everything opens as a tab, as before.
+- **Models and providers, tidied.** Each row has one button and a ⋯ menu for the rest (Change
+  key, Check again, Remove), all in line.
+- **Icons in menus** can be turned off in Settings → Appearance.
+- Claude Dark's accent is a slightly deeper blue, and the Usage page's bars have a soft edge.
+
 ## 0.1.23
 
 Usage you can read at a glance.

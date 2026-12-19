@@ -145,6 +145,12 @@ export function registerMenuDocument(doc: Document): Disposable {
 const isElement = (anchor: MenuAnchor): anchor is HTMLElement =>
   typeof (anchor as HTMLElement).getBoundingClientRect === "function";
 
+/** Menus draw their items' icons (the setting workbench.menuIcons, D483). */
+let menuIcons = true;
+export function setMenuIcons(on: boolean): void {
+  menuIcons = on;
+}
+
 export function showMenu(
   anchor: MenuAnchor,
   items: readonly MenuItem[],
@@ -264,6 +270,9 @@ export function showMenu(
     searchable = false,
   ): Panel {
     const nodes: HTMLElement[] = [];
+    // Without icons the slot is still where a check or a face goes; a list with neither loses
+    // the column.
+    const bare = !menuIcons && !list.some((i) => i.checked !== undefined || i.iconElement);
     const buttons = list.map((item) => {
       // A face stays a face when checked: the check goes on the right.
       const faceChecked = !!item.checked && !!item.iconElement;
@@ -274,7 +283,7 @@ export function showMenu(
             ? item.iconElement()
             : item.logo
               ? logo(16, "icon menu-logo")
-              : item.icon
+              : item.icon && menuIcons
                 ? icon(item.icon)
                 : h("span", { class: "menu-icon-placeholder" });
       const button = h(
@@ -318,7 +327,11 @@ export function showMenu(
     const scroller = h("div", { class: "menu-items" }, nodes);
     const element = h(
       "div",
-      { class: { menu: true, "has-search": !!search }, role: "menu", "aria-label": label },
+      {
+        class: { menu: true, "has-search": !!search, "is-bare": bare },
+        role: "menu",
+        "aria-label": label,
+      },
       search ?? null,
       scroller,
     );

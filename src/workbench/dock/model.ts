@@ -20,6 +20,8 @@ import type { DockView, DockViewDescriptor, DockViewRegistry } from "./views";
 
 export type OpenPlacement =
   | Placement
+  /** The floating window (D483), opened when there is none. */
+  | "floating"
   | { groupId: string; index?: number }
   | { groupId: string; split: Side }
   | { root: Side };
@@ -81,6 +83,19 @@ export abstract class DockModel implements Disposable {
   readonly detached: Signal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set());
   /** Set from the settings by the workbench extension; tab strips re-render when it changes. */
   readonly tabOptions: Signal<TabOptions> = signal<TabOptions>(DEFAULT_TAB_OPTIONS);
+  /**
+   * View types that open in the floating window when nothing says where
+   * (workbench.floatingWindow.views, set by the workbench extension, D483).
+   */
+  readonly floatingTypes: Signal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set());
+  /** The floating window fills the dock's area (its maximize button). */
+  readonly floatingMaximized: Signal<boolean> = signal(false);
+  /**
+   * Whether the user is working in the floating window: the last thing they pressed or typed
+   * in was in it (set by the renderer). What opens then opens there; with the window merely
+   * open, in the layout.
+   */
+  floatingHasFocus: () => boolean = () => false;
   protected readonly live = new Map<string, LiveView>();
   /** Tab ids, most recently active first. */
   protected mru: string[] = [];
@@ -124,6 +139,16 @@ export abstract class DockModel implements Disposable {
   /** The visible group next to `groupId` on `side`, if any. */
   neighbor(groupId: string, side: Side): string | undefined {
     return dock.neighborGroup(this.root.peek(), groupId, side);
+  }
+
+  /** The floating window's group, when it's open. */
+  floatingGroup(): GroupNode | undefined {
+    return dock.floatingGroup(this.root.peek());
+  }
+
+  /** Whether a tab's view can be shown in the floating window. */
+  canFloat(tab: TabRef): boolean {
+    return this.descriptor(tab)?.floatable !== false;
   }
 
   focusedGroup(): GroupNode | undefined {
@@ -212,7 +237,10 @@ export abstract class DockModel implements Disposable {
     );
     const elsewhere = dock
       .allGroups(root)
-      .filter((g) => !taken.has(g.id) && !g.tabs.some(this.isEditorLike) && g.tabs.some(isSide));
+      .filter(
+        (g) =>
+          !g.floating && !taken.has(g.id) && !g.tabs.some(this.isEditorLike) && g.tabs.some(isSide),
+      );
     return [...placed, ...elsewhere];
   }
 
@@ -245,7 +273,8 @@ export abstract class DockModel implements Disposable {
   protected ensureEditorRegion(root: DockNode, preferredGroupId?: string): DockNode {
     if (
       !this.views.get("welcome") ||
-      dock.allTabs(root).some(this.isEditorLike) ||
+      // The floating window's tabs don't fill the dock: it is as blank behind them.
+      dock.dockedTabs(root).some(this.isEditorLike) ||
       dock.hasShownTab(root)
     )
       return root;

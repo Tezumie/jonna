@@ -263,6 +263,53 @@ export function registerLayoutCommands(sub: DisposableStore, services: Workbench
       return { maximizedGroupId: dock.maximizedGroupId() };
     },
   });
+  // ---- The floating window (D483) ----
+  const tabOrActive = (tabId: string | undefined) => {
+    const found = tabId ? dock.findTab(tabId) : undefined;
+    const tab = tabId ? found?.group.tabs[found.index] : dock.activeTab();
+    if (!tab) throw new Error(tabId ? `No tab ${tabId}.` : "No tab is active.");
+    return tab;
+  };
+  register({
+    id: "layout.moveToFloatingWindow",
+    title: "Move tab into floating window",
+    description:
+      "Moves a tab (default: the active one) into the floating window: a window drawn over the IDE's own, with its own tab strip, that can be dragged by the strip, resized from its edges, maximized over the dock, moved back (layout.dockFloatingWindow) or closed (layout.closeFloatingWindow). There is one; more tabs join it. With `copy`, the same content opens there and the tab stays (views that can be shown twice: a file, a chat). A browser tab or a webview can't float. ide://layout shows its group as `floatingGroupId`.",
+    input: s.object({
+      tabId: s.string().describe("Tab id (ide://layout)").optional(),
+      copy: s.boolean().describe("Open a copy there and keep the tab").optional(),
+    }),
+    effects: [],
+    run: ({ tabId, copy }) => {
+      const tab = tabOrActive(tabId);
+      if (!dock.canFloat(tab))
+        throw new Error(`${dock.title(tab)} can't be shown in the floating window.`);
+      const moved = dock.floatTab(tab.id, copy === true);
+      if (!moved) throw new Error(`${dock.title(tab)} can't be opened twice.`);
+      return { tabId: moved, groupId: dock.floatingGroup()?.id ?? null };
+    },
+  });
+  register({
+    id: "layout.dockFloatingWindow",
+    title: "Move floating window back into the layout",
+    description:
+      "Moves the floating window's tabs back into the editor area: all of them (the window closes), or just `tabId`. The moved tab is shown.",
+    input: s.object({
+      tabId: s.string().describe("One tab of the floating window").optional(),
+      groupId: s.string().optional(),
+    }),
+    effects: [],
+    run: ({ tabId }) => ({ moved: dock.dockFloating(tabId) }),
+  });
+  register({
+    id: "layout.closeFloatingWindow",
+    title: "Close floating window",
+    description:
+      "Closes the floating window and the tabs in it (a tab with unsaved changes asks first).",
+    input: s.object({ groupId: s.string().optional() }),
+    effects: [],
+    run: async () => ({ closed: await dock.closeFloating() }),
+  });
   register({
     id: "layout.resizeGroup",
     title: "Resize group",

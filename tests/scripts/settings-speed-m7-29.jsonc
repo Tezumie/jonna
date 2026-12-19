@@ -42,7 +42,8 @@
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".setting-row[data-key='editor.fontSize']" },
-      "expect": { "$length": 1 }
+      "expect": { "$length": 1 },
+      "timeoutMs": 3000
     },
     { "run": "dev.type", "input": { "selector": ".settings-search.is-nav input", "text": "" } },
     { "run": "settings.set", "input": { "key": "editor.fontSize", "value": 15 }, "time": true },

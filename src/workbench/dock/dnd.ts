@@ -5,6 +5,7 @@
 import { dropIndex, type Side, type TabTarget } from "../../core/dock/index";
 import { h, on } from "../../core/dom/index";
 import { type Disposable, DisposableStore, toDisposable } from "../../core/lifecycle/index";
+import type { GroupElement } from "./group";
 import { GroupLift } from "./lift";
 import type { DockRenderer } from "./render";
 
@@ -231,6 +232,19 @@ export class DockDragController implements Disposable {
       }
     const outside = this.tabTargetAt(x, y, payload, true);
     if (outside) return outside;
+    // The floating window is over everything else in the dock (D483): what's under the pointer
+    // there is its group, which takes tabs into its strip or its middle (it has no sides).
+    const floating = this.deps.renderer.floating;
+    const floatingGroup = floating.open
+      ? this.deps.renderer.allGroupElements().find((g) => floating.contains(g.element))
+      : undefined;
+    if (floatingGroup) {
+      const r = floating.element.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && pointerY >= r.top && pointerY <= r.bottom)
+        return payload.kind === "group" && payload.groupId === floatingGroup.id
+          ? undefined
+          : this.groupZone(floatingGroup, x, pointerY, payload, false);
+    }
     const dockRect = this.deps.renderer.element.getBoundingClientRect();
     // Above the dock (the title bar, the menus): a tab there goes into the tab strip below it,
     // so reordering along the top doesn't need a steady hand (D189).
@@ -264,60 +278,75 @@ export class DockDragController implements Disposable {
     for (const group of this.deps.renderer.allGroupElements()) {
       // A lifted group is under the pointer wherever it goes; it is never its own target.
       if (payload.kind === "group" && group.id === payload.groupId) continue;
-      const strip = group.strip.getBoundingClientRect();
-      const body = group.body.getBoundingClientRect();
-      if (x >= strip.left && x <= strip.right && y >= strip.top && y <= strip.bottom) {
-        const tabs = group
-          .tabRects()
-          .filter((t) => !(payload.kind === "tab" && t.tabId === payload.tabId));
-        // In rows (a pinned row above the others) or in a column (tabs on the side, D279).
-        const vertical = group.vertical;
-        const index = dropIndex(
-          tabs.map((t) => t.rect),
-          x,
-          y,
-          vertical,
-        );
-        const all = group.tabRects();
-        const before = tabs[index]?.rect;
-        const last = all[all.length - 1]?.rect;
-        let caret: DOMRect;
-        if (vertical) {
-          const caretY = before ? before.top : last ? last.bottom : strip.top;
-          caret = new DOMRect(strip.left + 4, caretY - 1, strip.width - 8, 2);
-        } else {
-          // Beside the tab it lands before, or after the last tab of the row the pointer is in.
-          const row = before ?? last;
-          const caretX = before ? before.left : last ? last.right : strip.left;
-          caret = row
-            ? new DOMRect(caretX - 1, row.top + 2, 2, row.height - 4)
-            : new DOMRect(caretX - 1, strip.top + 4, 2, strip.height - 8);
-        }
-        // Indices are in the target group's own list; moveTab accounts for the source slot.
-        const realIndex = before
-          ? all.findIndex((t) => t.tabId === tabs[index]?.tabId)
-          : all.length;
-        return { kind: "insert", groupId: group.id, index: realIndex, caret, strip };
+      if (floating.contains(group.element)) continue;
+      const zone = this.groupZone(group, x, y, payload, true);
+      if (zone) return zone;
+    }
+    return undefined;
+  }
+
+  /**
+   * The zone of one group under the pointer: a place in its tab strip, a side of its body
+   * (`splits`), or its middle.
+   */
+  private groupZone(
+    group: GroupElement,
+    x: number,
+    y: number,
+    payload: DragPayload,
+    splits: boolean,
+  ): Zone | undefined {
+    const strip = group.strip.getBoundingClientRect();
+    const body = group.body.getBoundingClientRect();
+    if (x >= strip.left && x <= strip.right && y >= strip.top && y <= strip.bottom) {
+      const tabs = group
+        .tabRects()
+        .filter((t) => !(payload.kind === "tab" && t.tabId === payload.tabId));
+      // In rows (a pinned row above the others) or in a column (tabs on the side, D279).
+      const vertical = group.vertical;
+      const index = dropIndex(
+        tabs.map((t) => t.rect),
+        x,
+        y,
+        vertical,
+      );
+      const all = group.tabRects();
+      const before = tabs[index]?.rect;
+      const last = all[all.length - 1]?.rect;
+      let caret: DOMRect;
+      if (vertical) {
+        const caretY = before ? before.top : last ? last.bottom : strip.top;
+        caret = new DOMRect(strip.left + 4, caretY - 1, strip.width - 8, 2);
+      } else {
+        // Beside the tab it lands before, or after the last tab of the row the pointer is in.
+        const row = before ?? last;
+        const caretX = before ? before.left : last ? last.right : strip.left;
+        caret = row
+          ? new DOMRect(caretX - 1, row.top + 2, 2, row.height - 4)
+          : new DOMRect(caretX - 1, strip.top + 4, 2, strip.height - 8);
       }
-      if (x >= body.left && x <= body.right && y >= body.top && y <= body.bottom) {
-        const rx = (x - body.left) / body.width;
-        const ry = (y - body.top) / body.height;
-        const sides: [Side, number][] = [
-          ["left", rx],
-          ["right", 1 - rx],
-          ["top", ry],
-          ["bottom", 1 - ry],
-        ];
-        const near = sides.filter(([, d]) => d < 0.25).sort((a, b) => a[1] - b[1])[0];
-        if (near)
-          return {
-            kind: "split",
-            groupId: group.id,
-            side: near[0],
-            rect: sideRect(body, near[0], 0.5),
-          };
-        return this.tabTargetAt(x, y, payload) ?? { kind: "center", groupId: group.id, rect: body };
-      }
+      // Indices are in the target group's own list; moveTab accounts for the source slot.
+      const realIndex = before ? all.findIndex((t) => t.tabId === tabs[index]?.tabId) : all.length;
+      return { kind: "insert", groupId: group.id, index: realIndex, caret, strip };
+    }
+    if (x >= body.left && x <= body.right && y >= body.top && y <= body.bottom) {
+      const rx = (x - body.left) / body.width;
+      const ry = (y - body.top) / body.height;
+      const sides: [Side, number][] = [
+        ["left", rx],
+        ["right", 1 - rx],
+        ["top", ry],
+        ["bottom", 1 - ry],
+      ];
+      const near = sides.filter(([, d]) => d < 0.25).sort((a, b) => a[1] - b[1])[0];
+      if (near && splits)
+        return {
+          kind: "split",
+          groupId: group.id,
+          side: near[0],
+          rect: sideRect(body, near[0], 0.5),
+        };
+      return this.tabTargetAt(x, y, payload) ?? { kind: "center", groupId: group.id, rect: body };
     }
     return undefined;
   }

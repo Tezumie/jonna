@@ -1,11 +1,13 @@
 // Appearance (DESIGN.md §2, §19): theme, density and panel style are settings
 // (`workbench.theme`, `workbench.density`, `workbench.panels`, `workbench.colorCustomizations`);
 // this applies them to ThemeService live. `ui.set*` are thin commands that write the user setting.
+
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { effect, signal } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import { mapColorCustomizations } from "../../core/themes/customizations";
 import { mapVsCodeTheme, type VsCodeTheme } from "../../core/themes/importer";
+import { setMenuIcons } from "../../ui/Menu";
 import "./colorCustomizations.css";
 import { type MenuAnchor, type MenuItem, showMenu } from "../../ui/Menu";
 import type { ColorThemeEntry } from "../../workbench/contributions";
@@ -368,6 +370,7 @@ export function registerAppearance(sub: DisposableStore, services: WorkbenchServ
         sideBar: settings.get<SideBarColor>("workbench.sideBarColor"),
         tabs: settings.get<TabStyle>("workbench.tabStyle"),
       };
+      setMenuIcons(settings.get<boolean>("workbench.menuIcons") !== false);
       // Tokens or VS Code color ids (Peacock's bars), the folder's over the user's.
       settings.get("workbench.colorCustomizations");
       const custom = mapColorCustomizations(

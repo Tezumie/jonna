@@ -32,7 +32,7 @@ import { OLLAMA_ID, type ProviderRegistry, type ProviderStatus } from "../provid
 import { providerImage, type SetupState } from "../setupCommands";
 import { AgentGallery, agentIcon } from "./agentGallery";
 import { brandMark as mark } from "./brandMark";
-import { pickRowAction } from "./pageKit";
+import { pickRowAction, type RowAction } from "./pageKit";
 
 export interface SetupDeps {
   services: WorkbenchServices;
@@ -219,26 +219,49 @@ export class SetupPanel implements Disposable {
         : st.state === "loading"
           ? "Checking…"
           : (st.error?.split("\n")[0]?.slice(0, 90) ?? "Not answering");
-    const rekey = hosted
-      ? this.textButton("Change key", () => this.open({ kind: "rekey", status: st }))
-      : null;
-    const remove = this.textButton(
-      "Remove",
-      () => void this.run("agent.removeProvider", { id: st.id }),
-    );
-    remove.classList.add("is-danger");
-    // A server of the user's own (no known logo) can show an image they pick.
-    const picture =
-      image || !brand
-        ? this.textButton(
-            image ? "Remove image" : "Set image",
-            () =>
-              void this.run(
-                "agent.setProviderImage",
-                image ? { id: st.id, clear: true } : { id: st.id },
-              ).then((r) => this.showResult(r)),
-          )
-        : null;
+    // Everything a connected provider can do is in its ⋯ menu (D483): the row stays a name and
+    // a state.
+    const actions: RowAction[] = [
+      ...(hosted
+        ? [
+            {
+              id: "rekey",
+              label: "Change key…",
+              icon: "key-round" as const,
+              run: () => this.open({ kind: "rekey", status: st }),
+            },
+          ]
+        : []),
+      {
+        id: "refresh",
+        label: "Check again",
+        icon: "refresh-cw",
+        run: () => this.run("agent.refreshModels"),
+      },
+      // A server of the user's own (no known logo) can show an image they pick.
+      ...(image || !brand
+        ? [
+            {
+              id: "image",
+              label: image ? "Remove image" : "Set image…",
+              icon: "image" as const,
+              run: () =>
+                this.run(
+                  "agent.setProviderImage",
+                  image ? { id: st.id, clear: true } : { id: st.id },
+                ).then((r) => this.showResult(r)),
+            },
+          ]
+        : []),
+      {
+        id: "remove",
+        label: "Remove",
+        icon: "trash-2",
+        destructive: true,
+        separatorBefore: true,
+        run: () => this.run("agent.removeProvider", { id: st.id }),
+      },
+    ];
     return h(
       "div",
       { class: "ai-row", "data-provider": st.id, "data-brand-preset": brand?.id ?? "" },
@@ -249,7 +272,7 @@ export class SetupPanel implements Disposable {
         h("span", { class: "ai-row-name" }, st.name),
         h("span", { class: "ai-row-detail" }, detail),
       ),
-      h("div", { class: "ai-row-actions" }, picture, rekey, remove),
+      this.rowActions(st.name, null, actions),
     );
   }
 
@@ -657,50 +680,53 @@ export class SetupPanel implements Disposable {
     const installed = this.deps.setup.installed.value?.get("ollama");
     let state: ProviderStatus["state"] | "off" = status?.state ?? "off";
     let detail: string;
-    const actions: (HTMLElement | null)[] = [];
-    const check = this.textButton("Check again", () => {
-      void this.run("agent.detectTools");
-      void this.run("agent.refreshModels");
-    });
+    let primary: HTMLElement | null = null;
+    const menu: RowAction[] = [
+      {
+        id: "check",
+        label: "Check again",
+        icon: "refresh-cw",
+        run: () => {
+          void this.run("agent.detectTools");
+          void this.run("agent.refreshModels");
+        },
+      },
+    ];
     if (!status) {
       detail = "Turned off.";
-      actions.push(
-        this.button("Turn on", "play", () =>
-          this.run("settings.set", { key: "agent.ollama.enabled", value: true }),
-        ),
+      primary = this.button("Turn on", "play", () =>
+        this.run("settings.set", { key: "agent.ollama.enabled", value: true }),
       );
     } else if (status.state === "loading") {
       detail = "Looking for Ollama…";
     } else if (status.state === "ok" && status.models > 0) {
       detail = `Running · ${status.models} model${status.models === 1 ? "" : "s"}`;
-      actions.push(check);
     } else if (status.state === "ok") {
       detail = "Running, but no models yet.";
-      actions.push(
-        this.button(`Download ${STARTER_OLLAMA_MODEL}`, "download", () =>
-          this.run("agent.pullStarterModel"),
-        ),
-        check,
+      primary = this.button(`Download ${STARTER_OLLAMA_MODEL}`, "download", () =>
+        this.run("agent.pullStarterModel"),
       );
       state = "error";
     } else if (installed) {
       detail = "Installed, not running.";
-      actions.push(
-        this.button("Start Ollama", "play", () =>
-          this.run("terminal.runCommand", { command: "ollama serve", timeoutMs: 1000 }),
-        ),
-        check,
+      primary = this.button("Start Ollama", "play", () =>
+        this.run("terminal.runCommand", { command: "ollama serve", timeoutMs: 1000 }),
       );
     } else {
       detail = "Free, private, runs on your machine. Needs about 8 GB of memory.";
-      actions.push(
-        this.button("Get Ollama", "external-link", () =>
-          this.run("agent.openLink", { url: "https://ollama.com/download" }),
-        ),
-        check,
+      primary = this.button("Get Ollama", "external-link", () =>
+        this.run("agent.openLink", { url: "https://ollama.com/download" }),
       );
       state = "off";
     }
+    if (status)
+      menu.push({
+        id: "off",
+        label: "Turn off",
+        icon: "power",
+        separatorBefore: true,
+        run: () => this.run("settings.set", { key: "agent.ollama.enabled", value: false }),
+      });
     return this.section(
       "Run models locally",
       null,
@@ -714,7 +740,7 @@ export class SetupPanel implements Disposable {
           h("span", { class: "ai-row-name" }, "Ollama"),
           h("span", { class: "ai-row-detail" }, detail),
         ),
-        h("div", { class: "ai-row-actions" }, ...actions),
+        this.rowActions("Ollama", primary, menu),
       ),
     );
   }
@@ -741,35 +767,35 @@ export class SetupPanel implements Disposable {
             : null;
       if (action && has === false && info) setTooltip(action, `Runs ${info.install} in a terminal`);
       // Its own sign-in and sign-out, in a terminal (D401): an expired login is fixed here.
-      const more =
-        has === true && info
-          ? h(
-              "button",
-              { class: "icon-button", type: "button", "aria-label": `More for ${preset.name}` },
-              icon("ellipsis"),
-            )
-          : null;
-      if (more && info) {
-        setTooltip(more, "Sign in or out");
-        on(more, "click", () =>
-          pickRowAction(this.deps.services, preset.name, [
-            {
-              id: "in",
-              label: "Sign in",
-              run: () => this.run("agent.signInAgent", { name: preset.name }),
-            },
-            ...(info.signOut
-              ? [
-                  {
-                    id: "out",
-                    label: "Sign out",
-                    run: () => this.run("agent.signOutAgent", { name: preset.name }),
-                  },
-                ]
-              : []),
-          ]),
-        );
-      }
+      const menu: RowAction[] = [
+        ...(has === true && info
+          ? [
+              {
+                id: "in",
+                label: "Sign in",
+                icon: "log-in" as const,
+                run: () => this.run("agent.signInAgent", { name: preset.name }),
+              },
+              ...(info.signOut
+                ? [
+                    {
+                      id: "out",
+                      label: "Sign out",
+                      icon: "log-out" as const,
+                      run: () => this.run("agent.signOutAgent", { name: preset.name }),
+                    },
+                  ]
+                : []),
+            ]
+          : []),
+        {
+          id: "check",
+          label: "Look for it again",
+          icon: "refresh-cw",
+          separatorBefore: has === true && !!info,
+          run: () => this.run("agent.detectTools"),
+        },
+      ];
       return h(
         "div",
         { class: "ai-row", "data-agent": preset.name },
@@ -784,7 +810,7 @@ export class SetupPanel implements Disposable {
             has === true ? `Installed · ${info?.blurb ?? ""}` : (info?.blurb ?? ""),
           ),
         ),
-        h("div", { class: "ai-row-actions" }, action, more),
+        this.rowActions(preset.name, action, menu),
       );
     });
     // Suggested registry agents not installed yet (D401: OpenCode V2): Install downloads it.
@@ -807,7 +833,7 @@ export class SetupPanel implements Disposable {
             h("span", { class: "ai-row-name" }, suggested.name),
             h("span", { class: "ai-row-detail" }, suggested.blurb),
           ),
-          h("div", { class: "ai-row-actions" }, install),
+          this.rowActions(suggested.name, install, []),
         ),
       );
     }
@@ -830,18 +856,23 @@ export class SetupPanel implements Disposable {
               `Installed ${a.version} ${suggested ? `· ${suggested.blurb}` : "from the ACP registry"}${a.kind === "binary" && !a.verified ? " · not checksum-verified" : ""}`,
             ),
           ),
-          h(
-            "div",
-            { class: "ai-row-actions" },
+          this.rowActions(
+            a.name,
             this.button("Use", "agent", () =>
               this.run("agent.selectModel", {
                 model: `acp/${a.name}`,
                 ...(this.deps.session?.() && { session: this.deps.session() }),
               }),
             ),
-            this.button("Remove", "trash-2", () =>
-              this.run("agent.registry.uninstall", { id: a.id }),
-            ),
+            [
+              {
+                id: "remove",
+                label: "Remove",
+                icon: "trash-2",
+                destructive: true,
+                run: () => this.run("agent.registry.uninstall", { id: a.id }),
+              },
+            ],
           ),
         ),
       );
@@ -893,6 +924,26 @@ export class SetupPanel implements Disposable {
     const el = h("button", { class: className, type: "button" }, icon(glyph), label);
     on(el, "click", () => void click());
     return el;
+  }
+
+  /**
+   * A row's right side (D483): at most one button for what the row is for, then ⋯ with the
+   * rest as a menu. The ⋯ column is kept when a row has no menu, so the buttons line up down
+   * the list.
+   */
+  private rowActions(name: string, primary: HTMLElement | null, menu: RowAction[]): HTMLElement {
+    let more: HTMLElement;
+    if (menu.length) {
+      more = h(
+        "button",
+        { class: "icon-button ai-row-more", type: "button", "aria-label": `More for ${name}` },
+        icon("ellipsis"),
+      );
+      setTooltip(more, "More");
+      on(more, "click", () => void pickRowAction(this.deps.services, name, menu, more));
+    } else more = h("span", { class: "ai-row-more is-empty", "aria-hidden": "true" });
+    primary?.classList.add("ai-row-primary");
+    return h("div", { class: "ai-row-actions" }, primary, more);
   }
 
   private textButton(label: string, click: () => void, glyph?: IconName): HTMLElement {

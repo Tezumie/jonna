@@ -22,6 +22,14 @@ The DOM side of the dock (docs/dock.md). The tree itself and every tree operatio
   row with `pinnedTabsOnSeparateRow`), tabs on an editor group's side (`tabPlacement`), the tab
   limit (`applyTabLimit`), and the most recently used tab after closing the active one. The strip
   can also start with Go back / Go forward (`navigationControlLocation` "tabBar").
+- `floating.ts` — the floating window (D483): the frame of the tree's one `floating` group, on
+  the page's body. Moved by its strip, resized from its edges, maximized over the dock; notes
+  whether the user last worked in it (`inUse`), which decides where things open
+  (`DockModel.floatingHasFocus`). Service: `floatTab` (move or copy in), `dockFloating`,
+  `closeFloating`, `floatingTypes` (what opens there by itself, from
+  `workbench.floatingWindow.views`), `floatingMaximized`; a descriptor with `floatable: false`
+  stays out. Commands `layout.moveToFloatingWindow`, `layout.dockFloatingWindow`,
+  `layout.closeFloatingWindow`; `floatingGroupId` in `ide://layout`.
 - `tabMenu.ts` — the tab context menu (close variants, copy path, reveal, open changes, pin, split).
 - `groupMenu.ts` / `newTab.ts` — the group menu (strip right-click and ⋯): New tab, split four
   ways, new file, tabs, maximize, close saved, close group.

@@ -170,6 +170,17 @@
     flex-wrap: wrap;
     justify-content: flex-end;
   }
+  /* A row's one button and its ⋯ (D483). The ⋯ column is there on every row (empty where a row
+     has no menu), and the buttons share a width, so both line up down a list. */
+  .ai-row-more {
+    flex: none;
+    width: var(--size-control-sm);
+    height: var(--size-control-sm);
+  }
+  .ai-row-primary {
+    min-width: 84px;
+    justify-content: center;
+  }
   .ai-dot {
     flex: none;
     width: 8px;
