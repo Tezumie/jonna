@@ -4740,3 +4740,12 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
 3. Ask the IDE's agent to start a dev server: it's in the chat's background commands, with Stop.
 4. An external agent that uses the IDE's terminals, with a command that runs longer than a few
    seconds: it joins the background commands, and Stop ends it.
+
+## D479 — Sync keys that vanish
+
+1. With sync on, close the IDE and delete the `sync-device-key` and `sync-keyring` entries from
+   the profile's `secrets.json`. Open the IDE: a notification says this computer's sync keys are
+   gone, and the Sync tab offers to join (recovery key, or approval from another computer).
+2. Join: sync is on again and what the account holds is read.
+3. Open the Sync tab with the network off before it was ever read: it says why it couldn't be
+   checked and has "Try again", not "Checking…" forever.

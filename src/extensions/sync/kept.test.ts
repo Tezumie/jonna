@@ -32,6 +32,13 @@ test("sync kept: each reason is said as what happened", () => {
   assert.match(keptWords(kept({ reason: "server" })).text, /^The account's server changed/);
 });
 
+test("sync kept: with its own key lost, joining again is the way back", () => {
+  const words = keptWords(kept({ reason: "keysLost", resumable: true }));
+  assert.equal(words.resume, false);
+  assert.match(words.text, /^This computer's own sync key is gone/);
+  assert.match(words.text, /join from this computer/);
+});
+
 test("sync kept: when the account lists the computer again, turning back on is offered", () => {
   const words = keptWords(kept({ resumable: true }));
   assert.equal(words.resume, true);

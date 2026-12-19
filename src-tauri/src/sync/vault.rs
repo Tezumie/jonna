@@ -85,8 +85,15 @@ const FLOORED: [&str; 3] = ["sys", "settings", "files"];
 const SEALED_AGAIN: [&str; 4] = ["sys", "settings", "files", "shares"];
 /// How long keys put aside are kept before they are deleted.
 const ASIDE_KEPT_MS: u64 = 30 * 24 * 60 * 60 * 1000;
+/// Why sync went off here: this computer's keys are gone from where they were kept.
+const KEYS_LOST: &str = "keysLost";
 const ASIDE_DEVICE_SECRET: &str = "sync-device-key.aside";
 const ASIDE_KEYRING_SECRET: &str = "sync-keyring.aside";
+
+/// This computer's keys couldn't be read just now (the keychain didn't answer).
+fn keys_unread() -> Error {
+    keys_error("This computer's sync keys couldn't be read from the keychain just now. Try again in a moment.")
+}
 
 fn now_ms() -> u64 {
     std::time::SystemTime::now()
@@ -191,7 +198,8 @@ pub struct Status {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Kept {
-    /// "reset", "removed", "account" or "server".
+    /// "reset", "removed", "account", "server" or "keysLost" (this computer's own key is gone;
+    /// the account's keys were still here).
     pub reason: String,
     pub at: u64,
     /// When they are deleted (ms).
@@ -436,7 +444,9 @@ impl Vault {
     /// keys put aside knew it: the same account and server, the same life of the vault, the
     /// device listed.
     fn resumable(&self, kept: &Local, uid: &str, server: &Value) -> bool {
-        kept.uid == uid
+        // (Kept without this computer's own key, they can't turn sync back on.)
+        kept.aside.as_ref().is_none_or(|a| a.reason != KEYS_LOST)
+            && kept.uid == uid
             && kept.base == self.api.base()
             && server["exists"].as_bool() == Some(true)
             && server["epoch"].as_u64() == Some(kept.epoch)
@@ -495,7 +505,14 @@ impl Vault {
         match std::fs::remove_dir_all(self.data.join("sync")) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e.into()),
+            // Something in it is open (another window, a scanner): the state at least must go,
+            // or this computer would count as syncing with keys it no longer has. The caches
+            // go with the next turn-off, or are overwritten.
+            Err(e) => match std::fs::remove_file(self.local_file()) {
+                Ok(()) => Ok(()),
+                Err(gone) if gone.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(_) => Err(e.into()),
+            },
         }
     }
 
@@ -706,6 +723,23 @@ impl Vault {
                 notice = Some("removed".to_string());
             }
         }
+        // This computer's own key is gone for good (not a keychain that didn't answer just
+        // now: that is an error, said and tried again). Nothing here can prove it is this
+        // computer or open what it is handed: sync goes off here and says so, and the way back
+        // is to join again. The account's keys, if they are still here, are put aside as for
+        // any other reason.
+        let secrets = self.secrets_file();
+        if !local.device_id.is_empty() && secrets::lost(&secrets, DEVICE_SECRET) {
+            if secrets::lost(&secrets, KEYRING_SECRET) {
+                self.forget()?;
+            } else if secrets::get(&secrets, KEYRING_SECRET).is_some() {
+                self.leave(&local, KEYS_LOST)?;
+            } else {
+                return Err(keys_unread());
+            }
+            local = Local::default();
+            notice = Some(KEYS_LOST.to_string());
+        }
         // Keys put aside earlier: said for as long as they are kept, and deleted after that.
         let mut kept = None;
         if let Some((was, aside)) = self.kept() {
@@ -750,11 +784,16 @@ impl Vault {
                             state = "on";
                             self.catch_up(&mut local, &ring, &server).await;
                         }
+                        // The keychain didn't answer: the keys may well be there. Deleting
+                        // them now could delete the account's only copy.
+                        Err(_) if !secrets::lost(&self.secrets_file(), KEYRING_SECRET) => {
+                            return Err(keys_unread());
+                        }
                         Err(_) => {
                             // Approved here, and the keys are gone from where they were kept.
                             self.forget()?;
                             local = Local::default();
-                            notice = Some("keysLost".to_string());
+                            notice = Some(KEYS_LOST.to_string());
                             state = "off";
                         }
                     }

@@ -215,5 +215,8 @@ The account was reset, or this computer was removed from it. Your keys are kept 
 turn sync back on from the Sync tab if the account lists this computer again, or choose
 **Remove the keys…**.
 
+If the notice says this computer's sync keys are gone from its keychain, join again from the
+Sync tab: with your recovery key, or by approving this computer on another one that syncs.
+
 ### Where do I manage payment?
 On your account page, in the browser. The editor never asks for a card.

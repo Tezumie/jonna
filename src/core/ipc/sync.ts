@@ -56,7 +56,7 @@ export type SyncState = "signedOut" | "unavailable" | "off" | "pending" | "on";
  * deleted only when the person says so, turns sync on again from the start, or `until` passes.
  */
 export interface SyncKept {
-  reason: "reset" | "removed" | "account" | "server";
+  reason: "reset" | "removed" | "account" | "server" | "keysLost";
   at: number;
   /** When they are deleted (ms). */
   until: number;

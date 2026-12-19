@@ -72,6 +72,7 @@ unless noted.
 | · What an agent leaves running is visible: keep awake as a command, external agents' terminals listed | D476 |
 | · Claude Dark's accent is its blue | D477 |
 | · What the full suite found before 0.1.19: startup layout, the terminal's place, typing in a background window, Inspect tokens | D478 |
+| · Sync keys that vanish: the tab says so and offers to join again; a keychain that doesn't answer deletes nothing | D479 |
 
 ## Seeded from PLAN §19
 
@@ -17282,3 +17283,37 @@ The full UI suite before the release (293 of 300; one flake) and the owner tryin
 
 **Not seen:** the full suite again after these fixes; `browser.type` with the window in front
 and behind compared side by side (the script passed while the machine was in use).
+
+## D479 — Sync keys that vanish
+
+The owner's Sync tab said "Checking where sync stands…" and stayed there. The log had the
+cause: every status read failed with "This device's sync key is missing". The secrets store had
+no entry for this computer's key or the account's keys, while `sync/local.json` still said the
+computer syncs.
+
+- **The status read failed one step before the code that handles lost keys.** `status` read
+  the device's key first and returned its error; the `keysLost` path (sync goes off here, says
+  so, the tab offers to join again) sat behind it, for the account's keys only. Now a device
+  key that is gone for good is that same path. If the account's keys are still here they are
+  put aside (`leave`, reason `keysLost`) and never count as resumable: without the device's
+  own key they can't turn sync back on.
+- **A keychain that doesn't answer is not a lost key.** The old path ran `forget` on any error
+  reading the account's keys, which deletes both keys. A locked or busy keychain at that moment
+  deleted what may be the account's only copy. `secrets::lost` tells the two apart: no entry in
+  the file, or a keychain that answers "nothing here", is lost; an error isn't, and the status
+  read fails with a sentence that says to try again.
+- **`forget` that couldn't remove the sync folder left the state behind.** With a file in it
+  open (another window, a scanner) the keys were already deleted and `local.json` stayed: the
+  state the owner's computer was in, most likely. It now removes `local.json` by itself when the
+  folder won't go.
+- **The tab says when the status couldn't be read.** With no status and the last pass ended
+  offline or in an error, the tab shows the reason and "Try again" (`statusFailure`) instead of
+  "Checking…" for as long as it is open.
+
+**Tested:** unit tests (`secrets::lost`, the kept words, `statusFailure`); a new step in
+`scripts/sync-e2e.mjs` on the emulators: both keys gone, then only the device's key, each time
+off with the notice once and back on with the recovery key.
+
+**Not seen:** the "couldn't be checked" panel in a window (there is no sync service in UI
+tests); what removed the owner's keys on the day (the files point at a turn-off cut short, the
+log from then is gone).

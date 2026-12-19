@@ -3,6 +3,18 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.20
+
+Sync that says what is wrong.
+
+- **A computer whose sync keys are gone says so.** The Sync tab stayed on "Checking where sync
+  stands…" when this computer's keys were missing from its keychain. Sync now turns off there
+  with a notice, and the tab offers to join again with the recovery key or from another of your
+  computers. Your files and chats are untouched.
+- **A keychain that doesn't answer for a moment no longer costs the keys.** Sync waits and tries
+  again.
+- **When sync can't be checked, the tab says why**, with Try again.
+
 ## 0.1.19
 
 The chat comes first.

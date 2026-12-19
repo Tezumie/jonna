@@ -22,12 +22,20 @@ const WHY: Record<SyncKept["reason"], string> = {
   removed: "This computer was removed from sync",
   account: "Another account signed in on this computer",
   server: "The account's server changed",
+  keysLost: "This computer's own sync key is gone from its keychain",
 };
 
 /** The card shown where sync is turned on, while keys are kept. */
 export function keptWords(kept: SyncKept, now: number = Date.now()): KeptWords {
   const why = WHY[kept.reason] ?? WHY.reset;
   const left = daysLeft(kept.until, now);
+  // Its own key is what was lost: what is kept can't turn sync back on by itself.
+  if (kept.reason === "keysLost")
+    return {
+      title: "Sync is off on this computer",
+      text: `${why}, so sync stopped here. Your files and chats are untouched. To sync again, join from this computer. The account's keys it still holds are kept for ${left}.`,
+      resume: false,
+    };
   return {
     title: "Sync is off on this computer",
     text: kept.resumable

@@ -2076,6 +2076,52 @@ try {
     await drop(`teams/${account.uid}`);
   });
 
+  await step("a computer whose keys vanished goes off, says so, and joins again", async () => {
+    const lost = await computer(account, "lost");
+    hosts.push(lost);
+    const file = join(lost.data, "secrets.json");
+    const without = async (...names) => {
+      const secrets = JSON.parse(await readFile(file, "utf8"));
+      for (const name of names) {
+        check(name in secrets, `${name} is stored`);
+        delete secrets[name];
+      }
+      await writeFile(file, JSON.stringify(secrets));
+    };
+    await lost.sync("join_recovery", { name: "Lost", key: recoveryKey });
+    check((await lost.sync("status")).state === "on", "joined");
+    // Both gone, the state still there (a keychain that lost them, a turn-off cut short).
+    await without("sync-device-key", "sync-keyring");
+    const s = await lost.sync("status");
+    check(
+      s.state === "off" && s.notice === "keysLost" && s.exists === true && !s.kept,
+      JSON.stringify(s),
+    );
+    const again = await lost.sync("status");
+    check(again.state === "off" && again.notice === null, "the notice is said once");
+    await lost.sync("join_recovery", { name: "Lost", key: recoveryKey });
+    check((await lost.sync("status")).state === "on", "back with the recovery key");
+    // Only its own key gone: the account's keys are put aside, and can't turn sync back on.
+    await without("sync-device-key");
+    const half = await lost.sync("status");
+    check(
+      half.state === "off" &&
+        half.notice === "keysLost" &&
+        half.kept?.reason === "keysLost" &&
+        half.kept.resumable === false,
+      JSON.stringify(half),
+    );
+    await lost.sync("join_recovery", { name: "Lost", key: recoveryKey });
+    const on = await lost.sync("status");
+    check(on.state === "on" && !on.kept, JSON.stringify(on));
+    check(
+      (await lost.sync("record_get", { collection: "settings", id: "after" })).text ===
+        '"new keys"',
+      "and reads",
+    );
+    lost.stop();
+  });
+
   await step("sync reset from the account page turns it off everywhere", async () => {
     const r = await fetch(`${BASE}/api/sync/reset`, {
       method: "POST",

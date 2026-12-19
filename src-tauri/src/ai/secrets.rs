@@ -219,6 +219,28 @@ pub fn has_with(vault: Option<&dyn Vault>, path: &Path, id: &str) -> bool {
     get_with(vault, path, id).is_some()
 }
 
+/// Whether a value is gone for good: the file has no entry for it, or its entry points at the
+/// keychain and the keychain answers that it holds nothing. A keychain that fails to answer
+/// (locked, busy, not running just now) is not that: the value may well be there, and whoever
+/// asks must not act as if it were deleted.
+pub fn lost(path: &Path, id: &str) -> bool {
+    migrate_once(path);
+    lost_with(vault(), path, id)
+}
+
+pub fn lost_with(vault: Option<&dyn Vault>, path: &Path, id: &str) -> bool {
+    let Some(stored) = load(path).remove(id) else {
+        return true;
+    };
+    if stored != IN_KEYCHAIN {
+        return false;
+    }
+    let Some(vault) = vault else {
+        return false;
+    };
+    matches!(vault.get(&account(path, id)), Ok(None)) && matches!(vault.get(id), Ok(None))
+}
+
 /// Whether the file lists an entry, whatever became of its value in the keychain.
 pub fn listed(path: &Path, id: &str) -> bool {
     load(path).contains_key(id)
@@ -366,6 +388,31 @@ mod tests {
             std::env::temp_dir().join(format!("ide-secrets-{name}-{}.json", std::process::id()));
         let _ = std::fs::remove_file(&p);
         p
+    }
+
+    #[test]
+    fn a_keychain_that_does_not_answer_is_not_a_lost_value() {
+        let path = temp("lost");
+        let vault = MemoryVault::default();
+        let v: Option<&dyn Vault> = Some(&vault);
+        // Never stored.
+        assert!(lost_with(v, &path, "sync-device-key"));
+        set_with(v, &path, "sync-device-key", Some("k")).unwrap();
+        assert!(!lost_with(v, &path, "sync-device-key"));
+        // Locked or busy: the value isn't readable, and isn't lost either.
+        let locked = MemoryVault {
+            refuse: true,
+            ..Default::default()
+        };
+        let l: Option<&dyn Vault> = Some(&locked);
+        assert_eq!(get_with(l, &path, "sync-device-key"), None);
+        assert!(!lost_with(l, &path, "sync-device-key"));
+        // No keychain this run, with the value in one: not known to be lost.
+        assert!(!lost_with(None, &path, "sync-device-key"));
+        // The keychain answers that it holds nothing: lost.
+        vault.items.lock().unwrap().clear();
+        assert!(lost_with(v, &path, "sync-device-key"));
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]

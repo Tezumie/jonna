@@ -492,6 +492,17 @@ export interface StatusBarWords {
  * The status bar item: there only when sync is open to the account and on here (or waiting to
  * be approved). An icon and a short word; the rest is the tooltip.
  */
+/**
+ * Why where sync stands isn't known, when the last try to read it failed (the status was never
+ * read, and the pass ended offline or with an error). Null while the first read is under way.
+ */
+export function statusFailure(activity: ActivityLike): string | null {
+  if (activity.state === "offline")
+    return `${activity.message ?? "The sync service couldn't be reached."} Sync tries again by itself.`;
+  if (activity.state === "error") return activity.message ?? "Sync ran into a problem.";
+  return null;
+}
+
 export function statusBarWords(
   available: boolean,
   state: string | null,

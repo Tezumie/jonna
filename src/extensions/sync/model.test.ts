@@ -47,6 +47,7 @@ import {
   snapshotSize,
   snapshotSpacing,
   statusBarWords,
+  statusFailure,
   storageByProject,
   storageNotice,
   storageShare,
@@ -295,6 +296,19 @@ test("sync: storage filling up, and how long history is kept", () => {
   assert.equal(retentionText(30), "Keeps the last 30 days this project was worked on");
   assert.equal(retentionText(1), "Keeps the last day this project was worked on");
   assert.equal(retentionText(0), "Keeps every snapshot");
+});
+
+test("sync: a status that couldn't be read is said, not left as checking", () => {
+  assert.equal(statusFailure({ state: "off", message: null, at: null }), null);
+  assert.equal(statusFailure({ state: "syncing", message: null, at: null }), null);
+  assert.equal(
+    statusFailure({ state: "error", message: "The keychain didn't answer.", at: null }),
+    "The keychain didn't answer.",
+  );
+  assert.match(
+    statusFailure({ state: "offline", message: "No connection.", at: null }) ?? "",
+    /^No connection\. Sync tries again by itself\.$/,
+  );
 });
 
 test("sync: the status bar item", () => {

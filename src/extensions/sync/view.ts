@@ -37,6 +37,7 @@ import {
   SYNC_PAGES,
   type SyncPageId,
   shownPages,
+  statusFailure,
 } from "./model";
 import { drawPage, lapsedCallout, type PageKit, RESET_NOTE } from "./pages";
 import { DEFAULT_DEVICE_NAME, type SyncSession, type SyncStep } from "./session";
@@ -548,7 +549,22 @@ class SyncView implements DockView, PageKit {
     if (plan === "offered" && hasPlanPage()) return this.offer();
     if (profile.sync !== true || status?.state === "unavailable")
       return [this.panel(null, this.text("Sync isn't open to this account yet."))];
-    if (!status) return [this.panel(null, this.text("Checking where sync stands…", true))];
+    if (!status) {
+      // Never read, and the last try failed: said, with a way to try again, instead of
+      // "checking" for as long as the tab is open.
+      const failed = statusFailure(controller.activity.peek());
+      if (failed === null)
+        return [this.panel(null, this.text("Checking where sync stands…", true))];
+      return [
+        this.panel(
+          "Sync couldn't be checked",
+          this.text(failed),
+          this.buttonRow(
+            this.button("Try again", () => this.run("sync.show"), "secondary", "refresh-cw"),
+          ),
+        ),
+      ];
+    }
     const step = session.step.peek();
     if (step.step === "key") return this.keyStep(step.purpose, step.error);
     // The subscription ended and sync isn't on here: turning it on or joining would write.
