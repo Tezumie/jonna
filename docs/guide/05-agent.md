@@ -506,12 +506,17 @@ A panel on the right of the chat shows small cards:
   path, open it in a terminal, change folder, or **Add folder…** to put another folder beside it.
   Added folders are listed under the first; the agent reads and edits files in all of them
   (name the folder in front of a path, as in `api/src/x.ts`). Remove one from its menu.
+- **Connectors:** your MCP servers, the first three and **Show more**. Click one to sign in,
+  restart or remove it.
 - **Context:** how full the context window is, split into messages, attachments, system prompt,
   rules and memory, skills, built-in tools (click for each tool's share) and MCP tools (each
   server's). Deferred tools, which the agent loads by name when it needs them, are listed apart:
   they aren't in the window yet. Below: how much more the chat can take before the agent
   summarizes it by itself, and **Compact session** to do it now (an external agent such as Claude
-  Code gets its own `/compact`).
+  Code gets its own `/compact`). With the IDE's own agent the card also has **Context length**
+  (how much context to use: pick a size or **Custom…**; a model never gets more than its own
+  window) and **Auto-compact at** (the size at which the older part is summarized, or **Off**).
+  An external agent keeps its own context, so its chats don't have these two.
 - **Changes:** lines added and removed, the files, **Review**, **Keep all**, **Undo all**, and a
   **Create PR** button when the folder is on GitHub.
 - **Background:** helpers, background subagents, commands with their running time and Stop
@@ -519,8 +524,8 @@ A panel on the right of the chat shows small cards:
   with **Check now** and **Stop watching**.
 - **Plan:** the agent's to-do list.
 
-Each card folds from its header. To move one, hover its header and drag the grip at its right
-edge; the order holds for every chat.
+Each card folds from its header, and each chat remembers its own. To move one, hover its header
+and drag the grip at its right edge; the order holds for every chat.
 
 The panel sits beside the chat when the tab is wide enough, and otherwise opens as a sheet from the
 **Chat details** button beside the chat's tabs. The chat's **⋯** menu (**Chat actions**) is the
@@ -653,14 +658,20 @@ built-in list of common hosted models (approximate). Local Ollama models cost no
 - **Budget per chat** (`agent.budget.perChat`, in dollars): the agent warns at 80 % and asks
   before going past it.
 - The **Usage** page shows what the agent and the AI features used on this computer: today, the
-  last 7 and 30 days, a bar per day, models and features, the chats that cost the most (click one
-  to open it) and the chat you're in with its budget. [Show usage](command:agent.showUsage)
-- **Providers and limits** on the Usage page shows what each provider reports about its limits:
+  last 7 and 30 days, a bar per day, models, the chats that used the most (click one to open
+  it), the chat you're in with its budget, and features. **Tokens** / **Cost** at the top
+  chooses what all of it is measured in. [Show usage](command:agent.showUsage)
+- **Plan limits**, at the top of the page, shows what an external agent reports of its plan: a
+  row per window (Claude Code: 5 hours and a week) with when it resets, a bar, a mark for where
+  the window stands now, and the percent used. Claude Code reports them once a chat with it has
+  run; Codex after you send it `/status`. The IDE shows only what the agent reports and never
+  reads its sign-in.
+- **Providers** on the Usage page shows what each provider reports about its limits:
   requests and tokens left and when they reset (Anthropic, OpenAI and compatible services, after a
   request), or your OpenRouter credits, and "not reported" where a provider says nothing.
 - The history is kept for 90 days in the app's data folder and never leaves your computer.
   **Clear usage history…** deletes it; `agent.usage.keepHistory` turns it off.
-- Open the Usage page from the Channels view's **⋯**, the chat's **⋯** menu or Settings → Agent.
+- Open the Usage page from **Usage** in the Chats view, the chat's **⋯** menu or Settings → Agent.
 
 ```json
 "agent.prices": {
@@ -826,6 +837,7 @@ before it edits it. Its own edits are never reported back to it.
 | Review changes with the agent… | | A second opinion on a diff. |
 | Close what the agent opened | Ctrl+Shift+Alt+W | Closes the tabs and windows the agent opened. |
 | Show usage | | Opens the Usage page. |
+| Set context length… | | How much context the IDE's agent uses, in tokens. |
 | Toggle chat details | | Shows or hides the details panel. |
 | Agent: choose output style… | | How the agent talks while it works (`/output-style`). |
 | Agent background commands | | Lists commands the agent left running. |
@@ -842,7 +854,8 @@ The agent's settings are under Settings → **Agent**. The ones that matter most
 | `agent.effort` | `default` | Reasoning effort for models that take it. |
 | `agent.thinking` | `auto` | Let reasoning models think before answering. |
 | `agent.fallbackModel` | `""` | A model to go on with at a usage limit. |
-| `agent.cloudContextLength` | `200000` | Most context to use with hosted models; older messages are summarized past 80 %. |
+| `agent.cloudContextLength` | `200000` | Most context to use with hosted models. |
+| `agent.autoCompactAt` | `80` | Summarize the older part of a chat when its messages fill this percent of their room (with `agent.autoCompact` on). |
 | `agent.runCommands` | `ask` | Whether the agent asks before running commands (`ask`, `auto`, `full`). |
 | `agent.sandbox` | `off` | Run the agent's commands in the system's sandbox (`auto`, `off`). |
 | `agent.sandbox.denyRead` | secrets | What sandboxed commands can't read (paths, `${secrets}`, `${keychains}`, `${browserProfiles}`, `${envFiles}`). |

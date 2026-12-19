@@ -235,6 +235,11 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
   click outside closes). `agent.toggleDetails { session?, show? }`; `agent.moveDetailsCard
   { card, before? }` (dragging a header's grip, D409); folded cards, their order and "hidden"
   are kept in the global state; `ide://agent/details`. The branch row runs `git.checkout`.
+  D482: folded and hidden are per chat (`chats` in that state; the order stays global); a chat's
+  context use is saved with it; the Context card has Context length (a menu, and Custom… →
+  `agent.setContextLength { tokens?, local? }`) and Auto-compact at (`agent.autoCompactAt`, the
+  sizes from `autoCompactTokens`) for the IDE's own agent; a Connectors card lists the MCP
+  servers (`useConnectors`, three and Show more; a row runs `agent.mcpServerActions`).
 - **AI features menu** (`aiFeatures.ts`, D230): the status bar's sparkle lists the AI features
   outside the chat with on/off (`agent.aiFeatures { toggle }`, `ide://ai/features`), and "Choose
   models…" (Settings → AI in the editor). They left the Agents page.
@@ -459,7 +464,11 @@ Agent ergonomics (D191):
   `usagePage.ts` is the Usage page (dock view `agent.usage`: today / 7 / 30 days, a bar per day,
   models, features, providers with their limits, top chats, this chat and its budget, clear);
   commands `agent.showUsage`, `agent.clearUsageHistory`, `agent.refreshUsageLimits`; state
-  `ide://agent/usage/history` (`?days=`) and `ide://agent/usage/limits` (in `usage.ts`). Limits:
+  `ide://agent/usage/history` (`?days=`) and `ide://agent/usage/limits` (in `usage.ts`). D482:
+  the page measures in tokens unless cost is chosen and starts with Plan limits — `planUsage.ts`
+  keeps what external agents report of their plan (`noteQuota` from the protocol's quota method,
+  `noteStatusLimits` from a `/status` answer; the last reading in the global state), at
+  `ide://agent/usage/plan`; `agent.refreshUsageLimits` asks the running agents again. Limits:
   the rate-limit headers Rust kept from each provider's last response and OpenRouter's key
   credits (`refreshLimits`). Entry points: the Chats view's nav under the search box (Agents,
   Settings, Usage), the chat's ⋯ menu, Settings → Agent (a row and a ↗ link). Styles:

@@ -42,11 +42,16 @@ export const ICONS = [
   // The composer's Send (D385). It was in Icon.ts's names but not here, so the button drew
   // nothing; src/ui/iconNames.test.ts checks the names against the sprite now (D420).
   "corner-down-left",
+  // The Usage page and the Context card's two settings (D482).
+  "ruler", "fold-vertical",
 ];
 
 // Our own glyphs (not Lucide): layout-region toggles in their "on" form (filled region), drawn
 // on the same 24-unit grid as the Lucide outline versions so on/off swap without shifting.
 const CUSTOM = {
+  // Usage (D482): a dial and its needle. Lucide's gauge fills the whole grid, so beside the other
+  // glyphs it read as larger and lighter; this one keeps their margin.
+  gauge: '<path d="m12 13 3.5-3.5" /><path d="M5.07 17a8 8 0 1 1 13.86 0" />',
   // The agent (D122, D123): a four-pointed star with concave sides — the common "AI" mark —
   // drawn on its own (Lucide's sparkle has a different curve).
   agent:

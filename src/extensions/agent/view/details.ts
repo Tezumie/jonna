@@ -1,12 +1,16 @@
 // The chat's details panel (D231, after Claude Code's desktop app): small cards beside the
 // conversation — Environment (folder, branch, model, agent, mode), Context (how full the window
 // is and with what), Changes, Background work, Plan — each folding from its header (remembered
-// for every chat). A wide chat tab shows it on the right (agent.detailsPanel); a narrow one keeps
+// by each chat for itself). A wide chat tab shows it on the right (agent.detailsPanel); a narrow one keeps
 // it behind the header's button as a sheet over the right edge (Esc or a click outside closes).
 // Every button runs a command; data comes from chatDetails.ts (also ide://agent/details).
 
 import {
+  AUTO_COMPACT_DEFAULT,
+  autoCompactPercent,
+  CONNECTORS_SHOWN,
   type ContextKey,
+  contextLengthChoices,
   type DetailsCard,
   type DetailsLayout,
   detailsLayout,
@@ -26,7 +30,7 @@ import { type MenuItem, showContextMenu, showMenu } from "../../../ui/Menu";
 import { setTooltip } from "../../../ui/Tooltip";
 import { backgroundProcesses } from "../backgroundProcesses";
 import { agentOwnModel } from "../chatAgentModel";
-import type { ChatDetailsData, DetailsHost } from "../chatDetails";
+import type { ChatDetailsData, Connector, DetailsHost } from "../chatDetails";
 import { customModes } from "../customModes";
 import { prWatches } from "../prWatches";
 import { scheduledMessages } from "../schedules";
@@ -75,6 +79,7 @@ const BRANCH_MS = 20_000;
 
 const TITLES: Record<DetailsCard, string> = {
   environment: "Environment",
+  connectors: "Connectors",
   context: "Context",
   changes: "Changes",
   background: "Background",
@@ -91,6 +96,10 @@ export class ChatDetails implements Disposable {
   private sheetOpen = false;
   private branch: string | null = null;
   private limit: number | null = null;
+  /** The agent's MCP servers (the Connectors card), read when they change. */
+  private connectors: Connector[] = [];
+  /** What the model allows for the context length (null: not known, or an external agent). */
+  private choice: { local: boolean; max: number | null } | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private tick: ReturnType<typeof setTimeout> | undefined;
   private dirty = true;
@@ -156,6 +165,8 @@ export class ChatDetails implements Disposable {
         host.watchHelpers();
         host.watchFolders();
         deps.openFolder.value;
+        deps.setting("agent.autoCompact");
+        deps.setting("agent.autoCompactAt");
         this.invalidate();
         return undefined;
       }),
@@ -164,7 +175,7 @@ export class ChatDetails implements Disposable {
     // throttle and worked out the context sizes again, which lagged in long chats).
     this.store.add(
       effect(() => {
-        host.folded.value;
+        host.foldedOf(session.id);
         host.order.value;
         untracked(() => {
           if (this.lastData && this.visible() && !this.dirty) this.render(false);
@@ -177,7 +188,7 @@ export class ChatDetails implements Disposable {
     this.store.add(
       effect(() => {
         deps.setting("agent.detailsPanel");
-        host.hidden.value;
+        host.hiddenOf(session.id);
         this.place();
         return undefined;
       }),
@@ -186,10 +197,32 @@ export class ChatDetails implements Disposable {
     this.store.add(
       effect(() => {
         session.model.value;
+        // The lengths asked for (the card's Context length row changes them).
+        deps.setting("agent.cloudContextLength");
+        deps.setting("agent.contextLength");
         const asked = session.model.peek();
-        void host.contextLimit(session).then((limit) => {
-          if (this.store.isDisposed || session.model.peek() !== asked) return;
-          this.limit = limit;
+        void Promise.all([host.contextLimit(session), host.contextChoice(session)]).then(
+          ([limit, choice]) => {
+            if (this.store.isDisposed || session.model.peek() !== asked) return;
+            this.limit = limit;
+            this.choice = choice;
+            this.invalidate();
+          },
+        );
+        return undefined;
+      }),
+    );
+    // The connectors: when a server starts or fails, a turn ends (they start with the first
+    // message) or the settings change (one was added or turned off).
+    this.store.add(
+      effect(() => {
+        host.watchConnectors();
+        session.status.value;
+        deps.setting("agent.mcpServers");
+        void host.connectors().then((list) => {
+          if (this.store.isDisposed) return;
+          if (JSON.stringify(list) === JSON.stringify(this.connectors)) return;
+          this.connectors = list;
           this.invalidate();
         });
         return undefined;
@@ -256,7 +289,8 @@ export class ChatDetails implements Disposable {
 
   visible(): boolean {
     const layout = this.layout();
-    return layout === "side" ? !this.deps.host.hidden.peek() : this.sheetOpen;
+    const { host, session } = this.deps;
+    return layout === "side" ? !untracked(() => host.hiddenOf(session.id)) : this.sheetOpen;
   }
 
   /** Shows or hides it (flips without `show`); returns whether it shows. */
@@ -264,7 +298,7 @@ export class ChatDetails implements Disposable {
     const next = show ?? !this.visible();
     if (this.layout() === "side") {
       this.sheetOpen = false;
-      this.deps.host.setHidden(!next);
+      this.deps.host.setHidden(this.deps.session.id, !next);
     } else this.sheetOpen = next;
     this.place();
     if (next && this.layout() !== "side")
@@ -333,10 +367,11 @@ export class ChatDetails implements Disposable {
       clearTimeout(this.tick);
     }
     this.lastData = data;
-    const folded = host.folded.peek();
+    const folded = untracked(() => host.foldedOf(session.id));
     // Only cards with something real in them.
     const cards: CardContent[] = [];
     cards.push(this.environment(data));
+    if (this.connectors.length) cards.push(this.connectorsCard());
     if (data.context) cards.push(this.context(data.context));
     if (data.changes.files) cards.push(this.changes(data));
     const bg = data.background;
@@ -501,6 +536,61 @@ export class ChatDetails implements Disposable {
     return { card: "environment" as const, summary: env.folder?.name ?? env.model, body };
   }
 
+  /** The agent's MCP servers: the first few, the rest behind "Show more"; a row opens its actions. */
+  private connectorsCard() {
+    const all = this.connectors;
+    const open = this.open.has("connectors");
+    const shown = open ? all : all.slice(0, CONNECTORS_SHOWN);
+    const body: HTMLElement[] = shown.map((c) => {
+      const trouble =
+        c.state === "failed" ? "Failed" : c.state === "waiting" ? "Needs input" : null;
+      const r = row(
+        h("span", { class: "agent-details-badge", "aria-hidden": "true" }, c.name.charAt(0)),
+        c.name,
+        trouble,
+        { action: "connector", name: c.name },
+      );
+      if (c.state === "starting") r.classList.add("is-starting");
+      if (trouble) r.classList.add("is-trouble");
+      setTooltip(
+        r,
+        `${c.name} · ${
+          c.state === "running"
+            ? `${c.tools} tool${c.tools === 1 ? "" : "s"}`
+            : c.state === "failed"
+              ? (c.error ?? "didn't start")
+              : c.state === "starting"
+                ? "starting"
+                : c.state === "waiting"
+                  ? "waiting for you"
+                  : "starts with the agent's next message"
+        } · Sign in, restart, remove…`,
+        "agent.mcpServerActions",
+      );
+      return r;
+    });
+    if (all.length > CONNECTORS_SHOWN) {
+      const more = h(
+        "button",
+        {
+          class: "agent-details-row is-plain agent-details-muted agent-details-all",
+          type: "button",
+          "data-action": "sub",
+          "data-fold": "connectors",
+          "aria-expanded": String(open),
+        },
+        open ? "Show less" : "Show more",
+      );
+      body.push(more);
+    }
+    const running = all.filter((c) => c.state === "running").length;
+    return {
+      card: "connectors" as const,
+      summary: running ? `${running} of ${all.length} running` : String(all.length),
+      body,
+    };
+  }
+
   private context(c: NonNullable<ChatDetailsData["context"]>) {
     const about = c.estimated ? "about " : "";
     const head = h(
@@ -614,6 +704,40 @@ export class ChatDetails implements Disposable {
       );
       rows.push(line);
     }
+    // The two settings that decide how much the window holds, changed here (as Claude Code's
+    // "Auto-compact at"): the IDE's own agent only, an external one manages its context.
+    const settings: HTMLElement[] = [];
+    if (this.choice && !c.external) {
+      // What's in effect: the setting, capped at the model's own window.
+      const asked = this.lengthSetting(this.choice.local);
+      const inEffect = this.limit !== null && this.limit > 0 ? this.limit : asked;
+      const length = row("ruler", "Context length", formatTokens(inEffect), {
+        action: "contextLength",
+      });
+      setTooltip(
+        length,
+        `${
+          this.choice.local
+            ? "Context to ask of local models (more uses more memory)"
+            : "Most context to use with hosted models (less costs less per request)"
+        }${inEffect < asked ? ` · Set to ${formatTokens(asked)}, this model takes ${formatTokens(inEffect)}` : ""} · Change`,
+      );
+      const at = this.autoCompactAt();
+      const tokens = c.autoCompactChoices.find((x) => x.percent === at)?.tokens;
+      const auto = row(
+        "fold-vertical",
+        "Auto-compact at",
+        at === null ? "Off" : tokens !== undefined ? formatTokens(tokens) : `${at}%`,
+        { action: "autoCompact" },
+      );
+      setTooltip(
+        auto,
+        at === null
+          ? "Off: when the context fills up, the oldest messages are left out instead of summarized · Change"
+          : "The older part of the chat is summarized once its messages pass this many tokens · Change",
+      );
+      settings.push(h("div", { class: "agent-details-rows agent-details-settings" }, length, auto));
+    }
     // When the IDE's agent summarizes by itself, and a way to do it now (D409, as Claude Code's
     // Compact session); an external agent gets its own /compact.
     const extra: HTMLElement[] = [];
@@ -649,7 +773,7 @@ export class ChatDetails implements Disposable {
     return {
       card: "context" as const,
       summary: `${c.percent}%`,
-      body: [head, bar, h("div", { class: "agent-details-rows" }, ...rows), ...extra],
+      body: [head, bar, ...settings, h("div", { class: "agent-details-rows" }, ...rows), ...extra],
     };
   }
 
@@ -1075,7 +1199,7 @@ ${x.repeat} · next ${describeNext(x.next, now)}`,
     const a = el.dataset.action;
     if (a === "fold") {
       const card = el.dataset.card as DetailsCard;
-      host.setFolded(card, !host.folded.peek().has(card));
+      host.setFolded(session.id, card, !untracked(() => host.foldedOf(session.id)).has(card));
     } else if (a === "sub") {
       const id = el.dataset.fold ?? "";
       if (this.open.has(id)) this.open.delete(id);
@@ -1099,9 +1223,12 @@ ${x.repeat} · next ${describeNext(x.next, now)}`,
     else if (a === "folder") this.revealFolder(el.dataset.extra !== undefined, el.dataset.path);
     else if (a === "model") this.deps.showModelMenu(el);
     else if (a === "agent") run("agent.editAgent", { name: el.dataset.name });
+    else if (a === "connector") run("agent.mcpServerActions", { server: el.dataset.name });
     else if (a === "mode") this.showModes(el);
     else if (a === "outputStyle") run("agent.setOutputStyle", {});
     else if (a === "branch") run("git.checkout", {});
+    else if (a === "contextLength") this.showLengths(el);
+    else if (a === "autoCompact") this.showAutoCompact(el);
     else if (a === "compact") {
       // An external agent compacts its own context: its /compact (D409).
       if (el.dataset.external) run("agent.send", { session: session.id, message: "/compact" });
@@ -1195,6 +1322,80 @@ ${x.repeat} · next ${describeNext(x.next, now)}`,
       });
     this.menu?.dispose();
     this.menu = showContextMenu(e.clientX, e.clientY, items);
+  }
+
+  /** The context length in use for local or hosted models (the setting, else its default). */
+  private lengthSetting(local: boolean): number {
+    const value = untracked(() =>
+      this.deps.setting(local ? "agent.contextLength" : "agent.cloudContextLength"),
+    );
+    return typeof value === "number" && value > 0 ? value : local ? 16_384 : 200_000;
+  }
+
+  private showLengths(anchor: HTMLElement): void {
+    const choice = this.choice;
+    if (!choice) return;
+    const current = this.lengthSetting(choice.local);
+    const key = choice.local ? "agent.contextLength" : "agent.cloudContextLength";
+    this.menu?.dispose();
+    this.menu = showMenu(
+      anchor,
+      [
+        ...contextLengthChoices(choice.local, choice.max, current).map(
+          (n): MenuItem => ({
+            label: n === choice.max ? `${formatTokens(n)} (the model's window)` : formatTokens(n),
+            checked: n === current,
+            run: () => this.deps.run("settings.set", { key, value: n }),
+          }),
+        ),
+        {
+          label: "Custom…",
+          separatorBefore: true,
+          run: () => this.deps.run("agent.setContextLength", { local: choice.local }),
+        },
+      ],
+      "Context length",
+    );
+  }
+
+  /** agent.autoCompactAt as a percent, or null when automatic summaries are off. */
+  private autoCompactAt(): number | null {
+    return untracked(() =>
+      this.deps.setting("agent.autoCompact") === false
+        ? null
+        : autoCompactPercent(this.deps.setting("agent.autoCompactAt")),
+    );
+  }
+
+  /** When the chat is summarized by itself: a size in tokens of messages (sooner … later), or never. */
+  private showAutoCompact(anchor: HTMLElement): void {
+    const at = this.autoCompactAt();
+    const choices = this.lastData?.context?.autoCompactChoices ?? [];
+    const { run } = this.deps;
+    const items: MenuItem[] = choices.map((x, i) => ({
+      label: `${formatTokens(x.tokens)}${
+        x.percent === AUTO_COMPACT_DEFAULT
+          ? " (default)"
+          : i === 0
+            ? " (sooner)"
+            : i === choices.length - 1
+              ? " (later)"
+              : ""
+      }`,
+      checked: at === x.percent,
+      run: () => {
+        run("settings.set", { key: "agent.autoCompactAt", value: x.percent });
+        if (at === null) run("settings.set", { key: "agent.autoCompact", value: true });
+      },
+    }));
+    items.push({
+      label: "Off",
+      checked: at === null,
+      separatorBefore: true,
+      run: () => run("settings.set", { key: "agent.autoCompact", value: false }),
+    });
+    this.menu?.dispose();
+    this.menu = showMenu(anchor, items, "Auto-compact at");
   }
 
   private showModes(anchor: HTMLElement): void {

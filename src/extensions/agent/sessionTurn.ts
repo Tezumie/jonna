@@ -3,6 +3,7 @@
 // the verify step and formatting after it, and how the turn ends. The state stays on the session.
 
 import type { SentAttachment } from "../../core/agent/attachments";
+import { autoCompactPercent } from "../../core/agent/chatDetails";
 import { customModeId, findCustomMode, modeAllows } from "../../core/agent/chatModes";
 import { needsCompaction } from "../../core/agent/compact";
 import { charsFor, type Item } from "../../core/agent/conversation";
@@ -920,7 +921,8 @@ From the user's hooks: ${words}`,
         if (s.peek<boolean>("agent.autoCompact") === false) return;
         // After a failed summary, wait until the conversation has grown before trying again.
         if (session.items.length <= session.compactFailedAt) return;
-        if (needsCompaction(session.items, budgetChars))
+        const ratio = autoCompactPercent(s.peek<number>("agent.autoCompactAt")) / 100;
+        if (needsCompaction(session.items, budgetChars, ratio))
           await compactWith(session, choice, budgetChars, undefined, true, false, {
             tools: turnTools,
             think,

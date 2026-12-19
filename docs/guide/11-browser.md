@@ -93,8 +93,8 @@ The browser tab behaves like a real browser, and keeps your local work in the ID
 
 ### Other sites inside the tab
 
-On Windows and macOS, turn on `browser.embedSites` to show other sites in the tab itself, as VS
-Code does, instead of in a separate window. While one of the IDE's menus or dialogs is open the
+On Windows and macOS other sites show in the tab itself, as VS Code does (`browser.embedSites`,
+on by default; turn it off to give each site a separate window). While one of the IDE's menus or dialogs is open the
 page hides behind it, and you see a still picture of it. **Open site in its own window** in the
 More menu switches one tab back to a window (**Show site in this tab** returns it). Where
 embedding isn't available or fails, sites open in their own window.
@@ -209,7 +209,7 @@ it asks first. See [The agent](05-agent.md).
 | `browser.notifyOnServer` | `true` | When a terminal prints a local server's address, offer to open it |
 | `browser.liveReload.onEdit` | `true` | Previews of workspace files update while you type; CSS applies without a reload |
 | `browser.externalLinks` | `ide` | Where links and popups to other sites open: `ide` or `system` |
-| `browser.embedSites` | `false` | Show other sites inside the tab (Windows and macOS) instead of their own window |
+| `browser.embedSites` | `true` | Show other sites inside the tab (Windows and macOS) instead of their own window |
 
 ## Commands
 
@@ -240,8 +240,8 @@ it asks first. See [The agent](05-agent.md).
 
 ### A site opens in a separate window. Can it stay in the tab?
 
-On Windows and macOS, turn on `browser.embedSites`. Local servers and workspace files always show
-in the tab.
+On Windows and macOS it does, unless `browser.embedSites` is off; on Linux a site always gets its
+own window. Local servers and workspace files always show in the tab.
 
 ### My dev server's page doesn't reload when I save.
 

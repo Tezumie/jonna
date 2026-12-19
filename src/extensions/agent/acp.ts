@@ -54,6 +54,7 @@ import { isThisWorkspace } from "./chatWorkspace";
 import { registerSlashSource } from "./composerExtras";
 import { newId } from "./ids";
 import { mayDeleteFiles } from "./permissions";
+import { noteQuota, registerQuotaReader } from "./planUsage";
 import { askProtectedWrite, askRiskyAccess, protectedTarget, riskyTargets } from "./riskyGuard";
 import type { AgentSession } from "./session";
 import { setChatFolder } from "./toolRoots";
@@ -133,6 +134,8 @@ export class AcpBackend {
    */
   private historyMissing = false;
   private readonly reviews: AgentReviews;
+  /** This agent among those the Usage page can ask for plan usage, while it runs. */
+  private quotaReader: { dispose(): void } | undefined;
   /** This turn's look at the folder before it began (D208), for the files the agent changed. */
   private watch: TurnWatch | null = null;
   /** The session's cost so far as the agent last reported it (usage_update), in dollars. */
@@ -240,6 +243,7 @@ export class AcpBackend {
     const s = this.session;
     return {
       update: (_sid, u) => this.onUpdate(u),
+      quota: (snapshot) => noteQuota(this.services, this.config.name, snapshot),
       requestPermission: async ({ toolCall, options }) => {
         const raw =
           toolCall.title ??
@@ -947,6 +951,8 @@ export class AcpBackend {
           if (this.stderr.length > 40) this.stderr.shift();
         },
         exit: () => {
+          this.quotaReader?.dispose();
+          this.quotaReader = undefined;
           this.client?.dispose();
           this.client = undefined;
           this.acpSession = undefined;
@@ -1024,6 +1030,7 @@ export class AcpBackend {
       this.historyMissing = !resumed && this.session.items.some((i) => i.type === "user");
       this.publish(await this.withLaunchModels(this.client.settings, root));
       await this.applyRemembered();
+      this.readQuota();
     } catch (err) {
       const tail = this.stderr.slice(-4).join("\n");
       await this.stop();
@@ -1032,6 +1039,22 @@ export class AcpBackend {
         `${this.config.name} didn't start: ${message}${tail ? `\n${tail}` : ""}\n(${this.config.command} ${(this.config.args ?? []).join(" ")}${this.config.description ? ` — ${this.config.description}` : ""})`,
       );
     }
+  }
+
+  /**
+   * The agent's plan usage (D482), when it reports any: read once it runs and after each turn
+   * (it also pushes changes), and on demand by the Usage page while it runs. Never waited for.
+   */
+  private readQuota(): void {
+    const client = this.client;
+    if (!client?.reportsQuota) return;
+    this.quotaReader ??= registerQuotaReader(this.config.name, () => client.quotaStatus());
+    void client
+      .quotaStatus()
+      .then((snapshot) => {
+        if (snapshot) noteQuota(this.services, this.config.name, snapshot);
+      })
+      .catch(() => {});
   }
 
   /**
@@ -1107,6 +1130,7 @@ export class AcpBackend {
     try {
       stop = await this.client.prompt(this.acpSession, blocks);
       this.recordTurn();
+      this.readQuota();
     } finally {
       settingsSub.dispose();
       autoApplySub.dispose();
@@ -1363,6 +1387,8 @@ export class AcpBackend {
     mcpAgentAccess.release(`acp:${this.session.id}`);
     this.ideTools = "off";
     ideToolsTransport.delete(this.session.id);
+    this.quotaReader?.dispose();
+    this.quotaReader = undefined;
     this.client?.dispose();
     this.client = undefined;
     this.acpSession = undefined;

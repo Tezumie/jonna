@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   AUTO_CHAT_WIDTH,
+  autoCompactPercent,
+  autoCompactTokens,
   chatChanges,
   contextBreakdown,
+  contextLengthChoices,
   conversationSizes,
   DETAILS_CARDS,
   DETAILS_WIDTH,
@@ -15,12 +18,16 @@ import {
   MIN_CHAT_WIDTH,
   mcpServerOf,
   moveCard,
+  parseTokenCount,
   promptPartsOf,
   rememberPromptParts,
+  sanitizeChatChoices,
   sanitizeFolded,
   sanitizeOrder,
+  savedUsage,
   toolSizes,
   untilAutoCompact,
+  withChatChoice,
 } from "./chatDetails";
 
 test("details: auto shows the panel beside the chat when the chat keeps a comfortable width", () => {
@@ -193,11 +200,59 @@ test("details: folded cards keep known names once", () => {
   assert.deepEqual(sanitizeFolded("context"), []);
 });
 
+test("details: each chat keeps its own choice, the newest last", () => {
+  const saved = sanitizeChatChoices({
+    a: { hidden: true, folded: ["context", "nope"] },
+    b: { hidden: "yes" },
+    c: 3,
+  });
+  assert.deepEqual(saved, { a: { hidden: true, folded: ["context"] } });
+  const next = withChatChoice(withChatChoice(saved, "b", { hidden: false }), "a", { folded: [] });
+  assert.deepEqual(Object.keys(next), ["b", "a"]);
+  assert.deepEqual(next.a, { hidden: true, folded: [] });
+  assert.deepEqual(sanitizeChatChoices([1]), {});
+});
+
+test("details: context lengths on offer stop at the model's window and keep the one in use", () => {
+  assert.deepEqual(
+    contextLengthChoices(false, 400_000, 200_000),
+    [100_000, 200_000, 300_000, 400_000],
+  );
+  assert.deepEqual(contextLengthChoices(false, 128_000, 200_000), [100_000, 128_000, 200_000]);
+  assert.deepEqual(
+    contextLengthChoices(false, null, 50_000),
+    [50_000, 100_000, 200_000, 300_000, 400_000, 500_000, 750_000, 1_000_000],
+  );
+  // Auto-compact: a percent of the conversation's share (70% of the window, or a channel's cap).
+  assert.equal(autoCompactTokens(200_000, null, 80), 112_000);
+  assert.equal(autoCompactTokens(200_000, 32_000, 50), 16_000);
+  assert.equal(untilAutoCompact(100_000, 200_000, null, 50), 0);
+  assert.equal(autoCompactPercent(12), 30);
+  assert.equal(autoCompactPercent("x"), 80);
+  assert.equal(parseTokenCount("300k"), 300_000);
+  assert.equal(parseTokenCount(" 1.5M "), 1_500_000);
+  assert.equal(parseTokenCount("300,000"), 300_000);
+  assert.equal(parseTokenCount("lots"), null);
+  assert.deepEqual(contextLengthChoices(true, 8192, 16_384), [4096, 8192, 16_384]);
+});
+
+test("details: a chat's context use comes back as it was saved", () => {
+  assert.deepEqual(savedUsage({ tokens: 1200.4, limit: 200000, estimated: false, cached: 0 }), {
+    tokens: 1200,
+    limit: 200000,
+    estimated: false,
+  });
+  assert.equal(savedUsage({ tokens: 5, limit: 0 }), null);
+  assert.equal(savedUsage("x"), null);
+});
+
 test("cards' order: saved, then new ones; moving one before another (D409)", () => {
+  // A card the saved order doesn't name goes after the one it follows by default.
   assert.deepEqual(sanitizeOrder(["plan", "nope", "context"]), [
+    "environment",
+    "connectors",
     "plan",
     "context",
-    "environment",
     "changes",
     "background",
   ]);
@@ -206,11 +261,13 @@ test("cards' order: saved, then new ones; moving one before another (D409)", () 
   assert.deepEqual(moveCard(order, "plan", "environment"), [
     "plan",
     "environment",
+    "connectors",
     "context",
     "changes",
     "background",
   ]);
   assert.deepEqual(moveCard(order, "environment", null), [
+    "connectors",
     "context",
     "changes",
     "background",

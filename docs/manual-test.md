@@ -4767,3 +4767,21 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
    again, and the project shows its folder and snapshots.
 3. Stop syncing this project, close the folder and open it again: it stays off.
 4. Sync this project: it is on again, and step 1 and 2 work again.
+
+## D482 — Plan limits, the Usage page again, and the chat's details
+
+1. Open a site in a browser tab (a new profile, nothing set): it draws inside the tab. Open a
+   menu over it: the page hides while the menu is up and comes back after.
+2. Two chats side by side: fold Context in one. The other's stays open. Restart: each is as it
+   was, and each chat's Context card shows its numbers without sending a message.
+3. In a chat with the IDE's own agent, Context card: **Context length** lists sizes and
+   Custom…; type `300k`: the row says 300k. **Auto-compact at** lists sizes in tokens and Off;
+   Off, then a size: it is on again at that size.
+4. With MCP servers set up, the Connectors card lists three and Show more; click one: its
+   actions.
+5. Start a chat with Claude Code and send a message. Usage (the gauge in the Chats view): Plan
+   limits shows its 5-hour and weekly windows with a reset time, a bar and a percent. Refresh
+   asks again. With Codex: send `/status`, and its limits show with "From its /status".
+6. Usage: Tokens is chosen; switch to Cost and back: the tiles, the chart and the rows follow.
+   Narrow the tab to 400px: nothing overlaps.
+7. Let the agent edit a file: the "1 file changed" strip and the message box are one shape.

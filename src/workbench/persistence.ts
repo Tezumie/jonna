@@ -56,6 +56,8 @@ export interface GlobalState {
   installationId?: string;
   /** Images the user picked for their own model providers (provider id → image data URL, D212). */
   providerImages?: Record<string, string>;
+  /** External agents' last plan usage, by agent name, as each sent it (checked where read). */
+  planUsage?: Record<string, unknown>;
   /** Risky folders (Downloads…) whose open-time caution was turned off (pathKeys, D213). */
   riskyFolderDismissed?: string[];
   /** External agents installed from the ACP agent registry, by registry id (D215). */
@@ -70,7 +72,13 @@ export interface GlobalState {
   lastPreset?: string;
   /** The chat's details panel (D231): its folded cards, and whether the user hid it. */
   /** The chat details panel (D231): folded cards, hidden, the cards' order (D409). */
-  agentDetails?: { folded?: string[]; hidden?: boolean; order?: string[] };
+  agentDetails?: {
+    folded?: string[];
+    hidden?: boolean;
+    order?: string[];
+    /** Each chat's own choice (shown or not, folded cards), by session id; checked where read. */
+    chats?: Record<string, unknown>;
+  };
   /** The built-in team's agent files were written once (D241); deleted ones stay deleted. */
   teamAgentsSeeded?: boolean;
   /** Which team agents were written (D245): one added to the team later is written once too. */
@@ -424,7 +432,16 @@ function sanitizeGlobal(data: Record<string, unknown>): GlobalState {
               (c): c is string => typeof c === "string",
             ),
           }),
+          ...(typeof (data.agentDetails as { chats?: unknown }).chats === "object" &&
+            (data.agentDetails as { chats?: unknown }).chats !== null && {
+              chats: (data.agentDetails as { chats: Record<string, unknown> }).chats,
+            }),
         },
+      }),
+    ...(typeof data.planUsage === "object" &&
+      data.planUsage !== null &&
+      !Array.isArray(data.planUsage) && {
+        planUsage: data.planUsage as Record<string, unknown>,
       }),
     ...(typeof data.providerImages === "object" &&
       data.providerImages !== null && {

@@ -1,0 +1,112 @@
+// D482: each chat's details panel is its own. Folding a card or hiding the panel in one chat
+// leaves the other chat's panel as it was; the Context card has Context length and Auto-compact
+// rows that change the settings. Against mock-ollama.
+{
+  "name": "details-per-chat-d482",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true }, "expect": { "state": "trusted" } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "dev.setWindowSize", "input": { "width": 1500, "height": 900 } },
+    { "run": "agent.newSession", "expect": { "session": { "$exists": true } }, "save": "one" },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello" },
+      "expect": { "answer": "Hello from mock.", "error": null }
+    },
+    { "run": "agent.toggleDetails", "input": { "show": true }, "expect": { "shown": true } },
+
+    // The Context card's two settings rows.
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": "[data-session='${one.session}'] .agent-details [data-action='contextLength'], [data-session='${one.session}'] .agent-details [data-action='autoCompact']"
+      },
+      "expect": { "$length": 2 },
+      "timeoutMs": 8000
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": "[data-session='${one.session}'] [data-action='autoCompact']" }
+    },
+    { "wait": 300 },
+    { "run": "workbench.screenshot", "input": { "save": true, "open": false }, "print": true },
+    { "run": "dev.click", "input": { "selector": ".menu .menu-item:last-child" } },
+    {
+      "state": "ide://settings",
+      "expect": { "$contains": "\"key\":\"agent.autoCompact\",\"value\":false" },
+      "timeoutMs": 5000
+    },
+    // A size from the menu turns it back on, at that share of the window.
+    {
+      "run": "dev.click",
+      "input": { "selector": "[data-session='${one.session}'] [data-action='autoCompact']" }
+    },
+    { "wait": 300 },
+    { "run": "dev.click", "input": { "selector": ".menu .menu-item:first-child" } },
+    {
+      "state": "ide://settings",
+      "expect": { "$contains": "\"key\":\"agent.autoCompactAt\",\"value\":50" },
+      "timeoutMs": 5000
+    },
+    {
+      "state": "ide://settings",
+      "expect": { "$contains": "\"key\":\"agent.autoCompact\",\"value\":true" },
+      "timeoutMs": 5000
+    },
+    { "run": "settings.set", "input": { "key": "agent.autoCompactAt", "value": 80 } },
+    // A custom context length, as the menu's Custom… item sets it.
+    {
+      "run": "agent.setContextLength",
+      "input": { "tokens": 600000 },
+      "expect": { "changed": true, "key": "agent.cloudContextLength", "tokens": 600000 }
+    },
+    { "run": "settings.set", "input": { "key": "agent.cloudContextLength", "value": 200000 } },
+    // No external agent reported its plan: the list is there and empty.
+    { "state": "ide://agent/usage/plan", "expect": { "$length": 0 } },
+
+    // A second chat: its panel is its own.
+    { "run": "agent.newSession", "expect": { "session": { "$exists": true } }, "save": "two" },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello" },
+      "expect": { "answer": "Hello from mock.", "error": null }
+    },
+    { "run": "agent.toggleDetails", "input": { "show": true }, "expect": { "shown": true } },
+    {
+      "run": "dev.click",
+      "input": {
+        "selector": "[data-session='${two.session}'] .agent-details [data-action='fold'][data-card='environment']"
+      }
+    },
+    {
+      "state": "ide://agent/details?session=${two.session}",
+      "expect": { "folded": ["environment"] },
+      "timeoutMs": 5000
+    },
+    {
+      "state": "ide://agent/details?session=${one.session}",
+      "expect": { "folded": [] }
+    },
+    // Hidden in the second, still shown in the first.
+    {
+      "run": "agent.toggleDetails",
+      "input": { "session": "${two.session}", "show": false },
+      "expect": { "shown": false }
+    },
+    { "run": "agent.openSession", "input": { "session": "${one.session}" } },
+    { "wait": 400 },
+    {
+      "state": "ide://agent/details?session=${one.session}",
+      "expect": { "folded": [] }
+    },
+    { "run": "workbench.screenshot", "input": { "save": true, "open": false }, "print": true }
+  ]
+}

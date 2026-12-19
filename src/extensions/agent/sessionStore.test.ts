@@ -39,6 +39,7 @@ function fakeSession() {
     toolLimit: null as string[] | null,
     members: signal<string[]>([]),
     pullRequest: signal(null),
+    usage: signal(null),
     changeset: {
       restoreSeen: noop,
       restore: noop,

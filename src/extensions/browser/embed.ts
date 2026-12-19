@@ -38,8 +38,10 @@ function overlayBoxes(doc: Document): Box[] {
     if (r.width > 2 && r.height > 2) boxes.push(r);
   };
   for (const el of Array.from(doc.body.children)) {
-    if (el.classList.contains("workbench") || el.tagName === "SCRIPT" || el.tagName === "STYLE")
-      continue;
+    // The workbench itself, or the element it's mounted in (the page's root): the tab is in it,
+    // so counting it as a cover kept the site hidden for good (a white page).
+    if (el.tagName === "SCRIPT" || el.tagName === "STYLE") continue;
+    if (el.classList.contains("workbench") || el.querySelector(":scope > .workbench")) continue;
     const style = visible(el);
     if (!style) continue;
     // A layer (the overlay host, the drag-and-drop layer) covers the window but lets the pointer

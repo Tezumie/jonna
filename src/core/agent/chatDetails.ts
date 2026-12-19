@@ -334,17 +334,34 @@ export function chatChanges(
 // ---------------------------------------------------------------------------------------------
 // Folded cards
 
-export const DETAILS_CARDS = ["environment", "context", "changes", "background", "plan"] as const;
+export const DETAILS_CARDS = [
+  "environment",
+  "connectors",
+  "context",
+  "changes",
+  "background",
+  "plan",
+] as const;
 export type DetailsCard = (typeof DETAILS_CARDS)[number];
 
 /**
- * The cards' order as saved (D409: dragged by their headers): the known ones in the saved order,
- * then any the saved list doesn't name (a card added later) in the default order.
+ * The cards' order as saved (D409: dragged by their headers): the known ones in the saved order.
+ * One the saved list doesn't name (a card added later) goes after the card it follows by
+ * default, so a new card shows where it was meant to and not at the bottom.
  */
 export function sanitizeOrder(value: unknown): DetailsCard[] {
-  const saved = sanitizeFolded(value);
-  return [...saved, ...DETAILS_CARDS.filter((c) => !saved.includes(c))];
+  const out = sanitizeFolded(value);
+  DETAILS_CARDS.forEach((card, i) => {
+    if (out.includes(card)) return;
+    const before = DETAILS_CARDS[i - 1];
+    const at = before === undefined ? -1 : out.indexOf(before);
+    out.splice(at + 1, 0, card);
+  });
+  return out;
 }
+
+/** How many connectors the card lists before "Show more". */
+export const CONNECTORS_SHOWN = 3;
 
 /** `order` with `card` moved before `before` (null: to the end). */
 export function moveCard(
@@ -361,18 +378,119 @@ export function moveCard(
 
 /**
  * How many tokens of messages the chat can still take before the IDE's agent summarizes it by
- * itself (agent.autoCompact, sessionTurn's `needsCompaction`): at 80% of the conversation's
- * budget, which is 70% of the window (or the channel's cap). Null: it doesn't (off, or an
+ * itself (agent.autoCompact, sessionTurn's `needsCompaction`): at agent.autoCompactAt percent
+ * (80 by default) of the conversation's budget, which is 70% of the window (or the channel's cap). Null: it doesn't (off, or an
  * external agent, which manages its own).
  */
 export function untilAutoCompact(
   messagesTokens: number,
   limit: number,
   cap: number | null,
+  percent = AUTO_COMPACT_DEFAULT,
 ): number {
+  return Math.max(0, autoCompactTokens(limit, cap, percent) - messagesTokens);
+}
+
+/** agent.autoCompactAt when it isn't set, and the choices the Context card offers. */
+export const AUTO_COMPACT_DEFAULT = 80;
+export const AUTO_COMPACT_CHOICES = [50, 65, 80, 90] as const;
+
+/** agent.autoCompactAt as a whole percent within its range (anything else: the default). */
+export function autoCompactPercent(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(95, Math.max(30, Math.round(value)))
+    : AUTO_COMPACT_DEFAULT;
+}
+
+/**
+ * The tokens of messages at which the IDE's agent summarizes: `percent` of the conversation's
+ * budget, which is 70% of the window (or the channel's cap).
+ */
+export function autoCompactTokens(limit: number, cap: number | null, percent: number): number {
   const budget = Math.floor(limit * 0.7);
   const conversation = cap !== null && cap > 0 ? Math.min(budget, cap) : budget;
-  return Math.max(0, Math.round(conversation * 0.8 - messagesTokens));
+  return Math.round((conversation * percent) / 100);
+}
+
+/**
+ * The context lengths the Context card offers (agent.cloudContextLength for hosted models,
+ * agent.contextLength for local ones): a few round sizes up to the model's own window, the
+ * window itself, and the one in use.
+ */
+export function contextLengthChoices(
+  local: boolean,
+  modelMax: number | null,
+  current: number,
+): number[] {
+  const base = local
+    ? [4096, 8192, 16_384, 32_768, 65_536, 131_072]
+    : [100_000, 200_000, 300_000, 400_000, 500_000, 750_000, 1_000_000];
+  const max = modelMax !== null && modelMax > 0 ? modelMax : null;
+  const all = new Set(base.filter((n) => max === null || n <= max));
+  if (max !== null) all.add(max);
+  if (current > 0) all.add(current);
+  return [...all].sort((a, b) => a - b);
+}
+
+/** A typed token count: "300000", "300,000", "300k", "1.5m"; null when it isn't one. */
+export function parseTokenCount(text: string): number | null {
+  const m = /^(\d+(?:\.\d+)?)\s*([km])?$/i.exec(text.trim().replace(/[,_\s]/g, ""));
+  if (!m?.[1]) return null;
+  const unit = m[2]?.toLowerCase();
+  const n = Number(m[1]) * (unit === "m" ? 1_000_000 : unit === "k" ? 1000 : 1);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+/** A chat's saved context use (how full the window was at its last request), or null. */
+export function savedUsage(
+  value: unknown,
+): { tokens: number; limit: number; estimated: boolean; cached?: number } | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as { tokens?: unknown; limit?: unknown; estimated?: unknown; cached?: unknown };
+  const whole = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
+  if (!whole(v.tokens) || !whole(v.limit)) return null;
+  return {
+    tokens: Math.round(v.tokens),
+    limit: Math.round(v.limit),
+    estimated: v.estimated === true,
+    ...(whole(v.cached) && { cached: Math.round(v.cached) }),
+  };
+}
+
+/** What one chat's own panel remembers: shown beside the chat or not, and its folded cards. */
+export interface ChatPanelChoice {
+  hidden?: boolean;
+  folded?: DetailsCard[];
+}
+
+/** Chats that remember a choice of their own, at most (the oldest go first). */
+export const MAX_CHAT_CHOICES = 200;
+
+/** The saved per-chat choices, in the order they were made (oldest first). */
+export function sanitizeChatChoices(value: unknown): Record<string, ChatPanelChoice> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Record<string, ChatPanelChoice> = {};
+  for (const [id, raw] of Object.entries(value).slice(-MAX_CHAT_CHOICES)) {
+    if (!id || !raw || typeof raw !== "object") continue;
+    const v = raw as { hidden?: unknown; folded?: unknown };
+    const choice: ChatPanelChoice = {
+      ...(typeof v.hidden === "boolean" && { hidden: v.hidden }),
+      ...(Array.isArray(v.folded) && { folded: sanitizeFolded(v.folded) }),
+    };
+    if (choice.hidden !== undefined || choice.folded) out[id] = choice;
+  }
+  return out;
+}
+
+/** `choices` with one chat's choice changed: it becomes the newest, and the oldest drop off. */
+export function withChatChoice(
+  choices: Readonly<Record<string, ChatPanelChoice>>,
+  id: string,
+  patch: ChatPanelChoice,
+): Record<string, ChatPanelChoice> {
+  const { [id]: old, ...rest } = choices;
+  const entries = [...Object.entries(rest), [id, { ...old, ...patch }] as const];
+  return Object.fromEntries(entries.slice(-MAX_CHAT_CHOICES));
 }
 
 /** The folded cards as saved (unknown names dropped, no repeats). */

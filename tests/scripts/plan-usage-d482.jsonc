@@ -1,0 +1,68 @@
+// D482: an external agent's plan limits (the mock ACP agent reports a 5-hour and a weekly window
+// through the protocol's quota method) at ide://agent/usage/plan and on the Usage page, which
+// measures in tokens unless cost is chosen.
+{
+  "name": "plan-usage-d482",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Mock agent": { "command": "node", "args": ["${workspaceFolder}/tools/mock-acp.mjs"] }
+        }
+      }
+    },
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Mock agent" },
+      "expect": { "model": "acp/Mock agent" },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "just answer", "wait": true },
+      "expect": { "error": null },
+      "timeoutMs": 30000
+    },
+    {
+      "state": "ide://agent/usage/plan",
+      "expect": [
+        {
+          "agent": "Mock agent",
+          "source": "agent",
+          "pools": [{ "id": "plan", "meters": [{ "id": "five_hour" }, { "id": "seven_day" }] }]
+        }
+      ],
+      "timeoutMs": 10000
+    },
+    { "run": "dev.setWindowSize", "input": { "width": 1280, "height": 900 } },
+    { "run": "agent.showUsage" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".usage-plan-row[data-meter='five_hour']", "html": 1500 },
+      "expect": [{ "html": { "$contains": "13%" } }],
+      "timeoutMs": 8000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".usage-plan-row.is-warn[data-meter='seven_day']", "html": 1500 },
+      "expect": [{ "html": { "$contains": "of 7" } }],
+      "timeoutMs": 5000
+    },
+    // Tokens is the measure until cost is chosen.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".usage-seg-item.is-on[data-metric='tokens']" },
+      "expect": { "$length": 1 }
+    },
+    { "wait": 300 },
+    { "run": "workbench.screenshot", "input": { "save": true, "open": false }, "print": true },
+    { "run": "dev.setWindowSize", "input": { "width": 520, "height": 800 } },
+    { "wait": 300 },
+    { "run": "agent.refreshUsageLimits" },
+    { "run": "dev.setWindowSize", "input": { "width": 1280, "height": 800 } },
+    { "run": "settings.set", "input": { "key": "agent.externalAgents", "value": {} } }
+  ]
+}

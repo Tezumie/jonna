@@ -3,6 +3,24 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.23
+
+Usage you can read at a glance.
+
+- **Plan limits on the Usage page.** An agent that reports its plan shows it there: Claude Code's
+  5-hour and weekly windows as bars, with when each resets and where the window stands now.
+  Codex shows its limits after you send it `/status`. Only what the agent itself reports is
+  shown.
+- **The Usage page, laid out again.** Tokens come first, with one switch to cost that everything
+  on the page follows.
+- **Context length and Auto-compact on the Context card.** Pick how much context hosted or local
+  models get (or type your own), and at what size a long chat is summarized, or turn that off.
+- **Connectors** in the chat's details: your MCP servers, with their actions a click away.
+- **Each chat keeps its own details.** Folding a card in one chat no longer folds it in the
+  others, and the Context card is there again after a restart.
+- **Sites open inside the browser tab by default**, and no longer show a white page there.
+- Fixed: the changed-files strip and the message box didn't join at the corner.
+
 ## 0.1.22
 
 - **A project finds its folder again.** If this computer's note of which folder syncs as a

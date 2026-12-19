@@ -52,6 +52,8 @@ export interface PermissionOption {
 
 export interface AcpHost {
   update(sessionId: string, update: SessionUpdate): void;
+  /** The agent's plan usage changed (`quota/status_update`, a draft of the protocol; quota.ts). */
+  quota?(snapshot: unknown): void;
   requestPermission(params: {
     sessionId: string;
     toolCall: ToolCallFields;
@@ -222,6 +224,7 @@ export class AcpClient {
       const { sessionId, update } = p as { sessionId: string; update: SessionUpdate };
       if (update && typeof update === "object") host.update(sessionId, update);
     });
+    c.onNotification("quota/status_update", (p) => host.quota?.(p));
     c.onRequest("session/request_permission", (p) =>
       host
         .requestPermission(p as Parameters<AcpHost["requestPermission"]>[0])
@@ -259,6 +262,8 @@ export class AcpClient {
   canLoadSession = false;
   /** The agent takes HTTP MCP servers in session/new (`mcpCapabilities.http`, D211). */
   mcpHttp = false;
+  /** The agent reports its plan usage (`agentCapabilities.quota`, a draft of the protocol). */
+  reportsQuota = false;
 
   /** `timeoutMs`: longer for an agent a package runner fetches first (npx, D401). */
   async initialize(clientName: string, timeoutMs = 120000): Promise<void> {
@@ -270,6 +275,7 @@ export class AcpClient {
         promptCapabilities?: { image?: boolean; embeddedContext?: boolean };
         loadSession?: boolean;
         mcpCapabilities?: { http?: boolean; sse?: boolean };
+        quota?: unknown;
       };
     }>(
       "initialize",
@@ -284,7 +290,15 @@ export class AcpClient {
     this.promptCapabilities = r?.agentCapabilities?.promptCapabilities ?? {};
     this.canLoadSession = r?.agentCapabilities?.loadSession === true;
     this.mcpHttp = r?.agentCapabilities?.mcpCapabilities?.http === true;
+    const quota = r?.agentCapabilities?.quota;
+    this.reportsQuota = typeof quota === "object" && quota !== null;
     this.agentName = r?.agentInfo?.title ?? r?.agentInfo?.name ?? "";
+  }
+
+  /** The agent's plan usage now (`quota/status`); null when it doesn't report any. */
+  async quotaStatus(): Promise<unknown> {
+    if (!this.reportsQuota) return null;
+    return this.connection.request("quota/status", {}, { timeoutMs: 20000 });
   }
 
   authenticate(methodId: string): Promise<unknown> {

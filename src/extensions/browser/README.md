@@ -11,7 +11,7 @@ device mode, element picker, DevTools, more), the page, and DevTools on a resiza
   (unsaved text served in place of the file; CSS swaps without reload — `browser.liveReload.onEdit`).
   HTML files have "Open preview" (Ctrl/Cmd+Shift+V).
 - **Other sites** open in their own window with the same bridge; the tab controls it. With
-  `browser.embedSites` (Windows, macOS; off by default until checked by hand) they show inside
+  `browser.embedSites` (Windows, macOS; on by default) they show inside
   the tab instead: `embed.ts` keeps a child webview of the IDE window (Tauri multi-webview, Rust
   `browser/embed.rs`) over the page area, follows layout changes, hides it while the tab is hidden
   or an IDE overlay (menu, dialog, quick input, toast, drag preview) covers it, showing the page's

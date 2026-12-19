@@ -46,7 +46,9 @@
     {
       "run": "agent.moveDetailsCard",
       "input": { "card": "context", "before": "environment" },
-      "expect": { "order": ["context", "environment", "changes", "background", "plan"] }
+      "expect": {
+        "order": ["context", "environment", "connectors", "changes", "background", "plan"]
+      }
     },
     {
       "run": "dev.inspectDom",
@@ -59,7 +61,9 @@
     {
       "run": "agent.moveDetailsCard",
       "input": { "card": "context" },
-      "expect": { "order": ["environment", "changes", "background", "plan", "context"] }
+      "expect": {
+        "order": ["environment", "connectors", "changes", "background", "plan", "context"]
+      }
     },
     // Right-click Customize: Open, then each tab.
     { "run": "view.show", "input": { "id": "agent.chats" } },

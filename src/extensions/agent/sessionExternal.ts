@@ -2,6 +2,7 @@
 // one turn sent to it. Split from session.ts (D221); the session's state stays there.
 
 import { parsePlanLimits } from "../../core/acp/planLimits";
+import { poolsFromPlanLimits } from "../../core/acp/quota";
 import type { SentAttachment } from "../../core/agent/attachments";
 import { transcript } from "../../core/agent/compact";
 import type { Item } from "../../core/agent/conversation";
@@ -14,6 +15,7 @@ import { ideState } from "./context";
 import { memberInfo } from "./groupChat";
 import { newId } from "./ids";
 import { ideToolsNote, noFolderNote } from "./openFolder";
+import { noteStatusLimits } from "./planUsage";
 import type { AgentSession } from "./session";
 
 /** This session's backend for `config` (a new one when the agent changed). */
@@ -152,7 +154,10 @@ export async function sendExternal(
         .map((it) => (it.type === "assistant" ? it.text : ""))
         .join("\n");
       const limits = parsePlanLimits(answer);
-      if (limits) session.externalLimits = { agent: name, at: Date.now(), limits };
+      if (limits) {
+        session.externalLimits = { agent: name, at: Date.now(), limits };
+        noteStatusLimits(name, poolsFromPlanLimits(limits));
+      }
     }
   } catch (err) {
     // A CLI's own error text can carry its terminal colors (ANSI codes): not shown in the chat.

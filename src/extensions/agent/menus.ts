@@ -362,7 +362,7 @@ export function showMoreMenu(
       // Subagents and each part's model (D195).
       { label: "Configure agents…", icon: "bot", run: run("agent.showAgentConfig") },
       // Tokens, cost and limits across chats (D201).
-      { label: "Usage", icon: "chart-column", run: run("agent.showUsage") },
+      { label: "Usage", icon: "gauge", run: run("agent.showUsage") },
       // D253: a message for this chat's agent later, or on repeat.
       {
         label: "Schedule a message…",

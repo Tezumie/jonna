@@ -2,6 +2,7 @@
 // transcript store and how a saved transcript is read back (malformed items dropped, a turn the
 // IDE closed in the middle of marked as interrupted).
 
+import { savedUsage } from "../../core/agent/chatDetails";
 import type { PlanStep } from "../../core/agent/compact";
 import type { Item } from "../../core/agent/conversation";
 import { MAX_MEMBERS } from "../../core/agent/groupChat";
@@ -107,6 +108,9 @@ export function sessionJSON(session: AgentSession): unknown {
     seen: session.changeset.seenJSON(),
     plan: session.plan.peek(),
     ...(session.pullRequest.peek() && { pullRequest: session.pullRequest.peek() }),
+    // How full the context was at the last request: the details panel shows it again after a
+    // restart (an external agent says nothing until its next turn).
+    ...(session.usage.peek() && { usage: session.usage.peek() }),
     // The chat's spend, so agent.budget.perChat holds across restarts (D199).
     ...(session.cost.peek() !== null && { cost: session.cost.peek() }),
     ...(session.budgetAllowed && { budgetAllowed: true }),
@@ -404,6 +408,7 @@ export async function loadSaved(session: AgentSession): Promise<boolean> {
             title: pr.title,
           }
         : null;
+    session.usage.value = savedUsage((data as { usage?: unknown }).usage);
     const attached = (data as { attachedRules?: unknown }).attachedRules;
     if (attached && typeof attached === "object")
       for (const [path, turn] of Object.entries(attached))

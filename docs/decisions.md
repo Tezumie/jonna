@@ -75,6 +75,7 @@ unless noted.
 | · Sync keys that vanish: the tab says so and offers to join again; a keychain that doesn't answer deletes nothing | D479 |
 | · A keychain with no room is still read: the startup check asks instead of writing, marks stay out of it, UI tests don't use it | D480 |
 | · A folder this computer synced before is noted again by itself; a project with no folder here says so | D481 |
+| · Plan limits on a Usage page laid out again, tokens first; the Context card's two settings, a Connectors card, details per chat; sites inside the tab by default | D482 |
 
 ## Seeded from PLAN §19
 
@@ -17382,3 +17383,54 @@ syncing). The account still had the project and its 23 snapshots.
 **Not seen:** the relink in a window. There is no sync service in UI tests, and the owner had
 linked the folder again by hand (which is how the account's project was confirmed to match the
 folder) before a build with this could be tried on it.
+
+## D482 — Plan limits, the Usage page again, and the chat's details
+
+A batch from the owner's use of 0.1.22.
+
+- **Sites inside the browser tab are the default** (`browser.embedSites` is true). Turned on, the
+  tab had shown a white page: `overlayBoxes` (what covers the page, so the site's webview hides
+  under a menu) walks the body's children, and the element the workbench is mounted in counted
+  as a cover for good. It and the workbench are skipped now.
+- **The details panel is per chat.** Folded cards and "hidden" were one global value, so folding
+  a card in one chat folded it in all. They're kept per chat now (`chats` in the `agentDetails`
+  state, the most recent 200; the old global value is what a chat starts from). The cards' order
+  stays one for every chat.
+- **The Context card comes back after a restart.** A chat's context use wasn't saved with it;
+  it is now (`usage` in the saved chat, `savedUsage`).
+- **Two settings on the Context card**, for the IDE's own agent: Context length (a menu of sizes
+  up to the model's window, and Custom…, which is `agent.setContextLength`) and Auto-compact at
+  (sizes in tokens of messages, and Off). The second is a new setting, `agent.autoCompactAt`: the
+  percent of the room for messages at which the older part is summarized (30 to 95, default 80,
+  which is what it was). An external agent keeps its own context and compacts by itself, so its
+  chats don't have the two rows: the protocol has nothing to set them with.
+- **A Connectors card** under Environment: the agent's MCP servers, three and then Show more;
+  a row opens that server's actions. Not shown with no servers. A card the saved order doesn't
+  name now goes after the card it follows by default, not at the end.
+- **Plan limits.** The Agent Client Protocol's draft has a quota method (`quota/status`, and
+  `quota/status_update`, for agents that say `agentCapabilities.quota`): pools of meters with a
+  percent used, a window and when it resets. Claude Code's adapter answers it with the plan's
+  5-hour and weekly windows; Codex's doesn't, and only prints limits in its `/status` answer,
+  which the IDE already read (D233). Both go to one store (`planUsage.ts`, kept in the global
+  state so the page has the last reading after a restart) and `ide://agent/usage/plan`. The IDE
+  asks after a chat's start and after each turn, and with `agent.refreshUsageLimits`. It reads
+  nothing of an agent's sign-in: only what the agent reports. Providers used with an API key
+  have no such windows, only the rate limits of their last response, as before.
+- **The Usage page, laid out again.** One switch for the measure, tokens by default (every
+  account has tokens, not every one a price), which the tiles, the chart, the rows and their
+  order all follow; the period beside it. From the top: plan limits (a row per window: its reset,
+  a bar with a mark where the window stands now, the percent), totals, by day, models, chats,
+  this chat and its budget, features, providers. Its icon is a gauge, drawn by us: Lucide's
+  fills the whole grid and looked larger and lighter than its neighbours.
+- **Buttons in the details panel** take the chip fill with no border.
+- **The changed-files strip joins the message box again.** A notice added in D473 sat between
+  the two, so the rule that squares the box's top corners no longer matched. The notice is
+  above the strip now.
+
+**Tested:** unit tests for the quota parser and its words, the per-chat choices, the saved
+usage, the context lengths and the auto-compact sizes; UI scripts `plan-usage-d482` (the mock
+agent reports a 5-hour and a weekly window), `details-per-chat-d482`, and the usage and details
+scripts that were there.
+
+**Not seen:** the plan limits with a real Claude Code or Codex account in a window before the
+release (the owner tried the dev build); the Connectors card in a UI script.

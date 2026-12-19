@@ -287,6 +287,25 @@ export function activateAgentCore(
     screen?.attachmentActions();
     registerProcessCommands(sub, services, sessions);
     const mcpClients = registerMcpClients(sub, services, sessions);
+    // The details panel's Connectors card lists them (D482).
+    chatDetails.useConnectors({
+      list: async () =>
+        (await mcpClients.describe()).map((x) => ({
+          name: x.name,
+          state:
+            x.state === "running" ||
+            x.state === "starting" ||
+            x.state === "failed" ||
+            x.state === "waiting"
+              ? x.state
+              : "not started",
+          tools: x.tools,
+          ...(x.error && { error: x.error }),
+        })),
+      watch: () => {
+        mcpClients.statuses.value;
+      },
+    });
     // D200: MCP prompts, resources and elicitation; external agents' own slash commands.
     registerMcpFeatures(sub, services, sessions, mcpClients);
     // D204: sampling, the MCP servers page with its gallery and sign-in, auto-approve.

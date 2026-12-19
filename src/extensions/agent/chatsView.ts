@@ -121,7 +121,7 @@ export class ChatsView implements ViewInstance {
       }),
     );
     // Right-click Usage: Open; Customize: Open, then each of its tabs (D409).
-    const usage = this.action("chart-column", "Usage", "agent.showUsage");
+    const usage = this.action("gauge", "Usage", "agent.showUsage");
     this.store.add(
       on(usage, "contextmenu", (e) => {
         const m = e as MouseEvent;

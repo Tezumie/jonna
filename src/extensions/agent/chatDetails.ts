@@ -5,6 +5,9 @@
 // core/agent/chatDetails.ts (DOM-free, tested).
 
 import {
+  AUTO_COMPACT_CHOICES,
+  autoCompactPercent,
+  autoCompactTokens,
   type ContextBreakdown,
   chatChanges,
   contextBreakdown,
@@ -14,19 +17,22 @@ import {
   type DetailsLayout,
   detailsSetting,
   moveCard,
+  parseTokenCount,
   promptPartsOf,
   type SizedItem,
+  sanitizeChatChoices,
   sanitizeFolded,
   sanitizeOrder,
   toolSizes,
   untilAutoCompact,
+  withChatChoice,
 } from "../../core/agent/chatDetails";
 import { findCustomMode } from "../../core/agent/chatModes";
 import type { HelperState } from "../../core/agent/isolatedHelpers";
 import { describeRepeat } from "../../core/agent/schedules";
 import { type Disposable, type DisposableStore, toDisposable } from "../../core/lifecycle/index";
 import { basename, samePath } from "../../core/paths/index";
-import { type ReadonlySignal, signal } from "../../core/reactive/index";
+import { type ReadonlySignal, signal, untracked } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
 import { locationLabel } from "../../workbench/workspace";
@@ -80,6 +86,8 @@ export interface ChatDetailsData {
         deferred: { builtIn: number; mcp: number; builtInTokens: number; mcpTokens: number };
         /** Tokens of messages left before the IDE's agent summarizes by itself (D409). */
         autoCompactIn: number | null;
+        /** agent.autoCompactAt's choices as tokens of messages for this chat's window. */
+        autoCompactChoices: { percent: number; tokens: number }[];
         /** The chat is with an external agent: it compacts its own context (/compact). */
         external: boolean;
       })
@@ -120,6 +128,15 @@ export interface ChatDetailsData {
   plan: { done: number; total: number; current: string | null };
 }
 
+/** An MCP server on the Connectors card. */
+export interface Connector {
+  name: string;
+  /** "not started" until the agent's first message starts the servers. */
+  state: "starting" | "running" | "failed" | "waiting" | "not started";
+  tools: number;
+  error?: string;
+}
+
 /** A details panel on screen, for agent.toggleDetails and the state. */
 export interface DetailsControl {
   /** Shows or hides it (flips without `show`); returns whether it shows now. */
@@ -139,19 +156,35 @@ export interface DetailsHost {
   ): ChatDetailsData;
   /** The chat's model's context window when no request has said yet. */
   contextLimit(session: AgentSession): Promise<number | null>;
+  /**
+   * What the chat's model allows for the context length: whether it's a local model (its own
+   * setting) and the model's own window. Null for an external agent, which manages its context.
+   */
+  contextChoice(session: AgentSession): Promise<{ local: boolean; max: number | null } | null>;
   /** The open folder's git branch (null outside a repository). */
   branch(): Promise<string | null>;
   /** A command is registered (an extension may be off). */
   has(command: string): boolean;
-  readonly folded: ReadonlySignal<ReadonlySet<DetailsCard>>;
-  setFolded(card: DetailsCard, folded: boolean): void;
+  /**
+   * A chat's folded cards (reactive). Each chat keeps its own; one that hasn't folded or
+   * unfolded anything yet starts from what was last chosen before chats had their own.
+   */
+  foldedOf(session: string): ReadonlySet<DetailsCard>;
+  setFolded(session: string, card: DetailsCard, folded: boolean): void;
   /** The cards' order, dragged by their headers (D409), for every chat. */
   readonly order: ReadonlySignal<readonly DetailsCard[]>;
   setOrder(order: readonly DetailsCard[]): void;
-  /** The user hid the panel beside the chat (it stays a button). */
-  readonly hidden: ReadonlySignal<boolean>;
-  setHidden(hidden: boolean): void;
+  /** The user hid the panel beside this chat (it stays a button); reactive, each chat its own. */
+  hiddenOf(session: string): boolean;
+  setHidden(session: string, hidden: boolean): void;
   attach(session: string, control: DetailsControl): Disposable;
+  /**
+   * The agent's MCP servers for the Connectors card (registered after this, core.ts): the list
+   * as configured, with how each is doing. `watch` reads what changes when one starts or fails.
+   */
+  useConnectors(source: { list(): Promise<Connector[]>; watch(): void } | null): void;
+  connectors(): Promise<Connector[]>;
+  watchConnectors(): void;
   /** The worktree helpers (registered after this, index.ts). */
   useHelpers(helpers: IsolatedHelpers | null): void;
   /** Reads the helpers' list (an effect that calls it re-runs when a helper changes). */
@@ -172,21 +205,41 @@ export function registerChatDetails(
 ): DetailsHost {
   const { dispatcher, persistence, settings, state, workspace } = services;
   const saved = persistence.globalState().agentDetails;
-  const folded = signal<ReadonlySet<DetailsCard>>(new Set(sanitizeFolded(saved?.folded)));
-  const hidden = signal(saved?.hidden === true);
+  // What every chat starts from: the choice made before chats had their own. Not changed any
+  // more, so folding or hiding one chat's panel leaves the others alone.
+  const startFolded: ReadonlySet<DetailsCard> = new Set(sanitizeFolded(saved?.folded));
+  const startHidden = saved?.hidden === true;
+  const chats = signal(sanitizeChatChoices(saved?.chats));
   const order = signal<readonly DetailsCard[]>(sanitizeOrder(saved?.order));
+  const foldedSets = new Map<readonly DetailsCard[], ReadonlySet<DetailsCard>>();
+  /** A chat's folded cards; the same set until it changes (effects compare by identity). */
+  const foldedOf = (session: string): ReadonlySet<DetailsCard> => {
+    const own = chats.value[session]?.folded;
+    if (!own) return startFolded;
+    let set = foldedSets.get(own);
+    if (!set) {
+      // Only the sets of the choices in use are kept.
+      if (foldedSets.size > 400) foldedSets.clear();
+      set = new Set(own);
+      foldedSets.set(own, set);
+    }
+    return set;
+  };
+  const hiddenOf = (session: string): boolean => chats.value[session]?.hidden ?? startHidden;
   const save = () =>
     void persistence.saveGlobal({
       agentDetails: {
-        folded: [...folded.peek()],
-        ...(hidden.peek() && { hidden: true }),
+        folded: [...startFolded],
+        ...(startHidden && { hidden: true }),
         order: [...order.peek()],
+        chats: chats.peek(),
       },
     });
   const controls = new Map<string, Set<DetailsControl>>();
   /** When each background subagent was first seen running (per chat, by id): its elapsed time. */
   const firstSeen = new WeakMap<AgentSession, Map<string, number>>();
   const helperSource = signal<IsolatedHelpers | null>(null);
+  const connectorSource = signal<{ list(): Promise<Connector[]>; watch(): void } | null>(null);
 
   const branch = async (): Promise<string | null> => {
     try {
@@ -205,6 +258,18 @@ export function registerChatDetails(
     if (!choice) return null;
     const details = await providers.detailsFor(choice).catch(() => null);
     return details ? contextLengthFor(session, choice, details) : null;
+  };
+
+  const contextChoice: DetailsHost["contextChoice"] = async (session) => {
+    if ((chatModelKey(session, true) ?? "").startsWith("acp/")) return null;
+    const key = session.model.peek() ?? providers.defaultModel()?.key;
+    const choice = key ? providers.find(key) : undefined;
+    if (!choice) return null;
+    const details = await providers.detailsFor(choice).catch(() => null);
+    return {
+      local: choice.provider.kind === "ollama" && !choice.info.remote,
+      max: details?.contextLength ?? null,
+    };
   };
 
   const data: DetailsHost["data"] = (session, extra) => {
@@ -276,7 +341,17 @@ export function registerChatDetails(
             autoCompactIn:
               external || settings.peek<boolean>("agent.autoCompact") === false
                 ? null
-                : untilAutoCompact(messages, breakdown.limit, cap),
+                : untilAutoCompact(
+                    messages,
+                    breakdown.limit,
+                    cap,
+                    autoCompactPercent(settings.peek<number>("agent.autoCompactAt")),
+                  ),
+            // What each choice of agent.autoCompactAt means for this chat, in tokens of messages.
+            autoCompactChoices: AUTO_COMPACT_CHOICES.map((percent) => ({
+              percent,
+              tokens: autoCompactTokens(breakdown.limit, cap, percent),
+            })),
             external,
             rules: promptText
               ? rulesFor(services)
@@ -414,6 +489,46 @@ export function registerChatDetails(
 
   sub.add(
     dispatcher.register({
+      id: "agent.setContextLength",
+      title: "Set context length…",
+      category: "Agent",
+      description:
+        'Sets how much context the IDE\'s agent uses, in tokens: agent.cloudContextLength for hosted models, or agent.contextLength for local ones with `local` (the Context card\'s Context length row, D482). A model never gets more than its own window. Without `tokens` it asks for the number ("300000", "300k" and "1.5m" are all read).',
+      input: s.object({
+        tokens: s.integer().describe("The length in tokens").optional(),
+        local: s.boolean().describe("true: the length for local models").optional(),
+      }),
+      effects: ["write"],
+      agent: "hidden",
+      run: async ({ tokens, local }) => {
+        const key = local ? "agent.contextLength" : "agent.cloudContextLength";
+        const [min, max] = local ? [2048, 1_048_576] : [8192, 2_000_000];
+        const check = (n: number | null): string | undefined =>
+          n === null
+            ? "Type a number of tokens, such as 300000 or 300k."
+            : n < min || n > max
+              ? `Between ${min.toLocaleString()} and ${max.toLocaleString()} tokens.`
+              : undefined;
+        let value = tokens ?? null;
+        if (value === null) {
+          const typed = await services.quickInput.prompt({
+            prompt: local ? "Context length for local models (tokens)" : "Context length (tokens)",
+            value: String(settings.peek<number>(key) ?? ""),
+            validate: (v) => check(parseTokenCount(v)),
+          });
+          if (typed === undefined || typed === null) return { changed: false };
+          value = parseTokenCount(typed);
+        }
+        const problem = check(value);
+        if (problem || value === null) throw new Error(problem ?? "Not a number of tokens.");
+        await dispatcher.execute("settings.set", { key, value });
+        return { changed: true, key, tokens: value };
+      },
+    }),
+  );
+
+  sub.add(
+    dispatcher.register({
       id: "agent.moveDetailsCard",
       title: "Move a chat details card",
       category: "Agent",
@@ -440,7 +555,7 @@ export function registerChatDetails(
   sub.add(
     state.register("ide://agent/details", {
       description:
-        "The details panel of a chat (`?session=<id>`, default the active one, D231): where it shows (side, sheet, off) and whether it's open; environment (folder, branch, model, agent, mode), context window (used, limit, per part: messages, attachments, system prompt, rules and memory, skills, built-in and MCP tools — the split estimated), changes, background work, plan.",
+        "The details panel of a chat (`?session=<id>`, default the active one, D231): where it shows (side, sheet, off) and whether it's open; environment (folder, branch, model, agent, mode), connectors (the agent's MCP servers and how each is doing), context window (used, limit, per part: messages, attachments, system prompt, rules and memory, skills, built-in and MCP tools — the split estimated), changes, background work, plan.",
       get: async (params) => {
         const id = (params as { session?: string }).session ?? sessions.active.peek();
         const session = id ? sessions.find(id) : undefined;
@@ -452,8 +567,13 @@ export function registerChatDetails(
           setting: detailsSetting(settings.peek("agent.detailsPanel")),
           layout: control?.layout() ?? null,
           shown: control?.shown() ?? false,
-          folded: [...folded.peek()],
+          folded: [...untracked(() => foldedOf(session.id))],
           order: [...order.peek()],
+          connectors:
+            (await connectorSource
+              .peek()
+              ?.list()
+              .catch(() => [])) ?? [],
           ...data(session, { branch: b, limit }),
         };
       },
@@ -463,14 +583,15 @@ export function registerChatDetails(
   return {
     data,
     contextLimit,
+    contextChoice,
     branch,
     has: (command) => dispatcher.has(command),
-    folded,
-    setFolded: (card, value) => {
-      const next = new Set(folded.peek());
+    foldedOf,
+    setFolded: (session, card, value) => {
+      const next = new Set(untracked(() => foldedOf(session)));
       if (value) next.add(card);
       else next.delete(card);
-      folded.value = next;
+      chats.value = withChatChoice(chats.peek(), session, { folded: [...next] });
       save();
     },
     order,
@@ -478,10 +599,10 @@ export function registerChatDetails(
       order.value = sanitizeOrder(value);
       save();
     },
-    hidden,
-    setHidden: (value) => {
-      if (hidden.peek() === value) return;
-      hidden.value = value;
+    hiddenOf,
+    setHidden: (session, value) => {
+      if (untracked(() => hiddenOf(session)) === value) return;
+      chats.value = withChatChoice(chats.peek(), session, { hidden: value });
       save();
     },
     watchHelpers: () => {
@@ -492,6 +613,17 @@ export function registerChatDetails(
     },
     useHelpers: (helpers) => {
       helperSource.value = helpers;
+    },
+    useConnectors: (source) => {
+      connectorSource.value = source;
+    },
+    connectors: async () =>
+      (await connectorSource
+        .peek()
+        ?.list()
+        .catch(() => [])) ?? [],
+    watchConnectors: () => {
+      connectorSource.value?.watch();
     },
     attach: (session, control) => {
       let set = controls.get(session);

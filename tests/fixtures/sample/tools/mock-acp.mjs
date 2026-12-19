@@ -597,11 +597,50 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       id: msg.id,
       result: {
         protocolVersion: 1,
-        agentCapabilities: { loadSession: true, mcpCapabilities: stdioOnly ? {} : { http: true } },
+        agentCapabilities: {
+          loadSession: true,
+          mcpCapabilities: stdioOnly ? {} : { http: true },
+          quota: {},
+        },
         authMethods: [],
         agentInfo: { name: "mock-acp" },
       },
     });
+  // Plan usage (the protocol's draft quota method, D482): a 5-hour and a weekly window.
+  if (msg.method === "quota/status") {
+    const at = (ms) => new Date(Date.now() + ms).toISOString();
+    return send({
+      id: msg.id,
+      result: {
+        pools: [
+          {
+            poolId: "plan",
+            label: "Plan usage",
+            url: "https://example.com/usage",
+            state: "available",
+            meters: [
+              {
+                meterId: "five_hour",
+                label: "5-hour limit",
+                usedPercent: 13,
+                window: "PT5H",
+                resetsAt: at(4 * 3_600_000),
+                status: "ok",
+              },
+              {
+                meterId: "seven_day",
+                label: "Weekly limit",
+                usedPercent: 86,
+                window: "P7D",
+                resetsAt: at(6 * 86_400_000),
+                status: "warning",
+              },
+            ],
+          },
+        ],
+      },
+    });
+  }
   if (msg.method === "session/new" || msg.method === "session/load")
     mcpServers = msg.params.mcpServers ?? [];
   if (msg.method === "session/new") {

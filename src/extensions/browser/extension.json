@@ -266,7 +266,7 @@
       },
       "browser.embedSites": {
         "type": "boolean",
-        "default": false,
+        "default": true,
         "description": "Show other sites (not local servers or workspace files) inside the browser tab, as VS Code does, instead of in a separate window the tab controls. Windows and macOS; elsewhere, or if it fails, they open in their own window. The page hides while a menu or dialog of the IDE covers it.",
         "order": 4
       },

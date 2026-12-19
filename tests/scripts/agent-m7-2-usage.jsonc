@@ -58,7 +58,7 @@
     // The page follows the log: today's tile has a cost, a top chat, one model row.
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".usage-tile[data-tile='today'] .usage-tile-value" },
+      "input": { "selector": ".usage-tile[data-tile='today']", "html": 600 },
       "expect": [{ "html": { "$contains": "$0.0" } }],
       "timeoutMs": 5000
     },

@@ -7,6 +7,7 @@ import { summarize } from "../../core/agent/usageLog";
 import { agentStoreIpc } from "../../core/ipc/agent";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import type { WorkbenchServices } from "../../workbench/services";
+import { loadPlanUsage, planUsage } from "./planUsage";
 import type { ProviderRegistry } from "./providers";
 import type { SessionManager } from "./sessions";
 import { loadUsage, providerLimits, refreshLimits } from "./usageLog";
@@ -132,6 +133,16 @@ export function registerUsageState(
           bySource: sum.bySource,
           topChats: sum.topChats.map((c) => ({ ...c, title: titles.get(c.session) ?? null })),
         };
+      },
+    }),
+  );
+  sub.add(
+    services.state.register("ide://agent/usage/plan", {
+      description:
+        'External agents\' plan usage (D482), by agent: the pools and meters each last reported (a subscription\'s 5-hour and weekly windows, a model\'s weekly window, extra usage) with the percent used, when each resets, and when it was read. `source` is "agent" for what the agent sent through the protocol (Claude Code) and "status" for limits read from its /status answer (Codex). Empty until an agent reports any. No network here; agent.refreshUsageLimits asks the running agents again.',
+      get: () => {
+        loadPlanUsage(services);
+        return Object.values(planUsage.peek());
       },
     }),
   );

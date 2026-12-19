@@ -1058,6 +1058,16 @@
         "section": "Context and tools",
         "title": "Summarize long chats"
       },
+      "agent.autoCompactAt": {
+        "type": "integer",
+        "default": 80,
+        "minimum": 30,
+        "maximum": 95,
+        "description": "How full the conversation's share of the context gets before the older part is summarized, in percent (agent.autoCompact). Lower summarizes sooner and keeps requests smaller; higher keeps more of the conversation as it was. The Context card of a chat's details shows it in tokens.",
+        "order": 25.1,
+        "section": "Context and tools",
+        "title": "Summarize long chats at"
+      },
       "agent.maxSteps": {
         "type": "integer",
         "default": 150,
