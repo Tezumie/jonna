@@ -3,6 +3,13 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.21
+
+- **Fixed: stored keys reading as missing.** When the computer's keychain had no room left
+  (Windows Credential Manager), the app treated it as absent: sync said this computer's key was
+  missing, and saved provider keys weren't found. The keys were there all along and are read
+  again now. Nothing needs to be set up again.
+
 ## 0.1.20
 
 Sync that says what is wrong.

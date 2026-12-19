@@ -218,7 +218,8 @@ pub fn move_provider_keys(path: &Path, providers: &[(String, String)]) -> Result
         secrets::set(path, id, None)?;
         moved += 1;
     }
-    secrets::set(path, MOVED_MARK, Some("1"))?;
+    // A mark, not a secret: in the file, not one more keychain entry per profile.
+    secrets::set_plain(path, MOVED_MARK, "1")?;
     Ok(moved)
 }
 

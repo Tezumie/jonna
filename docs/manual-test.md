@@ -4749,3 +4749,11 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
 2. Join: sync is on again and what the account holds is read.
 3. Open the Sync tab with the network off before it was ever read: it says why it couldn't be
    checked and has "Try again", not "Checking…" forever.
+
+## D480 — A keychain with no room is still read
+
+1. Windows: Credential Manager > Windows Credentials. After a UI test run, no new entry ending
+   in `provider.keys-moved` appears.
+2. A new profile (`--user-data-dir`): add a provider's key. One entry for the key appears, none
+   for `provider.keys-moved`, and `secrets.json` in the profile has that mark as `"1"`.
+3. With sync on, restart: the Sync tab shows the overview, not "couldn't be checked".

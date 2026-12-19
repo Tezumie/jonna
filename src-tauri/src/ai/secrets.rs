@@ -14,6 +14,9 @@ use super::keychain::Vault;
 use crate::error::Result;
 use crate::store::atomic_write_private;
 
+/// Entries that are marks, not secrets (`set_plain`): they stay in the file.
+const PLAIN_MARKS: &[&str] = &["provider.keys-moved"];
+
 /// What the file holds in place of a value that's in the keychain.
 const IN_KEYCHAIN: &str = "\u{1}keychain";
 
@@ -82,7 +85,10 @@ pub fn migrate_with(vault: Option<&dyn Vault>, path: &Path) -> Result<usize> {
     let mut all = load(path);
     let mut moved = 0;
     for (id, value) in all.iter_mut() {
-        if value != IN_KEYCHAIN && vault.set(&account(path, id), value).is_ok() {
+        if value != IN_KEYCHAIN
+            && !PLAIN_MARKS.contains(&id.as_str())
+            && vault.set(&account(path, id), value).is_ok()
+        {
             *value = IN_KEYCHAIN.to_string();
             moved += 1;
         }
@@ -323,6 +329,15 @@ pub fn set_with(
     save(path, &all)
 }
 
+/// Stores a value in the file itself, never in the keychain: for a mark that isn't a secret
+/// (a keychain entry per profile for each would only fill the keychain).
+pub fn set_plain(path: &Path, id: &str, value: &str) -> Result<()> {
+    let _guard = write_guard(path);
+    let mut all = load(path);
+    all.insert(id.to_string(), value.to_string());
+    save(path, &all)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -388,6 +403,24 @@ mod tests {
             std::env::temp_dir().join(format!("ide-secrets-{name}-{}.json", std::process::id()));
         let _ = std::fs::remove_file(&p);
         p
+    }
+
+    #[test]
+    fn a_mark_stays_in_the_file() {
+        let path = temp("mark");
+        let vault = MemoryVault::default();
+        let v: Option<&dyn Vault> = Some(&vault);
+        set_plain(&path, "provider.keys-moved", "1").unwrap();
+        set_with(None, &path, "openai", Some("sk-1")).unwrap();
+        // Moving the file's values into the keychain leaves the mark where it is.
+        assert_eq!(migrate_with(v, &path).unwrap(), 1);
+        assert!(listed(&path, "provider.keys-moved"));
+        assert_eq!(
+            get_with(v, &path, "provider.keys-moved").as_deref(),
+            Some("1")
+        );
+        assert_eq!(vault.items.lock().unwrap().len(), 1);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]

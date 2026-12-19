@@ -213,7 +213,9 @@ password inputs (`mcp.input.<server>::<input>`), filled into that server's proce
 only (D193). D207: the values go to the OS keychain (`keychain.rs`, the `keyring` crate: Windows
 Credential Manager, macOS Keychain, the Secret Service; long values split into parts) and the
 file keeps a marker per id; without a keychain (headless Linux, `IDE_NO_KEYCHAIN=1`) or for a
-value it refuses, the file keeps the value as before. Plain values move on first use. Parsers are
+value it refuses, the file keeps the value as before. Plain values move on first use. Whether
+there is a keychain is asked once per run by reading, never by writing (D480); a mark that isn't
+a secret (`set_plain`) stays in the file. Parsers are
 pure and tested in `tests.rs`.
 
 ## audit/

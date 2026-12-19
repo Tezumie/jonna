@@ -133,7 +133,11 @@ impl Vault for OsVault {
     }
 }
 
-/// The OS keychain if it works here: tried once per run (write, read back, delete a probe).
+/// The OS keychain if it answers here: asked once per run for an entry that isn't there. One
+/// that answers "nothing" is in use; one that fails (no secret service on a headless Linux) is
+/// not. Writing a probe was the test before D480: a keychain that could still be read and had
+/// no room for the probe then counted as absent, and every key in it as missing. A write the
+/// keychain refuses is kept in the secrets file instead (`secrets::set_with`).
 /// `IDE_NO_KEYCHAIN=1` turns it off (the secrets file only).
 pub fn os_vault() -> Option<&'static dyn Vault> {
     static VAULT: OnceLock<Option<OsVault>> = OnceLock::new();
@@ -145,10 +149,7 @@ pub fn os_vault() -> Option<&'static dyn Vault> {
             let vault = OsVault {
                 service: service_name().to_string(),
             };
-            let probe = "keychain-probe";
-            let works = vault.set(probe, "ok").is_ok()
-                && vault.get(probe).ok().flatten().as_deref() == Some("ok");
-            let _ = vault.delete(probe);
+            let works = vault.get("keychain-probe").is_ok();
             works.then_some(vault)
         })
         .as_ref()

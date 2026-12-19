@@ -259,6 +259,10 @@ for (const script of scripts) {
   }
   // Claude Code's folder for plugins (D375) is <work>/claude-home (CLAUDE_CONFIG_DIR, as Claude
   // Code reads it), empty unless a test puts plugins there: the real ~/.claude stays out of tests.
+  // Test keys stay in the run's own profile, out of the OS keychain: every run has a new
+  // profile, and what it stored there was never removed (hundreds of entries filled Windows'
+  // credential store, D480).
+  env.IDE_NO_KEYCHAIN = "1";
   env.CLAUDE_CONFIG_DIR = join(work, "claude-home");
   await mkdir(join(work, "claude-home", "plugins"), { recursive: true });
   console.log(`\n=== ${script}`);

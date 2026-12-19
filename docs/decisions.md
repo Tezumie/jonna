@@ -73,6 +73,7 @@ unless noted.
 | · Claude Dark's accent is its blue | D477 |
 | · What the full suite found before 0.1.19: startup layout, the terminal's place, typing in a background window, Inspect tokens | D478 |
 | · Sync keys that vanish: the tab says so and offers to join again; a keychain that doesn't answer deletes nothing | D479 |
+| · A keychain with no room is still read: the startup check asks instead of writing, marks stay out of it, UI tests don't use it | D480 |
 
 ## Seeded from PLAN §19
 
@@ -17317,3 +17318,37 @@ off with the notice once and back on with the recovery key.
 **Not seen:** the "couldn't be checked" panel in a window (there is no sync service in UI
 tests); what removed the owner's keys on the day (the files point at a turn-off cut short, the
 log from then is gone).
+
+## D480 — A keychain with no room is still read
+
+D479 went out as 0.1.20 and the owner's Sync tab then said "This device's sync key is missing"
+with Try again: the error was shown, and it was the wrong diagnosis. The keys were never gone.
+(What D479 read as "no entry in the secrets store" was a stale copy of the profile's files, seen
+from a sandboxed shell; the profile's own file listed both keys, and Windows held both.)
+
+**What happened.** The keychain was judged once per run by writing a probe entry, reading it
+back and deleting it. On the owner's machine the write failed (Windows error 8, no room), so the
+run went on with no keychain at all: every value kept there read as missing, the sync keys and
+the providers' keys alike. The store was full of our own leftovers: 767 entries named
+`<profile>:provider.keys-moved`, one per UI test run. The "provider keys moved" mark was stored
+with `secrets::set`, which puts values in the keychain, and each test run has a new profile and
+never removes what it stored. The full suite before 0.1.19 took the store past what it holds.
+
+- **The startup check asks, it doesn't write.** `os_vault` reads an entry that isn't there: an
+  answer ("nothing") means the keychain is in use, a failure means there is none. A write the
+  keychain refuses was already kept in the secrets file (`set_with`).
+- **A mark is not a secret.** `provider.keys-moved` is written with `secrets::set_plain` and
+  stays in the file; the move of plain values into the keychain skips it (`PLAIN_MARKS`). A
+  profile whose mark is already in the keychain keeps it there (it is only ever asked for with
+  `listed`).
+- **UI tests run with `IDE_NO_KEYCHAIN=1`** (`scripts/ui-test.mjs`), as the other end-to-end
+  scripts already did.
+- D479 stays as it is: it deletes nothing unless the keychain itself answers that a key isn't
+  there, which is why nothing was lost here.
+
+**Tested:** unit tests (the mark stays in the file); a small program beside the repository that
+reads the profile's entries as the app does: all four read, the probe write fails with error 8;
+after the leftovers were deleted the same build syncs again on the owner's computer.
+
+**Not seen:** a keychain that is full while the app runs with this change (the leftovers were
+removed first).
