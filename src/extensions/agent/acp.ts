@@ -18,7 +18,7 @@ import {
   type SessionUpdate,
   type ToolCallFields,
 } from "../../core/acp/client";
-import { packageRunner, prettyCommand, updateCost } from "../../core/acp/display";
+import { mcpToolOf, packageRunner, prettyCommand, updateCost } from "../../core/acp/display";
 import { findMode, permissionLevel, pickMode, writesWithoutAsking } from "../../core/acp/modes";
 import { changedByAgent, insideFolder, type StepWindow } from "../../core/acp/turnChanges";
 import { nextImageId } from "../../core/agent/chatImages";
@@ -576,6 +576,12 @@ export class AcpBackend {
         this.reviews.attach(item);
       }
       const args = item.args as Record<string, unknown>;
+      // A connector of the agent's own (its Suno, its GitHub): noted for the Connectors card.
+      const mcp = mcpToolOf(f);
+      if (mcp) {
+        args.mcpServer = mcp.server;
+        args.mcpTool = mcp.tool;
+      }
       if (f.title && item.name === "acp:execute") {
         // `"C:\…\powershell.exe" -Command 'npm run check'` → `npm run check`, tagged PowerShell.
         const pretty = prettyCommand(f.title);

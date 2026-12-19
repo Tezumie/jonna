@@ -255,7 +255,9 @@ export function settingRow(
       { class: "button button-secondary button-sm", type: "button" },
       "Edit in settings.json",
     );
-    store.add(on(link, "click", () => exec("settings.openJson", where)));
+    // The file opens with the setting in it (added with its current value when it isn't there).
+    setTooltip(link, "Opens settings.json with this setting in it, ready to edit");
+    store.add(on(link, "click", () => exec("settings.openJson", { ...where, key: info.key })));
     control = link;
     read = () => {};
   }

@@ -507,7 +507,8 @@ A panel on the right of the chat shows small cards:
   Added folders are listed under the first; the agent reads and edits files in all of them
   (name the folder in front of a path, as in `api/src/x.ts`). Remove one from its menu.
 - **Connectors:** your MCP servers, the first three and **Show more**. Click one to sign in,
-  restart or remove it.
+  restart or remove it. With an external agent such as Claude Code, the connectors set up in
+  that agent show here once the chat has used them (they are managed in the agent).
 - **Context:** how full the context window is, split into messages, attachments, system prompt,
   rules and memory, skills, built-in tools (click for each tool's share) and MCP tools (each
   server's). Deferred tools, which the agent loads by name when it needs them, are listed apart:

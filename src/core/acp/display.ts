@@ -257,3 +257,45 @@ export function packageRunner(command: string): string | null {
     ? name
     : null;
 }
+
+/**
+ * The MCP server and tool of a step, when the agent says which tool it ran: Claude Code's
+ * adapter names it in `_meta.claudeCode.toolName` as `mcp__<server>__<tool>`. Null for the
+ * agent's own tools and for agents that don't say.
+ */
+export function mcpToolOf(update: unknown): { server: string; tool: string } | null {
+  const meta = (update as { _meta?: Record<string, unknown> | null } | null)?._meta;
+  const name = (meta?.claudeCode as { toolName?: unknown } | undefined)?.toolName;
+  if (typeof name !== "string") return null;
+  const match = /^mcp__(.+?)__(.+)$/.exec(name);
+  return match?.[1] && match[2] ? { server: match[1], tool: match[2] } : null;
+}
+
+/** A connector of the agent's own that a chat used (D484): its name and how many of its tools. */
+export interface UsedConnector {
+  name: string;
+  tools: number;
+}
+
+/**
+ * The agent's own MCP servers a chat has used, from its steps (`mcpServer` / `mcpTool` in a
+ * step's args, set from `mcpToolOf`), in the order first used. `own` names servers to leave out
+ * (the IDE's own tools, lent to the agent), compared without case or punctuation.
+ */
+export function usedConnectors(
+  items: readonly { type: string; args?: unknown }[],
+  own: readonly string[] = [],
+): UsedConnector[] {
+  const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const skip = new Set(own.map(plain));
+  const tools = new Map<string, Set<string>>();
+  for (const item of items) {
+    if (item.type !== "tool") continue;
+    const args = item.args as { mcpServer?: unknown; mcpTool?: unknown } | null | undefined;
+    if (typeof args?.mcpServer !== "string" || skip.has(plain(args.mcpServer))) continue;
+    const set = tools.get(args.mcpServer) ?? new Set<string>();
+    if (typeof args.mcpTool === "string") set.add(args.mcpTool);
+    tools.set(args.mcpServer, set);
+  }
+  return [...tools].map(([name, set]) => ({ name, tools: set.size }));
+}

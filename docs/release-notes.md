@@ -3,6 +3,15 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.25
+
+- **The floating window** opens a little narrower, has the same soft edge as the panels, and
+  stays where you put it when you minimize the IDE and bring it back.
+- **Edit in settings.json** opens the file with that setting already in it, at its current
+  value, so you can see what to change.
+- **Connectors of an external agent.** When Claude Code uses a connector set up in Claude Code
+  itself, the chat's details list it under Connectors.
+
 ## 0.1.24
 
 A floating window.

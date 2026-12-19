@@ -4806,3 +4806,13 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
    opens a menu at the button (Change key…, Check again, Remove).
 9. Settings → Icons in menus off: right-click menus have no icons; on again, they do.
 10. Claude Dark: the accent is the blue of the usage bars, which have a faint edge.
+
+## D484 — The floating window, settings.json, an agent's own connectors
+
+1. Open Settings: the floating window is a bit over half the window wide, with one soft edge.
+2. Move and resize it, minimize the IDE, bring it back: the window is where and as large as it
+   was.
+3. Settings → "Open in the floating window" → Edit in settings.json: the file opens on the
+   line `"workbench.floatingWindow.views": [...]` with the default list in it.
+4. A chat with Claude Code that has a connector of its own (Suno): ask it something that uses
+   it. The chat's details show Connectors with that server; hovering says it is the agent's own.

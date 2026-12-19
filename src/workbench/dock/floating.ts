@@ -10,6 +10,7 @@ import {
   type Box,
   clampFloatingBox,
   defaultFloatingBox,
+  FLOATING_MIN,
   type ResizeEdge,
   resizeFloatingBox,
 } from "../../core/dock/index";
@@ -25,6 +26,8 @@ export class FloatingWindow implements Disposable {
   private readonly drag = this.store.add(new DisposableStore());
   /** Where the window sits when it isn't maximized; null while it is closed. */
   private box: Box | null = null;
+  /** The box as drawn: `box` fitted to the page as it is now. */
+  private shown: Box | null = null;
   private maximized = false;
   private content: HTMLElement | null = null;
   private readonly frame: HTMLElement;
@@ -119,6 +122,7 @@ export class FloatingWindow implements Disposable {
     this.used = false;
     // The next one opens at the starting size and place again, wherever this one was left.
     this.box = null;
+    this.shown = null;
     this.release();
     this.maximized = false;
     this.element.classList.remove("is-maximized");
@@ -151,8 +155,13 @@ export class FloatingWindow implements Disposable {
     let box: Box;
     if (this.maximized) box = this.dockBox();
     else {
-      this.box = clampFloatingBox(this.box ?? defaultFloatingBox(area), area);
-      box = this.box;
+      // The IDE's window minimized (or squeezed for a moment): the page is a sliver. The window
+      // keeps where the user put it; fitted to the sliver, it came back tiny in a corner.
+      if (!this.box && (area.w < FLOATING_MIN.w || area.h < FLOATING_MIN.h)) return;
+      this.box ??= defaultFloatingBox(area);
+      // What is drawn fits the page as it is now; `box` stays what the user chose.
+      box = clampFloatingBox(this.box, area);
+      this.shown = box;
     }
     const { style } = this.element;
     style.left = `${box.x}px`;
@@ -186,7 +195,8 @@ export class FloatingWindow implements Disposable {
     mark: string,
     next: (dx: number, dy: number, start: Box) => Box,
   ): void {
-    const start = this.box;
+    // From where it is drawn: on a page smaller than the user's box, that is what they grab.
+    const start = this.shown ?? this.box;
     if (!start) return;
     this.drag.clear();
     const view = this.dockElement.ownerDocument.defaultView ?? window;

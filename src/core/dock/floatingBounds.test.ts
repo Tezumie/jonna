@@ -14,12 +14,12 @@ const AREA = { x: 0, y: 0, w: 1600, h: 1000 };
 
 test("floating box: centered by default, capped, and whole in a small window (D483)", () => {
   const box = defaultFloatingBox(AREA);
-  assert.deepEqual(box, { x: 208, y: 110, w: 1184, h: 780 });
+  assert.deepEqual(box, { x: 336, y: 125, w: 928, h: 750 });
   // A small window: most of it, a margin around.
-  assert.deepEqual(defaultFloatingBox({ x: 0, y: 0, w: 1000, h: 600 }), {
+  assert.deepEqual(defaultFloatingBox({ x: 0, y: 0, w: 900, h: 600 }), {
     x: 24,
     y: 24,
-    w: 952,
+    w: 852,
     h: 552,
   });
   const tiny = defaultFloatingBox({ x: 0, y: 0, w: 30, h: 20 });

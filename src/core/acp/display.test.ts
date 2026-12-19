@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   isGuardianStep,
+  mcpToolOf,
   packageRunner,
   parseReview,
   prettyCommand,
@@ -9,6 +10,7 @@ import {
   reviewLine,
   reviewTarget,
   updateCost,
+  usedConnectors,
 } from "./display";
 
 test("prettyCommand: Windows PowerShell titles become the command (D208)", () => {
@@ -125,4 +127,37 @@ test("packageRunner: npx-like launchers, by name or path", () => {
   assert.equal(packageRunner("/usr/local/bin/uvx"), "uvx");
   assert.equal(packageRunner("claude"), null);
   assert.equal(packageRunner("opencode2"), null);
+});
+
+test("an agent's own connectors: the server of a step, and those a chat used (D484)", () => {
+  const step = (toolName: unknown) => ({ toolCallId: "1", _meta: { claudeCode: { toolName } } });
+  assert.deepEqual(mcpToolOf(step("mcp__suno__account-me")), {
+    server: "suno",
+    tool: "account-me",
+  });
+  // A server's name may hold underscores; the tool is what follows the last pair.
+  assert.deepEqual(mcpToolOf(step("mcp__my_tools__echo")), { server: "my_tools", tool: "echo" });
+  assert.equal(mcpToolOf(step("Bash")), null);
+  assert.equal(mcpToolOf(step(7)), null);
+  assert.equal(mcpToolOf({ toolCallId: "1" }), null);
+  assert.equal(mcpToolOf(null), null);
+
+  const tool = (mcpServer: string, mcpTool: string) => ({
+    type: "tool",
+    args: { mcpServer, mcpTool },
+  });
+  const items = [
+    { type: "user" },
+    tool("suno", "account-me"),
+    { type: "tool", args: { title: "Read a file" } },
+    tool("github", "list_issues"),
+    tool("suno", "audio-create"),
+    tool("suno", "account-me"),
+    tool("The_IDE", "editor_open"),
+  ];
+  assert.deepEqual(usedConnectors(items, ["the ide"]), [
+    { name: "suno", tools: 2 },
+    { name: "github", tools: 1 },
+  ]);
+  assert.deepEqual(usedConnectors([]), []);
 });

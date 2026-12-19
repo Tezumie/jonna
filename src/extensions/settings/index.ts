@@ -10,6 +10,7 @@ import { fsIpc } from "../../core/ipc/fs";
 import { settingsIpc } from "../../core/ipc/system";
 import { s } from "../../core/schema/index";
 import { parseJsonc } from "../../core/settings/jsonc";
+import { setJsoncProperty } from "../../core/settings/jsoncEdit";
 import {
   isLanguageOverrideKey,
   normalizeLanguageId,
@@ -222,11 +223,35 @@ export const settingsExtension: BuiltinExtension<WorkbenchServices> = {
         title: "Open settings (JSON)",
         category: "Preferences",
         description:
-          "Opens a scope's settings.json in an editor tab (creating an empty one if needed): with scope folder, that folder's own. Returns its path.",
-        input: s.object({ scope: scopeInput, folder: folderInput }),
+          "Opens a scope's settings.json in an editor tab (creating an empty one if needed): with scope folder, that folder's own. With `key`, the setting is shown there: if the file doesn't have it yet it is added with the value it has now (its default), ready to edit, and its line is revealed. Returns its path.",
+        input: s.object({
+          scope: scopeInput,
+          folder: folderInput,
+          key: s
+            .string()
+            .describe("A setting to show in the file (added with its current value if missing)")
+            .optional(),
+        }),
         effects: ["write"],
         agent: "discoverable",
-        run: async ({ scope: asked = "user", folder }, ctx) => {
+        run: async ({ scope: asked = "user", folder, key }, ctx) => {
+          // The setting in the file, for "Edit in settings.json" (a list, an object): written
+          // with the value in effect when it isn't there, as VS Code does, so what to type is
+          // on screen; then its line. A file that doesn't parse is opened as it is.
+          const show = async (path: string): Promise<number | undefined> => {
+            if (!key || !settings.registry.get(key)) return undefined;
+            const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+            let text = await fsIpc.read(path).then(decode, () => "");
+            const parsed = parseJsonc(text);
+            if (!parsed.ok || typeof parsed.value !== "object" || parsed.value === null)
+              return undefined;
+            if (!(key in parsed.value)) {
+              text = setJsoncProperty(text, key, settings.peek<unknown>(key) ?? null);
+              await fsIpc.write(path, new TextEncoder().encode(text));
+            }
+            const line = text.split("\n").findIndex((l) => l.includes(JSON.stringify(key)));
+            return line < 0 ? undefined : line + 1;
+          };
           const where = await place(asked, folder);
           if (where.scope === "folder") {
             const path = settings.folderSettingsPath(where.folder);
@@ -238,7 +263,8 @@ export const settingsExtension: BuiltinExtension<WorkbenchServices> = {
               await ensureWorkspaceFolder(where.folder);
               await fsIpc.write(path, new TextEncoder().encode("{\n}\n"));
             }
-            await ctx.execute("editor.openFile", { path });
+            const line = await show(path);
+            await ctx.execute("editor.openFile", { path, ...(line && { line }) });
             return { path, folder: folderName(where.folder) };
           }
           const scope = where.scope;
@@ -249,7 +275,8 @@ export const settingsExtension: BuiltinExtension<WorkbenchServices> = {
             () => false,
           );
           if (!exists) await fsIpc.write(path, new TextEncoder().encode("{\n}\n"));
-          await ctx.execute("editor.openFile", { path });
+          const line = await show(path);
+          await ctx.execute("editor.openFile", { path, ...(line && { line }) });
           return { path };
         },
       }),

@@ -14,7 +14,9 @@ notifications (message/thought chunks, tool calls, plans). The host answers the 
 (`reportsQuota`, `quotaStatus`, the host's `quota` for `quota/status_update`) and `quota.ts` —
 a plan's pools and meters parsed strictly (`parseQuota`), `/status` limits as one pool
 (`poolsFromPlanLimits`), and the words for a window (`windowProgress`, `resetWords`); tested. DOM-free; `acp.test.ts` uses an
-in-memory agent. Wiring into the panel: `src/extensions/agent/acp.ts`. D208: `display.ts` —
+in-memory agent. Wiring into the panel: `src/extensions/agent/acp.ts`. D484: `mcpToolOf` (the
+MCP server of a step, where the agent names its tool) and `usedConnectors` (the agent's own
+servers a chat used). D208: `display.ts` —
 `prettyCommand` (a command title without its shell: PowerShell's full path and quoting →
 `npm run check` + "PowerShell"), Guardian reviews (`isGuardianStep`, `parseReview`,
 `reviewLine`), a turn's usage in the IDE's units (`promptUsage`, `client.lastUsage`;

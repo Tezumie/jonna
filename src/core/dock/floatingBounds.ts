@@ -21,15 +21,16 @@ const HEADER = 36;
 const MARGIN = 24;
 
 /**
- * The box a new floating window opens with: centered in `area` (the IDE's whole window), about
- * three quarters of it each way as VS Code's is, and never so small on a small window that a
- * settings page doesn't fit (then most of the area, a margin around it).
+ * The box a new floating window opens with: centered in `area` (the IDE's whole window), a bit
+ * over half its width and three quarters of its height (the owner's choice after trying VS
+ * Code's wider one), and never so small on a small window that a settings page doesn't fit
+ * (then most of the area, a margin around it).
  */
 export function defaultFloatingBox(area: Box): Box {
   const size = (full: number, share: number, comfortable: number) =>
     Math.round(Math.min(full, Math.max(full * share, Math.min(comfortable, full - 2 * MARGIN))));
-  const w = size(area.w, 0.74, 1040);
-  const h = size(area.h, 0.78, 680);
+  const w = size(area.w, 0.58, 900);
+  const h = size(area.h, 0.75, 660);
   return {
     x: Math.round(area.x + (area.w - w) / 2),
     y: Math.round(area.y + (area.h - h) / 2),

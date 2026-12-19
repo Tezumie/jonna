@@ -245,6 +245,8 @@
     --shadow-1: 0 2px 8px rgb(0 0 0 / 0.35), 0 0 0 1px var(--border-default);
     --shadow-2: 0 8px 24px rgb(0 0 0 / 0.45), 0 0 0 1px var(--border-default);
     --shadow-3: 0 16px 48px rgb(0 0 0 / 0.55), 0 0 0 1px var(--border-strong);
+    /* The floating window: the depth alone, its frame draws the edge. */
+    --shadow-window: 0 16px 48px rgb(0 0 0 / 0.55);
     --shadow-drag: 0 12px 28px rgb(0 0 0 / 0.6), 0 0 0 1px var(--accent-border);
     /* Under a sticky header (tree rows that stay at the top while scrolling). */
     --shadow-sticky: 0 1px 0 var(--border-subtle), 0 3px 6px -3px rgb(0 0 0 / 0.35);
@@ -341,6 +343,7 @@
     --shadow-1: 0 2px 8px rgb(0 0 0 / 0.08), 0 0 0 1px var(--border-default);
     --shadow-2: 0 8px 24px rgb(0 0 0 / 0.12), 0 0 0 1px var(--border-default);
     --shadow-3: 0 16px 48px rgb(0 0 0 / 0.16), 0 0 0 1px var(--border-default);
+    --shadow-window: 0 16px 48px rgb(0 0 0 / 0.16);
     --shadow-drag: 0 12px 28px rgb(0 0 0 / 0.2), 0 0 0 1px var(--accent-border);
     --shadow-sticky: 0 1px 0 var(--border-subtle), 0 3px 6px -3px rgb(0 0 0 / 0.1);
     --shadow-sticky-soft: 0 3px 4px -3px rgb(0 0 0 / 0.18);

@@ -77,6 +77,7 @@ unless noted.
 | · A folder this computer synced before is noted again by itself; a project with no folder here says so | D481 |
 | · Plan limits on a Usage page laid out again, tokens first; the Context card's two settings, a Connectors card, details per chat; sites inside the tab by default | D482 |
 | · A floating window for pages and any tab; provider rows with one button and a menu; menus without icons | D483 |
+| · The floating window after a day's use; a setting put in settings.json; an external agent's own connectors | D484 |
 
 ## Seeded from PLAN §19
 
@@ -17500,3 +17501,37 @@ the scripts that open the pages which float now.
 
 **Not seen:** dragging and resizing the window, and tabs dragged in and out of it, in a script
 (the owner tried them in the dev build); the provider rows' menus in a script.
+
+## D484 — The floating window after a day's use, a setting put in settings.json, an agent's own connectors
+
+From the owner's use of 0.1.24.
+
+- **The floating window opens narrower**: 58 % of the window's width, 75 % of its height (the
+  owner's pick after trying D483's VS Code proportions, which read as too wide for a settings
+  page).
+- **It keeps its place when the IDE is minimized.** Minimized, the page is a sliver; `place()`
+  fitted the window's box to it and kept the result, so it came back at its minimum size in the
+  top left corner. The box the user chose (`box`) and the box drawn (`shown`, fitted to the page
+  as it is) are two things now; only a drag or a resize changes the first.
+- **Its edge is the panels' edge**: the frame's border is `--border-default`, and the shadow is
+  `--shadow-window` (new, the depth of `--shadow-3` without its hairline), so there is one line,
+  not two.
+- **"Edit in settings.json" shows the setting.** For a list or an object the page only has that
+  button, and the file opened with nothing to go on. `settings.openJson` takes a `key`: when the
+  file doesn't have it, it is written with the value in effect (its default), and its line is
+  revealed, as VS Code does. A file that doesn't parse is opened as it is.
+- **The Connectors card shows an external agent's own connectors.** The card listed the IDE's
+  MCP servers; a chat with Claude Code that used the Suno connector set up in Claude Code showed
+  none. The IDE can't ask such an agent what it has (the protocol has no call for it; the
+  adapter's `/mcp` is a message in the chat), but Claude Code's adapter names the tool of each
+  step (`_meta.claudeCode.toolName`, `mcp__<server>__<tool>`). A step's server is noted in its
+  args (`mcpServer`, `mcpTool`), and the card lists the servers the chat has used, first, with
+  no actions (they are set up in the agent). The IDE's own tools lent to the agent are left
+  out. So a connector shows once the agent has used it in that chat, not before; agents that
+  don't name their tools show none. `agentConnectors` in `ide://agent/details`.
+
+**Checked:** unit tests (`floatingBounds`, `mcpToolOf`, `usedConnectors`),
+`floating-window-d483` (with the settings.json step), the details and settings scripts.
+
+**Not seen:** the minimize fix and an external agent's connector in a script (no script can
+minimize the window, and the mock agent doesn't name its tools).

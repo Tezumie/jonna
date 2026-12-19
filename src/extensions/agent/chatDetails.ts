@@ -4,6 +4,7 @@
 // "hidden" kept in the global state. The layout math and the context split are in
 // core/agent/chatDetails.ts (DOM-free, tested).
 
+import { type UsedConnector, usedConnectors } from "../../core/acp/display";
 import {
   AUTO_COMPACT_CHOICES,
   autoCompactPercent,
@@ -32,6 +33,7 @@ import type { HelperState } from "../../core/agent/isolatedHelpers";
 import { describeRepeat } from "../../core/agent/schedules";
 import { type Disposable, type DisposableStore, toDisposable } from "../../core/lifecycle/index";
 import { basename, samePath } from "../../core/paths/index";
+import { product } from "../../core/product";
 import { type ReadonlySignal, signal, untracked } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
@@ -126,6 +128,11 @@ export interface ChatDetailsData {
     scheduled: { id: string; label: string; repeat: string; next: number }[];
   };
   plan: { done: number; total: number; current: string | null };
+  /**
+   * Connectors of an external agent's own that this chat has used (D484): the IDE can't list
+   * what such an agent has, only see the tools it runs.
+   */
+  agentConnectors: UsedConnector[];
 }
 
 /** An MCP server on the Connectors card. */
@@ -456,6 +463,7 @@ export function registerChatDetails(
         total: steps.length,
         current: steps.find((p) => p.status === "in_progress")?.text ?? null,
       },
+      agentConnectors: usedConnectors(session.items, [product.nameShort, "ide"]),
     };
   };
 
@@ -555,7 +563,7 @@ export function registerChatDetails(
   sub.add(
     state.register("ide://agent/details", {
       description:
-        "The details panel of a chat (`?session=<id>`, default the active one, D231): where it shows (side, sheet, off) and whether it's open; environment (folder, branch, model, agent, mode), connectors (the agent's MCP servers and how each is doing), context window (used, limit, per part: messages, attachments, system prompt, rules and memory, skills, built-in and MCP tools — the split estimated), changes, background work, plan.",
+        "The details panel of a chat (`?session=<id>`, default the active one, D231): where it shows (side, sheet, off) and whether it's open; environment (folder, branch, model, agent, mode), connectors (the agent's MCP servers and how each is doing), agentConnectors (an external agent's own MCP servers this chat has used, with how many of their tools), context window (used, limit, per part: messages, attachments, system prompt, rules and memory, skills, built-in and MCP tools — the split estimated), changes, background work, plan.",
       get: async (params) => {
         const id = (params as { session?: string }).session ?? sessions.active.peek();
         const session = id ? sessions.find(id) : undefined;

@@ -371,7 +371,8 @@ export class ChatDetails implements Disposable {
     // Only cards with something real in them.
     const cards: CardContent[] = [];
     cards.push(this.environment(data));
-    if (this.connectors.length) cards.push(this.connectorsCard());
+    if (this.connectors.length || data.agentConnectors.length)
+      cards.push(this.connectorsCard(data.agentConnectors));
     if (data.context) cards.push(this.context(data.context));
     if (data.changes.files) cards.push(this.changes(data));
     const bg = data.background;
@@ -537,11 +538,27 @@ export class ChatDetails implements Disposable {
   }
 
   /** The agent's MCP servers: the first few, the rest behind "Show more"; a row opens its actions. */
-  private connectorsCard() {
-    const all = this.connectors;
+  private connectorsCard(agentOwn: ChatDetailsData["agentConnectors"]) {
+    // The agent's own first (an external agent's Suno or GitHub, seen when it uses them), then
+    // the IDE's servers.
+    const all: (Connector & { agentOwn?: boolean })[] = [
+      ...agentOwn.map((c) => ({ ...c, state: "running" as const, agentOwn: true })),
+      ...this.connectors,
+    ];
     const open = this.open.has("connectors");
     const shown = open ? all : all.slice(0, CONNECTORS_SHOWN);
     const body: HTMLElement[] = shown.map((c) => {
+      if (c.agentOwn) {
+        const r = row(
+          h("span", { class: "agent-details-badge", "aria-hidden": "true" }, c.name.charAt(0)),
+          c.name,
+        );
+        setTooltip(
+          r,
+          `${c.name} · the agent's own connector, used in this chat (${c.tools} tool${c.tools === 1 ? "" : "s"}). It is set up in the agent, not here.`,
+        );
+        return r;
+      }
       const trouble =
         c.state === "failed" ? "Failed" : c.state === "waiting" ? "Needs input" : null;
       const r = row(

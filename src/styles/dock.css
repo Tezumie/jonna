@@ -722,7 +722,7 @@
     pointer-events: auto;
     /* Rounded whatever the panels are (--radius-lg is 0 in the flush layout). */
     border-radius: var(--radius-lifted);
-    box-shadow: var(--shadow-2);
+    box-shadow: var(--shadow-window);
   }
   .dock-floating[hidden] {
     display: none;
@@ -737,7 +737,7 @@
     }
   }
   .dock-floating.is-maximized {
-    box-shadow: var(--shadow-1);
+    box-shadow: none;
   }
   /* The frame draws the edge itself and clips what's in it: the group's own corners (and a
      view's, a strip's background) left the shadow's hairline broken at the corners. */
@@ -747,7 +747,7 @@
     min-width: 0;
     min-height: 0;
     box-sizing: border-box;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border-default);
     border-radius: inherit;
     background: var(--bg-surface);
     overflow: hidden;

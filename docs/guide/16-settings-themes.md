@@ -18,6 +18,9 @@ zoom), fonts, and moving your setup between machines with profiles and the VS Co
 Settings open in the [floating window](03-user-interface.md#the-floating-window); **Move back
 into the layout** on its strip makes them a tab.
 
+A setting that is a list or an object has **Edit in settings.json**: the file opens with the
+setting in it at its current value, ready to change.
+
 **Icons in menus** (`workbench.menuIcons`, under Appearance) turns the icons in right-click and
 ⋯ menus off, for menus with text only.
 

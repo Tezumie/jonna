@@ -119,6 +119,27 @@
       "timeoutMs": 8000
     },
     { "state": "ide://layout", "expect": { "floatingGroupId": null } },
+    { "run": "settings.reset", "input": { "key": "workbench.floatingWindow.views" } },
+    // ---- Edit in settings.json: the file opens with the setting in it (D484) ----
+    {
+      "run": "settings.openJson",
+      "input": { "key": "workbench.floatingWindow.views" },
+      "expect": { "path": { "$contains": "settings.json" } },
+      "timeoutMs": 10000
+    },
+    {
+      "state": "ide://settings",
+      "expect": {
+        "$contains": "\"key\":\"workbench.floatingWindow.views\",\"value\":[\"settings\""
+      },
+      "timeoutMs": 8000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-tab[data-view-type='editor']", "limit": 5, "html": 400 },
+      "expect": { "$contains": "settings.json" },
+      "timeoutMs": 8000
+    },
     { "run": "settings.reset", "input": { "key": "workbench.floatingWindow.views" } }
   ]
 }

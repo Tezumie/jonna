@@ -24,7 +24,8 @@ The DOM side of the dock (docs/dock.md). The tree itself and every tree operatio
   can also start with Go back / Go forward (`navigationControlLocation` "tabBar").
 - `floating.ts` — the floating window (D483): the frame of the tree's one `floating` group, on
   the page's body. Moved by its strip, resized from its edges, maximized over the dock; notes
-  whether the user last worked in it (`inUse`), which decides where things open
+  the box the user chose apart from the one drawn (fitted to the page, so minimizing the IDE
+  doesn't shrink it, D484); whether the user last worked in it (`inUse`), which decides where things open
   (`DockModel.floatingHasFocus`). Service: `floatTab` (move or copy in), `dockFloating`,
   `closeFloating`, `floatingTypes` (what opens there by itself, from
   `workbench.floatingWindow.views`), `floatingMaximized`; a descriptor with `floatable: false`
