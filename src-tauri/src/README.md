@@ -503,6 +503,12 @@ Host/Origin checks. `handler.rs` lists tools/resources from the catalog the fron
 forwards calls/reads through `bridge.rs` (a Channel to the webview + `mcp_respond`). `http.rs` is the
 hyper server and token check. The URL and token are written to `<app data>/mcp.json` while running.
 Test: `tests.rs` (401 without the token, initialize + tools/list with it). See docs/mcp.md, D64.
+D497: `stdio_connect.rs` is the binary as a stdio MCP server other apps start (`--mcp [--folder
+<dir>] [--user-data-dir <dir>]`): it finds the window to talk to in `<data>/mcp/<pid>.json`
+(`McpService::announce`, `mcp_announce`: written while the server runs with `mcp.enabled` on) and
+the windows' registry (the folder's window, else the last focused), keeps a session of its own
+there with the app's name, answers itself while no window runs (`ide_open` starts one), and
+finds the IDE again after a restart. Tests: `stdio_connect_tests.rs`.
 `remote.rs` (D193) is the client side for the agent's remote MCP servers: Streamable HTTP POSTs
 (`mcp_remote_post`; https or localhost, no redirects), JSON or server-sent events back. D200:
 the server's own requests and notifications in an event stream (an elicitation it waits on) go

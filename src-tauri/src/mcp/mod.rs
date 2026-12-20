@@ -14,6 +14,7 @@ mod http;
 pub mod ide_ws;
 pub mod oauth;
 pub mod remote;
+pub mod stdio_connect;
 pub mod stdio_proxy;
 pub mod stream;
 
@@ -65,6 +66,64 @@ struct Running {
     info: McpInfo,
     cancel: CancellationToken,
     info_file: std::path::PathBuf,
+    /// Where this window is announced to other apps (`announce`), while it is.
+    announced: Option<std::path::PathBuf>,
+}
+
+/// A window's server as other apps find it (D497): `<data>/mcp/<pid>.json`, written while the
+/// server runs with `mcp.enabled` on. The self-finding proxy (stdio_connect.rs) reads these.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Announcement {
+    pub url: String,
+    pub token: String,
+    pub pid: u32,
+}
+
+/// The announcements in `dir` (unreadable ones are skipped).
+pub fn read_announcements(dir: &std::path::Path) -> Vec<Announcement> {
+    let Ok(list) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    list.flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+        .filter_map(|e| {
+            let text = std::fs::read_to_string(e.path()).ok()?;
+            serde_json::from_str::<Announcement>(&text).ok()
+        })
+        .collect()
+}
+
+/// Announcements left by windows that are gone (a crash): nothing listens on their port.
+fn remove_dead_announcements(dir: &std::path::Path, own: u32) {
+    let Ok(list) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in list.flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|x| x != "json") {
+            continue;
+        }
+        let announced = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Announcement>(&text).ok());
+        let listening = announced.as_ref().is_some_and(|a| {
+            a.pid != own
+                && reqwest::Url::parse(&a.url)
+                    .ok()
+                    .and_then(|u| u.port())
+                    .is_some_and(|port| {
+                        std::net::TcpStream::connect_timeout(
+                            &std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port)),
+                            std::time::Duration::from_millis(200),
+                        )
+                        .is_ok()
+                    })
+        });
+        if !listening {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
 }
 
 fn write_info_file(path: &std::path::Path, info: &McpInfo) -> Result<()> {
@@ -134,14 +193,59 @@ impl McpService {
             info: info.clone(),
             cancel,
             info_file,
+            announced: None,
         });
         Ok(info)
+    }
+
+    /// Announces this window's server to other apps on this computer (`on`), or takes the
+    /// announcement back. `dir` is `<data>/mcp`; a server that isn't running announces nothing.
+    pub fn announce(&self, dir: &std::path::Path, on: bool) -> Result<()> {
+        let mut guard = self.lock()?;
+        let Some(running) = guard.as_mut() else {
+            return Ok(());
+        };
+        if let Some(path) = running.announced.take() {
+            let _ = std::fs::remove_file(path);
+        }
+        if !on {
+            return Ok(());
+        }
+        let pid = std::process::id();
+        std::fs::create_dir_all(dir)?;
+        remove_dead_announcements(dir, pid);
+        let path = dir.join(format!("{pid}.json"));
+        let json = serde_json::to_vec_pretty(&Announcement {
+            url: running.info.url.clone(),
+            token: running.info.token.clone(),
+            pid,
+        })?;
+        crate::store::atomic_write_private(&path, &json)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+        }
+        running.announced = Some(path);
+        Ok(())
     }
 
     pub fn stop(&self) -> Result<()> {
         if let Some(running) = self.lock()?.take() {
             running.cancel.cancel();
-            let _ = std::fs::remove_file(&running.info_file);
+            // Another window's server may have written the file since: only ours is removed.
+            let ours = std::fs::read_to_string(&running.info_file)
+                .ok()
+                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                .is_none_or(|v| {
+                    v.get("token").and_then(|t| t.as_str()) == Some(&running.info.token)
+                });
+            if ours {
+                let _ = std::fs::remove_file(&running.info_file);
+            }
+            if let Some(path) = &running.announced {
+                let _ = std::fs::remove_file(path);
+            }
         }
         self.bridge.fail_all("The IDE's MCP server stopped.");
         Ok(())

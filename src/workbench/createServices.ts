@@ -9,6 +9,7 @@ import { EventBus } from "../core/events/index";
 import { OperationHistory } from "../core/history/index";
 import type { Platform } from "../core/keybindings/index";
 import { LayoutModel } from "../core/layout/index";
+import { isClientAllowed, readAllowedClients, withClientAllowed } from "../core/mcp/allowedClients";
 import { NotebookProviders } from "../core/notebook/providers";
 import { createM2Policy, type M2PolicyOptions } from "../core/permissions/index";
 import { effect, type Signal, signal } from "../core/reactive/index";
@@ -134,6 +135,21 @@ export function createServices(impl: ServiceImplementations): WorkbenchServices 
         !(request.effects.length > 0 && request.effects.every((e) => e === "read")) &&
         settings.peek<boolean>("agent.browserProtection") === true,
       authorizeExtension: (request) => extensionGate.authorize(request),
+      // "Don't ask again" for an app connected over MCP (D497): kept in the user's settings.
+      mcpRemembered: (client, commandId) =>
+        isClientAllowed(
+          readAllowedClients(settings.peek<unknown>("mcp.allowedClients")),
+          client,
+          commandId,
+        ),
+      rememberMcp: (client, commandId) => {
+        const before = readAllowedClients(settings.peek<unknown>("mcp.allowedClients"));
+        const after = withClientAllowed(before, client, commandId);
+        // A settings file that can't be written: the answer still holds for this session.
+        if (after !== before) {
+          void settings.update("mcp.allowedClients", after, "user").catch(() => {});
+        }
+      },
     }),
     audit: impl.audit,
     validateOutput: impl.validateOutput,

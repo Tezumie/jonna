@@ -82,6 +82,14 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         url: Option<String>,
     },
+    /// Start a window, on `folder` when given (the window that has it comes forward instead).
+    /// Asked by the MCP proxy (D497): a window started by this one runs as the user's own
+    /// program, whatever sandbox the asking program is in.
+    #[serde(rename_all = "camelCase")]
+    Window {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        folder: Option<String>,
+    },
 }
 
 /// A file from the command line: `path[:line[:column]]`.
@@ -425,6 +433,15 @@ mod tests {
         // No folders to add: the line is what it always was.
         assert!(!text.contains("add"), "{text}");
         assert_eq!(serde_json::from_str::<Request>(&text).ok(), Some(r));
+        // A window asked to start another (D497): the folder is left out when there's none.
+        let window = serde_json::to_string(&Request::Window { folder: None }).unwrap();
+        assert_eq!(window, r#"{"kind":"window"}"#);
+        assert_eq!(
+            serde_json::from_str::<Request>(r#"{"kind":"window","folder":"/w"}"#).ok(),
+            Some(Request::Window {
+                folder: Some("/w".into())
+            })
+        );
         let adding = Request::Open {
             files: Vec::new(),
             diff: None,

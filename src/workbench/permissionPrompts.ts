@@ -5,10 +5,12 @@ import { showDialog } from "../ui/Dialog";
 
 export function askMcpPermission(
   request: AuthorizeRequest & { client: string },
-): Promise<"once" | "session" | "deny"> {
+): Promise<"once" | "session" | "always" | "deny"> {
   const destructive = request.effects.includes("destructive");
   const what = request.effects.filter((e) => e !== "read").join(", ") || "changes";
-  return showDialog<"once" | "session" | "deny">({
+  // Kept past this session (D497): a command that can't be undone is asked every time.
+  let always = false;
+  const answer = showDialog<"once" | "session" | "deny">({
     title: `Allow ${request.client} to run "${request.title}"?`,
     message: `An external tool connected over MCP wants to run ${request.commandId} (${what}).${
       request.confirmMessage ? `\n\n${request.confirmMessage}` : ""
@@ -20,7 +22,18 @@ export function askMcpPermission(
     ],
     cancelValue: "deny",
     defaultValue: "deny",
+    ...(!destructive && {
+      checkbox: {
+        label: `Don't ask again for ${request.client}`,
+        detail:
+          "Remembers this command for that app, also after a restart. The setting mcp.allowedClients holds the list.",
+        onCheck: (checked) => {
+          always = checked;
+        },
+      },
+    }),
   });
+  return answer.then((choice) => (always && choice !== "deny" ? "always" : choice));
 }
 
 // An agent's requests are asked in its conversation (agentPermission.ts, no dialog); importers keep

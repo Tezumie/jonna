@@ -287,6 +287,7 @@
     "allow-mcp-start",
     "allow-mcp-stop",
     "allow-mcp-info",
+    "allow-mcp-announce",
     "allow-mcp-stdio-proxy",
     "allow-mcp-set-catalog",
     "allow-mcp-respond",

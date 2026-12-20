@@ -9,8 +9,16 @@ current (commands → tools, `ide://` paths → resources), and runs forwarded c
 this window gave out run as `{ kind: "acp", agent, session }`, so their questions show in that
 chat under its access mode. The keys live here (`chats`), until the chat releases the server.
 
-**Commands:** `mcp.start`, `mcp.stop`, `mcp.showConnectionInfo`. **State:** `ide://mcp`.
-How to connect Claude Code: `docs/mcp.md`.
+**Commands:** `mcp.start`, `mcp.stop`, `mcp.connectApp`, `mcp.showConnectionInfo`,
+`mcp.setupSnippets`, `mcp.forgetAllowedApps`. **State:** `ide://mcp` (running, url, announced,
+allowedClients). **Settings:** `mcp.enabled`, `mcp.allowedClients`. How apps connect: `docs/mcp.md`.
+
+**Other apps (D497):** `connectDialog.ts` shows a snippet per app (`core/mcp/connectApps.ts`):
+the IDE's executable with `--mcp`, which finds the running window itself (Rust:
+`mcp/stdio_connect.rs`). While the server runs with `mcp.enabled` on, the window is announced
+(`mcpIpc.announce`, `<data>/mcp/<pid>.json`); a server a chat borrowed isn't. "Don't ask again"
+in the permission question keeps a command for an app in `mcp.allowedClients`
+(`core/mcp/allowedClients.ts`, read by the policy in `workbench/createServices.ts`).
 
 **Claude Code's `/ide` (D204, `ideIntegration.ts`):** with `mcp.claudeCode.enabled` the Rust side
 (`mcp/ide_ws.rs`) writes `~/.claude/ide/<port>.lock` and serves Claude Code's IDE tools over a

@@ -53,9 +53,11 @@ const folderInput = s
  * Settings that decide what the agent may do without asking. D379: also the commands that run on
  * their own (hooks, the status line), where data goes (the notify webhook), the command sandbox,
  * and desktop control's lasting grants: an agent setting them gave itself what the user hadn't.
+ * D497: also the IDE's own MCP server and the apps allowed there without asking (an app
+ * connected over MCP could otherwise allow itself everything).
  */
 const AGENT_GUARDED =
-  /^agent\.(runCommands|allowedCommands|deniedCommands|mcpServers|externalAgents|providers|ideControl|deleteProtection|browserProtection|mcpProtection|closeOpenedOnStop|autoApprove|mcp\.(sampling|disabledServers|disabledTools)|worktree\.(setupScript|copyFiles)|webFetch\.(enabled|autoApprove)|webSearch\.(provider|searxngUrl)|hooks|statusLine|notify\.webhook|sandbox(\.(allowHosts|allowWrite|denyRead|projects))?|computerUse\.(enabled|allowedApps))$|^mcp\.claudeCode\.enabled$/;
+  /^agent\.(runCommands|allowedCommands|deniedCommands|mcpServers|externalAgents|providers|ideControl|deleteProtection|browserProtection|mcpProtection|closeOpenedOnStop|autoApprove|mcp\.(sampling|disabledServers|disabledTools)|worktree\.(setupScript|copyFiles)|webFetch\.(enabled|autoApprove)|webSearch\.(provider|searxngUrl)|hooks|statusLine|notify\.webhook|sandbox(\.(allowHosts|allowWrite|denyRead|projects))?|computerUse\.(enabled|allowedApps))$|^mcp\.(claudeCode\.enabled|enabled|allowedClients)$/;
 
 /**
  * Agents (ours and ACP ones), extensions and MCP clients can't change what the agent may do: an

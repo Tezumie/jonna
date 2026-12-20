@@ -381,7 +381,8 @@ offered only with one). `elicitation.ts` turns a requested schema into fields an
 `mcp__<server>__<tool>` names. `config.ts` (D193, tested) merges the agent's servers from
 every source (settings, the user's and the folder's mcp.json files, other tools' configs,
 extensions) and fills in variables and inputs. The IDE's own MCP *server* is in
-`src/extensions/mcp` (docs/mcp.md). DOM-free; `mcp.test.ts` uses an in-memory server.
+`src/extensions/mcp` (docs/mcp.md); for it, `connectApps.ts` (D497, tested) writes each other
+app's setup snippet and `allowedClients.ts` (tested) is the list of apps allowed without asking. DOM-free; `mcp.test.ts` uses an in-memory server.
 D207: `sampling.ts` sends user images (PNG, JPEG) to models that read them and refuses other
 content saying why, and `reviewedResult` applies the user's review; `registry.ts` reads the
 official MCP registry's answers into gallery entries; `ideTools.ts` has Claude Code's

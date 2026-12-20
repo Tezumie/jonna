@@ -47,8 +47,17 @@ export function createM1Policy(confirm: ConfirmFn): PermissionPolicy {
 export interface M2PolicyOptions {
   /** User confirmation for destructive commands. */
   confirm: ConfirmFn;
-  /** Asks the user whether an MCP client may run a command (title, client, effects). */
-  askMcp(request: AuthorizeRequest & { client: string }): Promise<"once" | "session" | "deny">;
+  /**
+   * Asks the user whether an MCP client may run a command (title, client, effects). "always"
+   * is kept past this session (`rememberMcp`).
+   */
+  askMcp(
+    request: AuthorizeRequest & { client: string },
+  ): Promise<"once" | "session" | "always" | "deny">;
+  /** Whether the user allowed this client to run this command for good (D497). */
+  mcpRemembered?(client: string, commandId: string): boolean;
+  /** Keeps an "always" answer. */
+  rememberMcp?(client: string, commandId: string): void;
   /** True while a `--run-test-script` run is active: `caller: test` may do anything. */
   testMode(): boolean;
   /**
@@ -70,7 +79,7 @@ export interface M2PolicyOptions {
 
 /**
  * M2 policy: the user as in M1; `test` callers only during a test run (no prompts); MCP clients
- * may read freely, other effects ask (once or for the session), destructive always asks, hidden
+ * may read freely, other effects ask (once, for the session, or for good), destructive always asks, hidden
  * (UI-only) commands are denied. Agents ask in their conversation; extensions are decided by
  * `authorizeExtension` (granted permissions).
  */
@@ -110,9 +119,16 @@ export function createM2Policy(options: M2PolicyOptions): PermissionPolicy {
       const readOnly = effects.every((e) => e === "read");
       if (readOnly) return "allow";
       const key = `${caller.client}\0${request.commandId}`;
-      if (!effects.includes("destructive") && sessionGrants.has(key)) return "allow";
+      const destructive = effects.includes("destructive");
+      if (!destructive && sessionGrants.has(key)) return "allow";
+      if (!destructive && options.mcpRemembered?.(caller.client, request.commandId)) {
+        return "allow";
+      }
       const answer = await options.askMcp({ ...request, client: caller.client });
-      if (answer === "session" && !effects.includes("destructive")) sessionGrants.add(key);
+      if (!destructive && (answer === "session" || answer === "always")) sessionGrants.add(key);
+      if (!destructive && answer === "always") {
+        options.rememberMcp?.(caller.client, request.commandId);
+      }
       return answer === "deny" ? "deny" : "allow";
     },
   };

@@ -468,6 +468,22 @@ fn serve(stream: TcpStream) -> Result<()> {
             bring_to_front(&server.app);
             reply(&stream, &ok)
         }
+        Request::Window { folder } => {
+            let profile = crate::cli::CliArgs::current().user_data_dir;
+            let started = super::client::start_window(
+                profile.as_deref(),
+                folder.as_deref().map(std::path::Path::new),
+            );
+            reply(
+                &stream,
+                &Reply {
+                    ok: started.is_ok(),
+                    pid: own,
+                    done: false,
+                    error: started.err().map(|e| e.to_string()),
+                },
+            )
+        }
         Request::Open {
             files,
             diff,

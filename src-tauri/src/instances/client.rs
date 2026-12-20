@@ -210,6 +210,33 @@ fn spawn_window(cli: &CliArgs, with_args: bool) -> std::io::Result<()> {
     } else if let Some(dir) = &cli.user_data_dir {
         cmd.arg("--user-data-dir").arg(dir);
     }
+    detached(&mut cmd).spawn().map(|_| ())
+}
+
+/// Starts a window for another program (the MCP proxy's `ide_open`, D497): in the profile
+/// folder given and, with `folder`, on that folder. The start goes the command line's way, so a
+/// window that already has the folder comes forward instead of a second one opening.
+pub fn start_window(
+    user_data_dir: Option<&std::path::Path>,
+    folder: Option<&std::path::Path>,
+) -> std::io::Result<()> {
+    let exe = std::env::var_os("APPIMAGE")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .map_or_else(std::env::current_exe, Ok)?;
+    let mut cmd = std::process::Command::new(exe);
+    cmd.env_remove(crate::debug::pane_port::WEBVIEW2_ARGS_VAR);
+    if let Some(dir) = user_data_dir {
+        cmd.arg("--user-data-dir").arg(dir);
+    }
+    if let Some(folder) = folder {
+        cmd.arg(folder);
+    }
+    detached(&mut cmd).spawn().map(|_| ())
+}
+
+/// A window process on its own: no ties to the program that started it.
+fn detached(cmd: &mut std::process::Command) -> &mut std::process::Command {
     cmd.env_remove(CLI_ENV)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -227,7 +254,7 @@ fn spawn_window(cli: &CliArgs, with_args: bool) -> std::io::Result<()> {
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
-    cmd.spawn().map(|_| ())
+    cmd
 }
 
 fn canonical(path: &PathBuf) -> String {

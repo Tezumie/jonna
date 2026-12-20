@@ -33,6 +33,48 @@ test("MCP: reads allowed, writes ask, session grants stick, hidden denied", asyn
   assert.equal(await policy.authorize(req({ caller: { kind: "test" } })), "deny");
 });
 
+test("MCP: an answer kept for good isn't asked again, except for destructive commands", async () => {
+  const kept: string[] = [];
+  let asked = 0;
+  const policy = createM2Policy({
+    confirm: async () => true,
+    askMcp: async () => {
+      asked++;
+      return "always";
+    },
+    mcpRemembered: (client, commandId) => kept.includes(`${client} ${commandId}`),
+    rememberMcp: (client, commandId) => kept.push(`${client} ${commandId}`),
+    testMode: () => false,
+  });
+  assert.equal(await policy.authorize(req({ effects: ["write"] })), "allow");
+  assert.deepEqual(kept, ["claude x.y"]);
+  // Another session (a new policy) finds it kept.
+  const later = createM2Policy({
+    confirm: async () => true,
+    askMcp: async () => {
+      asked++;
+      return "deny";
+    },
+    mcpRemembered: (client, commandId) => kept.includes(`${client} ${commandId}`),
+    testMode: () => false,
+  });
+  assert.equal(await later.authorize(req({ effects: ["write"] })), "allow");
+  assert.equal(asked, 1);
+  // Another app, and a destructive command, still ask.
+  assert.equal(
+    await later.authorize(req({ caller: { kind: "mcp", client: "other" }, effects: ["write"] })),
+    "deny",
+  );
+  kept.push("claude d.d");
+  assert.equal(await later.authorize(req({ commandId: "d.d", effects: ["destructive"] })), "deny");
+  assert.equal(asked, 3);
+  assert.equal(
+    await policy.authorize(req({ commandId: "d.e", effects: ["destructive"] })),
+    "allow",
+  );
+  assert.equal(kept.includes("claude d.e"), false);
+});
+
 test("test callers are allowed only in test mode", async () => {
   const policy = createM2Policy({
     confirm: async () => false,

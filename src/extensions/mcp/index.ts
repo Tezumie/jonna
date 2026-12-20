@@ -9,19 +9,18 @@ import type { BuiltinExtension } from "../../core/extensions/index";
 import { hasBackend } from "../../core/ipc/invoke";
 import { clipboardIpc, type McpInfo, type McpRequest, mcpIpc } from "../../core/ipc/system";
 import { chatToken, type LentTo, mcpAgentAccess, newChatKey } from "../../core/mcp/agentAccess";
+import { readAllowedClients } from "../../core/mcp/allowedClients";
+import { appGuides, type ConnectTarget, serverName, shellQuote } from "../../core/mcp/connectApps";
+import { product } from "../../core/product";
 import { effect, signal } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import { showDialog } from "../../ui/Dialog";
 import type { WorkbenchServices } from "../../workbench/services";
+import { showConnectDialog } from "./connectDialog";
 import manifest from "./extension.json";
 import { registerIdeIntegration } from "./ideIntegration";
 
 const CATALOG_REFRESH_MS = 5000;
-
-/** The Claude Code command line that connects to this server. */
-export function claudeCodeCommand(info: McpInfo): string {
-  return `claude mcp add --transport http ide ${info.url} --header "Authorization: Bearer ${info.token}"`;
-}
 
 export const mcpExtension: BuiltinExtension<WorkbenchServices> = {
   manifest,
@@ -125,6 +124,30 @@ export const mcpExtension: BuiltinExtension<WorkbenchServices> = {
         return undefined;
       }),
     );
+    // Other apps find this window's server only while the setting is on (D497): a server that
+    // runs because a chat borrowed it stays that chat's.
+    sub.add(
+      effect(() => {
+        const announced = running.value !== null && settings.get<boolean>("mcp.enabled") === true;
+        if (hasBackend()) void mcpIpc.announce(announced).catch(() => {});
+        return undefined;
+      }),
+    );
+    /** What another app starts to reach the IDE: this executable, finding the window itself. */
+    const connectTarget = async (): Promise<ConnectTarget> => {
+      const proxy = await mcpIpc.stdioProxy();
+      return {
+        command: proxy.command,
+        args: proxy.connectArgs,
+        name: serverName(product.nameShort),
+      };
+    };
+    const copy = (text: string, what: string) => {
+      void clipboardIpc.writeText(text).then(
+        () => notifications.show("info", `${what} copied.`),
+        () => notifications.show("warning", "Couldn't copy; select the text instead."),
+      );
+    };
     mcpAgentAccess.provide({
       acquire: async (owner, chat) => {
         borrowers.add(owner);
@@ -210,34 +233,83 @@ export const mcpExtension: BuiltinExtension<WorkbenchServices> = {
         title: "Show MCP connection info",
         category: "MCP",
         description:
-          "Shows the server URL and token, and the Claude Code command that connects to it.",
+          "Shows how another app connects to the running MCP server: a setup snippet per app, and the server's address and token.",
         input: s.empty(),
         effects: [],
         agent: "hidden",
         run: async () => {
           const info = running.peek();
-          if (!info) throw new Error('The MCP server is off. Run "MCP: Start MCP server".');
-          const command = claudeCodeCommand(info);
-          const choice = await showDialog<"copy" | "close">({
-            title: "Connect an agent over MCP",
-            message: `URL: ${info.url}\nToken: ${info.token}\n\nClaude Code:\n${command}\n\nThe port and token change every time the server starts (see docs/mcp.md).`,
-            actions: [
-              { label: "Close", value: "close" },
-              { label: "Copy Claude Code command", value: "copy", variant: "primary" },
-            ],
-            cancelValue: "close",
-            size: "lg",
-          });
-          if (choice === "copy") {
-            await clipboardIpc.writeText(command).then(
-              () => notifications.show("info", "Command copied."),
-              () =>
-                notifications.show(
-                  "warning",
-                  "Couldn't copy; select the text in the dialog instead.",
-                ),
-            );
+          if (!info) throw new Error('The MCP server is off. Run "MCP: Connect another app".');
+          await showConnectDialog({ target: await connectTarget(), info, copy });
+        },
+      }),
+    );
+    sub.add(
+      dispatcher.register({
+        id: "mcp.connectApp",
+        title: "Connect another app…",
+        category: "MCP",
+        description:
+          "Shows how to set up another app on this computer (Claude Desktop, Claude Code, Cursor, VS Code, Codex or any MCP client) to use the IDE's commands and state. Asks before turning the MCP server on (mcp.enabled) when it's off.",
+        input: s.empty(),
+        effects: [],
+        agent: "hidden",
+        run: async (_input, ctx) => {
+          if (settings.peek<boolean>("mcp.enabled") !== true) {
+            const choice = await showDialog<"on" | "cancel">({
+              title: "Turn on the MCP server?",
+              message:
+                "Other apps reach the IDE through its MCP server, which is off. It listens on this computer only and needs a token; reading is allowed, and anything that changes files, runs programs or reaches the network asks you first.",
+              actions: [
+                { label: "Cancel", value: "cancel" },
+                { label: "Turn on", value: "on", variant: "primary" },
+              ],
+              cancelValue: "cancel",
+            });
+            if (choice !== "on") return;
+            await settings.update("mcp.enabled", true, "user");
           }
+          await start();
+          await ctx.execute("mcp.showConnectionInfo");
+        },
+      }),
+    );
+    sub.add(
+      dispatcher.register({
+        id: "mcp.setupSnippets",
+        title: "MCP setup for other apps",
+        category: "MCP",
+        description:
+          "Returns what another app's configuration needs to start the IDE's MCP server: the command and arguments (commandLine: both as one shell line), and a ready snippet per app (Claude Desktop, Claude Code, Cursor, VS Code, Codex, other). Changes nothing.",
+        input: s.empty(),
+        effects: ["read"],
+        agent: "discoverable",
+        run: async () => {
+          const target = await connectTarget();
+          return {
+            command: target.command,
+            args: [...target.args],
+            name: target.name,
+            commandLine: [target.command, ...target.args].map(shellQuote).join(" "),
+            enabled: settings.peek<boolean>("mcp.enabled") === true,
+            apps: appGuides(target).map((g) => ({ id: g.id, label: g.label, snippet: g.snippet })),
+          };
+        },
+      }),
+    );
+    sub.add(
+      dispatcher.register({
+        id: "mcp.forgetAllowedApps",
+        title: "Forget allowed apps",
+        category: "MCP",
+        description:
+          "Clears the list of apps allowed to run commands without asking (mcp.allowedClients): every app connected over MCP asks again.",
+        input: s.empty(),
+        effects: ["write"],
+        agent: "hidden",
+        run: async () => {
+          await settings.update("mcp.allowedClients", {}, "user");
+          notifications.show("info", "Apps connected over MCP ask again.");
         },
       }),
     );
@@ -245,11 +317,14 @@ export const mcpExtension: BuiltinExtension<WorkbenchServices> = {
     registerIdeIntegration(sub, services);
     sub.add(
       state.register("ide://mcp", {
-        description: "MCP server: whether it runs and its URL (the token is not exposed here).",
+        description:
+          "MCP server: whether it runs, its URL (the token is not exposed here), whether other apps can find it, and the apps allowed to run commands without asking.",
         get: () => ({
           enabled: settings.peek("mcp.enabled") === true,
           running: running.peek() !== null,
           url: running.peek()?.url ?? null,
+          announced: running.peek() !== null && settings.peek("mcp.enabled") === true,
+          allowedClients: readAllowedClients(settings.peek<unknown>("mcp.allowedClients")),
         }),
       }),
     );

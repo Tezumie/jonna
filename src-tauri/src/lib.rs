@@ -340,7 +340,7 @@ pub fn askpass_client() -> Option<i32> {
 /// Started as `--mcp-stdio-proxy <url>` (an external agent's stdio MCP server, D223): bridges
 /// stdin/stdout to the IDE's MCP server and exits. None when this isn't such a run.
 pub fn mcp_stdio_proxy() -> Option<i32> {
-    mcp::stdio_proxy::client()
+    mcp::stdio_proxy::client().or_else(mcp::stdio_connect::client)
 }
 
 /// Variables another editor's terminal sets for what runs inside it (D192). Started from VS Code's
@@ -739,6 +739,7 @@ macro_rules! all_commands {
                 ipc::mcp::mcp_start,
                 ipc::mcp::mcp_stop,
                 ipc::mcp::mcp_info,
+                ipc::mcp::mcp_announce,
                 ipc::mcp::mcp_stdio_proxy,
                 ipc::mcp::mcp_set_catalog,
                 ipc::mcp::mcp_respond,

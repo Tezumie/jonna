@@ -241,6 +241,11 @@ export interface McpStdioProxy {
   flag: string;
   /** The environment variable that carries the token (never the command line). */
   tokenEnv: string;
+  /**
+   * The arguments with which that executable finds the running IDE by itself (D497): what
+   * another app's configuration holds.
+   */
+  connectArgs: string[];
 }
 
 export interface McpToolSpec {
@@ -383,6 +388,8 @@ export const mcpIpc = {
     call<McpInfo>("mcp_start", { onRequest: new Channel<McpRequest>(onRequest) }),
   stop: (): Promise<void> => call<void>("mcp_stop"),
   info: (): Promise<McpInfo | null> => call<McpInfo | null>("mcp_info"),
+  /** Announces this window's server to other apps on this computer, or takes that back (D497). */
+  announce: (on: boolean): Promise<void> => call<void>("mcp_announce", { on }),
   stdioProxy: (): Promise<McpStdioProxy> => call<McpStdioProxy>("mcp_stdio_proxy"),
   setCatalog: (
     tools: McpToolSpec[],

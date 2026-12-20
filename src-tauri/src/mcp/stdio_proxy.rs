@@ -137,6 +137,25 @@ pub fn stream_answer(status: u16, content_type: &str) -> StreamAnswer {
     }
 }
 
+/// Why a message couldn't be sent: the self-finding proxy (stdio_connect.rs) looks for the
+/// server again after the first two.
+#[derive(Debug)]
+pub enum Failure {
+    /// Nothing listens there (the IDE closed, or its server stopped).
+    Unreachable(String),
+    /// The server refused the token or no longer knows the session (it restarted).
+    Refused(String),
+    Other(String),
+}
+
+impl Failure {
+    pub fn message(self) -> String {
+        match self {
+            Failure::Unreachable(m) | Failure::Refused(m) | Failure::Other(m) => m,
+        }
+    }
+}
+
 /// The proxy's state for one run.
 pub struct Proxy {
     url: reqwest::Url,
@@ -177,7 +196,8 @@ impl Proxy {
             eprintln!("{FLAG}: skipped a line that isn't a JSON-RPC message");
             return;
         };
-        if let Err(message) = self.send(line, initialize).await {
+        if let Err(failure) = self.send(line, initialize).await {
+            let message = failure.message();
             match &id {
                 Some(id) => (self.out)(error_reply(id, &message)),
                 None => eprintln!("{FLAG}: {message}"),
@@ -185,7 +205,8 @@ impl Proxy {
         }
     }
 
-    async fn send(&self, line: String, initialize: bool) -> Result<(), String> {
+    /// Sends one message; what comes back is written out. The caller answers for a failure.
+    pub async fn send(&self, line: String, initialize: bool) -> Result<(), Failure> {
         let protocol = self.protocol.lock().map(|p| p.clone()).unwrap_or_default();
         let mut request = self
             .http
@@ -202,10 +223,12 @@ impl Proxy {
         }
         let response = request.body(line).send().await.map_err(|e| {
             if e.is_connect() {
-                "The IDE's MCP server isn't running (the IDE closed, or its tools were turned off)."
-                    .to_string()
+                Failure::Unreachable(
+                    "The IDE's MCP server isn't running (the IDE closed, or its tools were turned off)."
+                        .to_string(),
+                )
             } else {
-                format!("The IDE's MCP server didn't answer: {e}")
+                Failure::Other(format!("The IDE's MCP server didn't answer: {e}"))
             }
         })?;
         if let Some(session) = response
@@ -224,7 +247,7 @@ impl Proxy {
         if !status.is_success() {
             let text = response.text().await.unwrap_or_default();
             let text: String = text.chars().take(300).collect();
-            return Err(format!(
+            let message = format!(
                 "The IDE's MCP server answered {}{}",
                 status.as_u16(),
                 if text.trim().is_empty() {
@@ -232,7 +255,12 @@ impl Proxy {
                 } else {
                     format!(": {}", text.trim())
                 }
-            ));
+            );
+            return Err(if matches!(status.as_u16(), 401 | 403 | 404) {
+                Failure::Refused(message)
+            } else {
+                Failure::Other(message)
+            });
         }
         let kind = response
             .headers()
@@ -252,14 +280,18 @@ impl Proxy {
             let mut parser = SseParser::default();
             let mut stream = response.bytes_stream();
             while let Some(chunk) = stream.next().await {
-                let chunk =
-                    chunk.map_err(|e| format!("The IDE's MCP server's answer broke off: {e}"))?;
+                let chunk = chunk.map_err(|e| {
+                    Failure::Other(format!("The IDE's MCP server's answer broke off: {e}"))
+                })?;
                 for data in parser.feed(&chunk) {
                     deliver(data);
                 }
             }
         } else {
-            let text = response.text().await.map_err(|e| e.to_string())?;
+            let text = response
+                .text()
+                .await
+                .map_err(|e| Failure::Other(e.to_string()))?;
             for message in messages_in_json(&text) {
                 deliver(message);
             }
@@ -397,28 +429,14 @@ impl Proxy {
     }
 }
 
-fn run(url: &str, token: &str) -> i32 {
-    let url = match check_url(url) {
-        Ok(u) => u,
-        Err(e) => {
-            eprintln!("{FLAG}: {e}");
-            return 2;
-        }
-    };
-    if token.is_empty() {
-        eprintln!("{FLAG}: {TOKEN_ENV} isn't set");
-        return 2;
-    }
-    let runtime = match tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!("{FLAG}: {e}");
-            return 1;
-        }
-    };
+/// The run's plumbing, shared with the self-finding proxy: a writer of lines to stdout and the
+/// lines read from stdin (on a thread of its own; `flag` names the run in what's logged).
+pub(super) fn stdio(
+    flag: &'static str,
+) -> (
+    Arc<dyn Fn(String) + Send + Sync>,
+    tokio::sync::mpsc::UnboundedReceiver<String>,
+) {
     let stdout = Arc::new(Mutex::new(std::io::stdout()));
     let out: Arc<dyn Fn(String) + Send + Sync> = Arc::new(move |line: String| {
         if let Ok(mut s) = stdout.lock() {
@@ -442,7 +460,7 @@ fn run(url: &str, token: &str) -> i32 {
             {
                 Ok(0) | Err(_) => break,
                 Ok(_) if buf.len() > MAX_LINE => {
-                    eprintln!("{FLAG}: a message over 16 MB was skipped");
+                    eprintln!("{flag}: a message over 16 MB was skipped");
                     // The rest of that line is skipped too, unless the newline was already read
                     // (a line of exactly the limit): then the next line is a message of its own.
                     if buf.last() == Some(&b'\n') {
@@ -463,6 +481,32 @@ fn run(url: &str, token: &str) -> i32 {
             }
         }
     });
+    (out, rx)
+}
+
+fn run(url: &str, token: &str) -> i32 {
+    let url = match check_url(url) {
+        Ok(u) => u,
+        Err(e) => {
+            eprintln!("{FLAG}: {e}");
+            return 2;
+        }
+    };
+    if token.is_empty() {
+        eprintln!("{FLAG}: {TOKEN_ENV} isn't set");
+        return 2;
+    }
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{FLAG}: {e}");
+            return 1;
+        }
+    };
+    let (out, rx) = stdio(FLAG);
     let proxy = Arc::new(Proxy::new(url, token, out));
     runtime.block_on(proxy.pump(rx));
     0

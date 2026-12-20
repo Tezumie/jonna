@@ -371,7 +371,7 @@ const MENUS: Record<string, Entry[]> = {
     { label: "Keyboard shortcuts reference", command: "keybindings.showReference" },
     { label: "Import from VS Code…", command: "settings.showImport", icon: "download" },
     { label: "Show language server log", command: "lsp.showLog", ...sep, icon: "scroll-text" },
-    { label: "MCP connection info", command: "mcp.showConnectionInfo", icon: "info" },
+    { label: "Connect another app…", command: "mcp.connectApp", icon: "plug" },
     {
       label: "Report a problem…",
       command: "help.reportProblem",

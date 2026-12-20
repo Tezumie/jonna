@@ -1,0 +1,168 @@
+// D497: another app on this computer uses the IDE over MCP without knowing its port or token.
+// The IDE's executable started with --mcp finds the running window (what the "Connect another
+// app" dialog puts in each app's configuration); with no IDE running it offers ide_open and says
+// what to do; a command that changes something asks, and "Don't ask again" keeps the answer in
+// mcp.allowedClients. The app is tests/fixtures/setup/mcp-connect-d497.mjs.
+{
+  "name": "mcp-connect-d497",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    { "run": "settings.set", "input": { "key": "mcp.enabled", "value": true } },
+    {
+      "state": "ide://mcp",
+      "expect": { "running": true, "announced": true, "allowedClients": {} },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "mcp.setupSnippets",
+      "save": "setup",
+      "expect": {
+        "enabled": true,
+        "args": { "$contains": "--mcp" },
+        "apps": [
+          { "id": "claude-desktop", "snippet": { "$contains": "mcpServers" } },
+          { "id": "claude-code", "snippet": { "$contains": "claude mcp add --scope user" } },
+          { "id": "cursor" },
+          { "id": "vscode", "snippet": { "$contains": "\"type\": \"stdio\"" } },
+          { "id": "codex", "snippet": { "$contains": "[mcp_servers." } },
+          { "id": "other" }
+        ]
+      }
+    },
+    // The app finds the window by itself, lists its tools (with ide_open), reads its state and
+    // searches its commands.
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "node ../setup/mcp-connect-d497.mjs read ${setup.commandLine}",
+        "timeoutMs": 60000
+      },
+      "expect": {
+        "output": {
+          "$contains": "server=ok open=true many=true resource=ok find=true"
+        }
+      },
+      "timeoutMs": 70000
+    },
+    // No IDE runs with that profile: the program answers itself and says what to do.
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "node ../setup/mcp-connect-d497.mjs closed ${setup.commandLine}",
+        "timeoutMs": 60000
+      },
+      "expect": {
+        "output": {
+          "$contains": "offline=ide_open,ide_find_commands,ide_run_command error=true"
+        }
+      },
+      "timeoutMs": 70000
+    },
+    // A command that changes something: the IDE asks, naming the app.
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "node ../setup/mcp-connect-d497.mjs write ${setup.commandLine}",
+        "timeoutMs": 4000
+      },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog", "limit": 1, "html": 3000 },
+      "expect": [
+        {
+          "html": {
+            "$contains": "Allow mcp-e2e to run"
+          }
+        }
+      ],
+      "timeoutMs": 20000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog .dialog-check", "limit": 1, "html": 600 },
+      "expect": [{ "html": { "$contains": "Don't ask again for mcp-e2e" } }]
+    },
+    { "run": "workbench.screenshot" },
+    { "wait": 1100 },
+    { "run": "dev.click", "input": { "selector": ".dialog .dialog-check-input" } },
+    { "run": "dev.click", "input": { "selector": ".dialog-actions .button-primary" } },
+    {
+      "state": "ide://mcp",
+      "expect": { "allowedClients": { "mcp-e2e": ["explorer.toggleExcludedFiles"] } },
+      "timeoutMs": 10000
+    },
+    { "wait": 1500 },
+    // Kept: the same app runs it again and nothing asks.
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "node ../setup/mcp-connect-d497.mjs write ${setup.commandLine}",
+        "timeoutMs": 60000
+      },
+      "expect": { "output": { "$contains": "write=ok" } },
+      "timeoutMs": 70000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog", "limit": 1 },
+      "expect": []
+    },
+    // The app can't allow itself more: that setting is the user's alone, even after a yes.
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "node ../setup/mcp-connect-d497.mjs grant ${setup.commandLine}",
+        "timeoutMs": 4000
+      },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog", "limit": 1, "html": 3000 },
+      "expect": [{ "html": { "$contains": "Allow mcp-e2e to run" } }],
+      "timeoutMs": 20000
+    },
+    { "run": "dev.click", "input": { "selector": ".dialog-actions .button-primary" } },
+    { "wait": 2500 },
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "echo after-grant", "timeoutMs": 30000 },
+      "expect": { "output": { "$contains": "after-grant" } },
+      "timeoutMs": 40000
+    },
+    {
+      "state": "ide://mcp",
+      "expect": { "allowedClients": { "mcp-e2e": ["explorer.toggleExcludedFiles"] } }
+    },
+    // The dialog: an app per tab, its snippet, and the address for apps that take one.
+    { "run": "dev.click", "input": { "selector": ".statusbar-item[data-id=\"mcp\"]" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog .mcp-connect-snippet", "limit": 1, "html": 2000 },
+      "expect": [{ "html": { "$contains": "mcpServers" } }],
+      "timeoutMs": 10000
+    },
+    { "run": "workbench.screenshot" },
+    { "wait": 1100 },
+    { "run": "dev.click", "input": { "selector": ".dialog .segment[data-app=\"claude-code\"]" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog .mcp-connect-snippet", "limit": 1, "html": 2000 },
+      "expect": [{ "html": { "$contains": "claude mcp add --scope user" } }]
+    },
+    // Small windows: the apps wrap and the dialog stays inside the window.
+    { "run": "dev.setWindowSize", "input": { "width": 520, "height": 480 } },
+    { "wait": 400 },
+    { "run": "workbench.screenshot" },
+    { "run": "dev.click", "input": { "selector": ".dialog-actions .button" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog", "limit": 1 },
+      "expect": []
+    },
+    { "run": "mcp.forgetAllowedApps" },
+    { "state": "ide://mcp", "expect": { "allowedClients": {} }, "timeoutMs": 5000 }
+  ]
+}

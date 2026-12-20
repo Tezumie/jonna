@@ -35,15 +35,36 @@ pub struct StdioProxy {
     pub command: String,
     pub flag: &'static str,
     pub token_env: &'static str,
+    /// The arguments with which this binary finds the running IDE by itself (D497): what
+    /// another app's configuration holds.
+    pub connect_args: Vec<String>,
+}
+
+/// Announces this window's server to other apps on this computer, or takes that back (D497).
+#[tauri::command]
+pub async fn mcp_announce(state: State<'_, AppState>, on: bool) -> Result<()> {
+    state.mcp.announce(&state.dirs.data.join("mcp"), on)
 }
 
 #[tauri::command]
 pub async fn mcp_stdio_proxy() -> Result<StdioProxy> {
-    let exe = std::env::current_exe()?;
+    // An AppImage runs from a mount that changes with every start: the file itself is the
+    // program another app can start.
+    let exe = std::env::var_os("APPIMAGE")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .map_or_else(std::env::current_exe, Ok)?;
+    let mut connect_args = vec![crate::mcp::stdio_connect::FLAG.to_string()];
+    // A profile of its own (`--user-data-dir`, test runs): the proxy must look in the same one.
+    if let Some(dir) = crate::cli::CliArgs::current().user_data_dir {
+        connect_args.push("--user-data-dir".into());
+        connect_args.push(dir.to_string_lossy().into_owned());
+    }
     Ok(StdioProxy {
         command: exe.to_string_lossy().into_owned(),
         flag: crate::mcp::stdio_proxy::FLAG,
         token_env: crate::mcp::stdio_proxy::TOKEN_ENV,
+        connect_args,
     })
 }
 

@@ -1089,6 +1089,58 @@
     margin: 0 calc(var(--space-8) * -1);
     padding: 0 var(--space-8);
   }
+  /* "Connect another app" (D497): the apps as a segmented row that wraps in a narrow window, a
+     snippet to copy, and the address for apps that take one. */
+  .mcp-connect {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .mcp-connect-apps {
+    flex-wrap: wrap;
+    align-self: flex-start;
+    max-width: 100%;
+  }
+  .mcp-connect-snippet {
+    margin: 0;
+    padding: var(--space-4) var(--space-5);
+    max-height: 220px;
+    overflow: auto;
+    color: var(--fg-default);
+    background: var(--bg-input);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  .mcp-connect-snippet:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--focus-ring);
+  }
+  .mcp-connect-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .mcp-connect-http summary {
+    cursor: pointer;
+    color: var(--fg-default);
+  }
+  .mcp-connect-http[open] summary {
+    margin-bottom: var(--space-3);
+  }
+  .mcp-connect-http code {
+    font-family: var(--font-mono);
+    color: var(--fg-default);
+  }
+  .mcp-connect-http .mcp-connect-row {
+    margin-top: var(--space-3);
+  }
   @keyframes dialog-in {
     from {
       opacity: 0;

@@ -258,6 +258,7 @@ const COMMANDS: &[&str] = &[
     "mcp_start",
     "mcp_stop",
     "mcp_info",
+    "mcp_announce",
     "mcp_stdio_proxy",
     "mcp_set_catalog",
     "mcp_respond",

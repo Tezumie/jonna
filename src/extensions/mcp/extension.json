@@ -9,6 +9,9 @@
       { "id": "mcp.start", "title": "Start MCP server", "category": "MCP" },
       { "id": "mcp.stop", "title": "Stop MCP server", "category": "MCP" },
       { "id": "mcp.showConnectionInfo", "title": "Show MCP connection info", "category": "MCP" },
+      { "id": "mcp.connectApp", "title": "Connect another app…", "category": "MCP" },
+      { "id": "mcp.setupSnippets", "title": "MCP setup for other apps", "category": "MCP" },
+      { "id": "mcp.forgetAllowedApps", "title": "Forget allowed apps", "category": "MCP" },
       {
         "id": "mcp.claudeCodeIntegration",
         "title": "Claude Code integration (/ide)",
@@ -33,8 +36,16 @@
         "type": "boolean",
         "default": false,
         "scope": "user",
-        "description": "Run an MCP server on 127.0.0.1 so agents like Claude Code can use the IDE's commands (tools) and state (resources). Every start uses a new port and token; anything that changes files or runs commands asks you first.",
+        "description": "Run an MCP server on 127.0.0.1 so other apps on this computer (Claude Desktop, Claude Code, Cursor…) can use the IDE's commands (tools) and state (resources). \"Connect another app\" shows each app's setup. Anything that changes files or runs commands asks you first.",
         "order": 1
+      },
+      "mcp.allowedClients": {
+        "type": "object",
+        "default": {},
+        "scope": "user",
+        "title": "Apps allowed without asking",
+        "description": "The apps connected over MCP that may run commands without asking, by the name each gives itself: { \"claude-ai\": [\"editor.openFile\"] }. \"*\" stands for every command. \"Don't ask again\" in the question adds to it; commands that can't be undone always ask.",
+        "order": 1.5
       },
       "mcp.claudeCode.enabled": {
         "type": "boolean",
