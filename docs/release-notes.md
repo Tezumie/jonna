@@ -3,6 +3,12 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.27
+
+- **The floating window follows the IDE's window.** One you haven't moved stays centered at its
+  starting size when you maximize the IDE or make it smaller; it used to be left small and off
+  center, or hanging over the edge. One you placed yourself stays where you put it.
+
 ## 0.1.26
 
 Any file in a chat.
