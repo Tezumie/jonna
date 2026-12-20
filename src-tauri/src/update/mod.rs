@@ -113,10 +113,21 @@ pub async fn update_check<R: Runtime>(
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum UpdateProgress {
-    Started { total: Option<u64> },
-    Progress { downloaded: u64 },
+    Started {
+        total: Option<u64>,
+    },
+    Progress {
+        downloaded: u64,
+    },
+    /// The download broke off and starts again (`attempt` is the one starting, from 2).
+    Retrying {
+        attempt: u32,
+    },
     Installing,
 }
+
+/// How often a download that breaks off is started (a slow or dropping connection).
+const DOWNLOAD_ATTEMPTS: u32 = 3;
 
 /// Downloads, verifies (the signature against the build's public key) and installs the update,
 /// then restarts. On Windows the installer closes the app itself.
@@ -133,24 +144,43 @@ pub async fn update_install<R: Runtime>(
     let Some(update) = updater.check().await.map_err(err)? else {
         return Err(Error::Invalid("There's no newer version.".into()));
     };
-    let mut downloaded: u64 = 0;
-    let mut started = false;
-    let progress = on_progress.clone();
-    update
-        .download_and_install(
-            move |chunk, total| {
-                if !started {
-                    started = true;
-                    let _ = progress.send(UpdateProgress::Started { total });
-                }
-                downloaded += chunk as u64;
-                let _ = progress.send(UpdateProgress::Progress { downloaded });
-            },
-            move || {
-                let _ = on_progress.send(UpdateProgress::Installing);
-            },
-        )
-        .await
-        .map_err(err)?;
+    // The download can break off on a slow connection ("error decoding response body"): it is
+    // started again a few times before the user hears about it. A failed signature check or a
+    // refused request fails again the same way, which costs little.
+    let mut attempt = 1;
+    let bytes = loop {
+        let mut downloaded: u64 = 0;
+        let mut started = false;
+        let progress = on_progress.clone();
+        let result = update
+            .download(
+                move |chunk, total| {
+                    if !started {
+                        started = true;
+                        let _ = progress.send(UpdateProgress::Started { total });
+                    }
+                    downloaded += chunk as u64;
+                    let _ = progress.send(UpdateProgress::Progress { downloaded });
+                },
+                || {},
+            )
+            .await;
+        match result {
+            Ok(bytes) => break bytes,
+            Err(_) if attempt < DOWNLOAD_ATTEMPTS => {
+                attempt += 1;
+                let _ = on_progress.send(UpdateProgress::Retrying { attempt });
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            }
+            Err(e) => {
+                return Err(Error::Invalid(format!(
+                    "the download stopped {DOWNLOAD_ATTEMPTS} times before it finished, which \
+                     happens on a slow or interrupted connection ({e})"
+                )));
+            }
+        }
+    };
+    let _ = on_progress.send(UpdateProgress::Installing);
+    update.install(bytes).map_err(err)?;
     app.restart();
 }

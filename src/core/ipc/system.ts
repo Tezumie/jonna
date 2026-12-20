@@ -413,6 +413,8 @@ export type UpdateChannel = "stable" | "beta";
 export type UpdateProgress =
   | { kind: "started"; total: number | null }
   | { kind: "progress"; downloaded: number }
+  /** The download broke off and starts again (`attempt` from 2). */
+  | { kind: "retrying"; attempt: number }
   | { kind: "installing" };
 
 export const updateIpc = {

@@ -110,28 +110,55 @@ export function registerUpdates(sub: DisposableStore, services: WorkbenchService
         if (!(await services.workspace.confirmClose("window"))) return { installed: false };
         installing.value = "Starting…";
         await services.persistence.flush();
-        const progress = notifications.show("info", "Downloading the update…", { title: "Update" });
+        // A toast that stays, with how far the download is: on a slow connection it takes
+        // minutes, and a note that went away looked like nothing was happening.
+        const progress = notifications.progress("Downloading the update…", { title: "Update" });
         let total: number | null = null;
+        let attempt = 1;
         try {
           await updateIpc.install(channel(), (p) => {
             if (p.kind === "started") total = p.total;
+            if (p.kind === "retrying") attempt = p.attempt;
+            const percent =
+              p.kind === "progress" && total ? Math.round((p.downloaded / total) * 100) : undefined;
             installing.value =
               p.kind === "installing"
                 ? "Installing…"
-                : p.kind === "progress" && total
-                  ? `${Math.round((p.downloaded / total) * 100)}%`
-                  : "Downloading…";
+                : p.kind === "retrying"
+                  ? "Downloading again…"
+                  : percent !== undefined
+                    ? `${percent}%`
+                    : "Downloading…";
+            if (p.kind === "installing") progress.update("Installing the update…");
+            else if (p.kind === "retrying")
+              progress.update("The download stopped. Downloading the update again…");
+            else if (percent !== undefined)
+              progress.update(
+                attempt > 1
+                  ? `Downloading the update again… ${percent}%`
+                  : `Downloading the update… ${percent}%`,
+                percent,
+              );
           });
           return { installed: true };
         } catch (err) {
           notifications.show(
             "error",
             `The update didn't install: ${err instanceof Error ? err.message : String(err)}`,
+            {
+              title: "Update",
+              actions: [
+                {
+                  label: "Try again",
+                  run: () => void dispatcher.execute("update.install", {}).catch(() => {}),
+                },
+              ],
+            },
           );
           return { installed: false };
         } finally {
           installing.value = null;
-          progress.dispose();
+          progress.close();
         }
       },
     }),
