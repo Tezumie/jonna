@@ -3,6 +3,20 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.30
+
+- **Find in an open chat.** Ctrl+F (Cmd+F) with the chat focused marks a word in your messages
+  and the answers; Enter and Shift+Enter step through, Escape closes.
+- **The logo in the title bar is a menu:** About, Release notes, Check for updates, the website,
+  the source code, Report a problem and Settings.
+- **Menus are text only to start with,** and every menu keeps the icons' place, so the text
+  lines up from one menu to the next. **Icons in menus** in Settings turns the icons on.
+- **Find in the release notes:** Ctrl+F here too.
+- **An update that downloads slowly shows how far it is,** and a download that breaks off starts
+  again by itself, up to three times. After that the error has **Try again**.
+- A settings search marks what it found with a soft tint; a title is no longer cut apart
+  ("Ico n theme").
+
 ## 0.1.29
 
 - **Agents can work in your own Chrome, Edge or Brave.** Ask in words ("open Chrome and check

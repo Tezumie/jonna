@@ -103,6 +103,10 @@ Installed copies keep themselves up to date. When a newer version is out, a noti
 **Install and restart** and **What's new**. Nothing is downloaded before you choose to install.
 Installing downloads the new version, checks its signature, asks about unsaved files as closing
 the window does, installs it and restarts (on Windows the installer runs with a progress bar).
+A note shows how far the download is. A download that breaks off on a slow connection starts
+again by itself, up to three times; after that an error has **Try again**.
+
+**Help → Release notes** has find: **Ctrl+F** (Cmd+F), as in the previews.
 
 **Help → Check for updates…** checks right away. [Check for updates](command:update.check)
 

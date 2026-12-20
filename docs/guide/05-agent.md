@@ -616,6 +616,9 @@ helpers in worktrees, background commands, monitors and a watched pull request.
   it messages a given chat. It can ask to hear back once that chat is done. Chats open in the
   IDE's other windows are listed too (with the window's folder) and can be messaged the same way:
   the other window passes the message on within a few seconds.
+- **Find in this chat:** **Ctrl+F** (Cmd+F) with the chat focused opens a find bar over the
+  conversation. Matches are marked in your messages and the answers; Enter and Shift+Enter step
+  through them, Escape closes. Folded thinking and folded work aren't searched until opened.
 - **Earlier chats:** the agent can search this folder's chats (their messages and answers) for
   something decided or done before. **Search chats…** does it for you: type words, pick a hit, and
   that chat opens at the message.

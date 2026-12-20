@@ -87,6 +87,9 @@ unless noted.
 | · At a usage limit that says when it resets, the chat can go on by itself then | D491 |
 | · An agent that opens another folder switches the window to it, and its chat goes along | D492 |
 | · Agents work in the user's own Chrome, Edge or Brave: the open window, tabs, a profile kept across projects; an external agent restarts for its own configuration; side chats, forks from your own messages, when each message was written | D493 |
+| · An update download that breaks off starts again; its progress stays on screen | D494 |
+| · Menus without icons by default, the column kept; find in the release notes; the settings search's mark | D495 |
+| · The title bar's logo is a menu; find in an open chat | D496 |
 
 ## Seeded from PLAN §19
 
@@ -17895,3 +17898,80 @@ connect again to the open window, close it), `agent-side-chat-d493`, `agent-fork
 **Not seen:** the connection to the everyday Chrome going through (the owner's had been
 restarted, so its port file was stale and the IDE said so); Edge and Brave started; a real
 external agent restarted by `agent.restartAgent`.
+
+## D494 — An update download that breaks off starts again
+
+**Why.** The owner clicked Install and restart for 0.1.29 and "nothing happened". The session log
+had `[ipc:update_install] error decoding response body`: the connection was at about 100 KB/s
+and the 21 MB installer broke off partway. The note "Downloading the update…" was an ordinary
+toast that went away, so minutes of download showed nothing, and the error read as jargon.
+
+**What.**
+- `update_install` downloads and installs in two steps (`Update::download`, then `install`), and a
+  download that fails is started again, three attempts in all, two seconds apart. A new progress
+  event `retrying { attempt }` says so. No resume: the updater plugin has none, and the file is
+  small.
+- After the last attempt the error says what happened in words ("the download stopped 3 times
+  before it finished, which happens on a slow or interrupted connection"), with the plugin's own
+  text in brackets.
+- `update.install` shows a progress toast that stays (`notifications.progress`) with the
+  percentage, "Downloading the update again…" on a retry and "Installing the update…" at the
+  end. The error toast has **Try again**.
+
+**Not built.** Resuming a download where it broke off (range requests): the plugin downloads in
+one request, and doing it ourselves means verifying the signature ourselves too.
+
+**Checked.** `npm run check`, clippy. Not seen in the real app: it needs a release build with a
+newer version out and a connection that drops.
+
+## D495 — Menus without icons by default; find in the release notes; the settings search's mark
+
+**Why.** The owner's three asks on 2026-12-20: menus feel better without icons, but then every
+menu should keep the icons' place (a menu with checks kept it, one without lost it, so the text
+jumped between menus); the release notes had no Ctrl+F; and a settings search cut a title apart
+("Ico n theme").
+
+**What.**
+- `workbench.menuIcons` defaults to **false** (D483 had it on). The icon column always stays:
+  `Menu` no longer marks a list without checks `is-bare`, and the rule that hid the column is
+  gone. Someone who wants icons turns the setting on.
+- Find moved out of `FileView` into `viewers/viewFind.ts` (`ViewFind`: the bar, the context keys,
+  open and close; `FindableView` / `isFindableView` for the commands). The `markdown.find…`
+  commands take any view with that shape, so the release notes tab has the same bar and keys as
+  the previews. Its `file` is `release-notes`.
+- The settings title is a flex row with a gap (for the changed dot and Reset), and the search's
+  `<mark>` pieces were its direct children, so the gap fell between them. The text is now one
+  `.setting-title-text`. The mark itself is a soft accent tint with a small radius instead of
+  bold, which also shows in the guide's search results.
+
+**Checked.** `menus-notes-d495` (the Terminal menu keeps a 16px place with no icon in it, find in
+the notes counts and steps, the title's mark is inside one box), with screenshots.
+
+## D496 — The logo is a menu; find in an open chat
+
+**Why.** The owner asked for both on 2026-12-20: the logo beside File did nothing, and could hold
+the product's own things (its website, its source); and an open chat had no Ctrl+F, only the
+search across chats (D331).
+
+**What.**
+- **The logo's menu.** The logo in the title bar is a button with the menu `app`
+  (`LOGO_MENU` in `workbench/titlebar.ts`): About, Release notes, Check for updates, Website,
+  Source code, Report a problem, Settings. It is one of the menu bar's menus: `ui.showMenu
+  { menu: "app" }`, hover switches to it while another is open, the arrow keys pass through it,
+  and the collapsed ☰ menu has it as its first submenu under the product's short name.
+- **`websiteUrl` and `repositoryUrl` in product.json** (optional; `docs/own-services.md`). The
+  commands `help.openWebsite` and `help.openRepository` are registered only when the key is
+  set, so a fork without one has no item. No address is written in code.
+- **Find in a chat.** `AgentView` is a `FindableView` (D495's `ViewFind`): Ctrl/Cmd+F with the
+  focus anywhere in the chat opens the previews' find bar over the top right of the
+  conversation; Enter / Shift+Enter / F3 step, Escape closes and the cursor goes back to the
+  prompt. It searches the messages on screen (`.agent-column`: your messages, the answers, open
+  work rows), not the prompt box or the cards. While a search is open and the chat is drawn
+  again (an answer streaming), the matches are counted again at most every 300 ms.
+  `markdown.find { path: "chat:<session id>" }` reaches a chat that isn't the active tab.
+
+**Limits.** Text that isn't drawn isn't found: folded thinking and folded work groups. The
+search across chats (`agent.searchChats`) reads the transcripts and finds those.
+
+**Checked.** `logo-menu-chat-find-d496` (the menu's items, File taking its place, two matches in
+a chat and stepping), with screenshots.

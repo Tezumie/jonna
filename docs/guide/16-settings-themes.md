@@ -21,8 +21,9 @@ into the layout** on its strip makes them a tab.
 A setting that is a list or an object has **Edit in settings.json**: the file opens with the
 setting in it at its current value, ready to change.
 
-**Icons in menus** (`workbench.menuIcons`, under Appearance) turns the icons in right-click and
-⋯ menus off, for menus with text only.
+**Icons in menus** (`workbench.menuIcons`, under Appearance) turns on icons in right-click and
+⋯ menus. It's off to start with: menus are text only, with the icons' place left empty so every
+menu's text starts at the same spot (a check still shows there).
 
 The navigation on the left has the search box on top, then the pages in groups: **Appearance**,
 **Editor**, **Files and explorer**, **Search**, **Terminal**; the agent and AI pages; **Source

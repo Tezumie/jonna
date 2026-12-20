@@ -22,6 +22,8 @@ and notifications.
 - **Menus:** **File**, **Edit**, **Selection**, **View**, **Go**, **Git**, **Terminal** and
   **Help**. Once one is open, pointing at another title opens it, and Left / Right move between
   them. In a narrow window the menus fold into ☰.
+- **The logo** before File is a menu too: About, Release notes, Check for updates, the website,
+  the source code, Report a problem and Settings.
 - **Search files and commands** opens [quick access](02-quick-access.md) (Ctrl+P).
 - **← →** go back and forward through the places the cursor was: see
   [Go back and go forward](#go-back-and-go-forward).

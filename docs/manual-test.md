@@ -4919,3 +4919,36 @@ In a chat with Claude Code (and again with Codex where it applies):
    message press Fork: a new chat with what came before, your message in its box.
 7. Each message says when: "just now", later "3 minutes ago"; the tooltip has the time.
 8. Send a message while the agent works: Send now and Take back are buttons.
+
+## D494 — An update download that breaks off
+
+In an installed release with a newer version out:
+
+1. Help → Check for updates → **Install and restart**. A toast stays with "Downloading the
+   update… N%" and a line that fills, then "Installing the update…", and the IDE restarts on the
+   new version.
+2. Start it again on an older install and turn the network off partway. The toast says "The
+   download stopped. Downloading the update again…". With the network back on within a few
+   seconds, the download runs again and installs.
+3. Leave the network off. After the third attempt an error says the download stopped 3 times,
+   with **Try again**; the installed version is untouched.
+
+## D495 — Menus, find in the release notes, the settings search
+
+1. A new profile: the Terminal menu and the View menu both start their text at the same place,
+   with no icons; View shows checks in that place. Turn on **Icons in menus**: icons show.
+2. Help → Release notes, **Ctrl+F**, type a word: matches are marked with a count, Enter and
+   Shift+Enter step, Escape closes.
+3. Settings, search "ico": titles read whole ("Icon theme") with the match tinted.
+
+## D496 — The logo's menu, find in a chat
+
+1. Click the logo left of File: a menu with About, Release notes, Check for updates, Website,
+   Source code, Report a problem, Settings. Website and Source code open in the browser. With it
+   open, move over File: File opens instead. Arrow left from File goes to it.
+2. Make the window narrow until the menu bar becomes ☰: the first submenu is the product's.
+3. In a chat with a few messages press **Ctrl+F**, type a word: matches are marked in your
+   messages and the answers, with a count; Enter steps and scrolls to each; Escape closes and
+   the cursor is back in the prompt.
+4. With find open, send a message that will contain the word: the count goes up when the answer
+   arrives.
