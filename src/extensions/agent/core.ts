@@ -61,6 +61,7 @@ import { registerAgentIgnore } from "./ignore";
 import { registerInlineReview } from "./inlineReview";
 import { registerIsolatedHelpers, sendToHelper } from "./isolatedHelpers";
 import { createLanguageModel } from "./languageModel";
+import { registerLentTools } from "./lentTools";
 import { registerMainAgent } from "./mainAgent";
 import { registerMcpClients } from "./mcp";
 import { registerMcpFeatures } from "./mcpFeatures";
@@ -286,6 +287,8 @@ export function activateAgentCore(
     // Download and "Add to project" in the viewer and on sent attachments (D211).
     screen?.attachmentActions();
     registerProcessCommands(sub, services, sessions);
+    // The chat's own tools an external agent may use (D489).
+    registerLentTools(sub, services, sessions);
     const mcpClients = registerMcpClients(sub, services, sessions);
     // The details panel's Connectors card lists them (D482).
     chatDetails.useConnectors({
@@ -842,7 +845,13 @@ export function activateAgentCore(
             pending: s.changeset.files
               .peek()
               .map((f) => ({ path: f.path, ...s.changeset.stat(f) })),
-            permissions: s.permissions.peek().map((p) => ({ id: p.id, title: p.title })),
+            permissions: s.permissions.peek().map((p) => ({
+              id: p.id,
+              title: p.title,
+              // What the card shows it's about, and an external agent's own answers (D489).
+              ...(p.code && { code: p.code.slice(0, 2000) }),
+              ...(p.choices && { choices: p.choices }),
+            })),
             checkpoints: s.checkpoints,
             // ask_user cards waiting for answers (D312), the latest review findings (D313).
             questions: pendingQuestions(s),

@@ -14,7 +14,7 @@ import { nameChat } from "./chatTitle";
 import { ideState } from "./context";
 import { memberInfo } from "./groupChat";
 import { newId } from "./ids";
-import { ideToolsNote, noFolderNote } from "./openFolder";
+import { ideConnectors, ideToolsNote, noFolderNote } from "./openFolder";
 import { noteStatusLimits } from "./planUsage";
 import type { AgentSession } from "./session";
 
@@ -136,7 +136,7 @@ export async function sendExternal(
         .filter(Boolean)
         .join("\n\n");
       context = [
-        `${state ? `<ide_state>\n${state}\n</ide_state>\n` : ""}For you, not to repeat: ${ideToolsNote()}`,
+        `${state ? `<ide_state>\n${state}\n</ide_state>\n` : ""}For you, not to repeat: ${ideToolsNote(await ideConnectors.names().catch(() => []))}`,
         ...context,
       ];
     }

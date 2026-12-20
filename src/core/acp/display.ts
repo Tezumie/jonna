@@ -299,3 +299,86 @@ export function usedConnectors(
   }
   return [...tools].map(([name, set]) => ({ name, tools: set.size }));
 }
+
+/**
+ * What a permission request is about, for its card (D489): the change it proposes as a short
+ * diff (lines taken out and put in), or the plan it wants to carry out (Claude Code's
+ * ExitPlanMode sends it as `rawInput.plan`). Null when the title says it all.
+ */
+export function permissionPreview(toolCall: {
+  content?: readonly unknown[];
+  rawInput?: unknown;
+}): string | null {
+  const plan = (toolCall.rawInput as { plan?: unknown } | null | undefined)?.plan;
+  if (typeof plan === "string" && plan.trim()) return clip(plan.trim(), 6000);
+  const parts: string[] = [];
+  for (const raw of toolCall.content ?? []) {
+    const c = raw as {
+      type?: string;
+      path?: unknown;
+      oldText?: unknown;
+      newText?: unknown;
+      content?: { type?: string; text?: unknown };
+    };
+    if (c.type === "diff" && typeof c.path === "string" && typeof c.newText === "string") {
+      const before = typeof c.oldText === "string" ? c.oldText.split("\n") : [];
+      const after = c.newText.split("\n");
+      // The lines both sides share at the start and the end are left out: what changes shows.
+      let head = 0;
+      while (head < before.length && head < after.length && before[head] === after[head]) head++;
+      let tail = 0;
+      while (
+        tail < before.length - head &&
+        tail < after.length - head &&
+        before[before.length - 1 - tail] === after[after.length - 1 - tail]
+      )
+        tail++;
+      const gone = before.slice(head, before.length - tail);
+      const added = after.slice(head, after.length - tail);
+      parts.push(
+        [
+          `${c.path}${before.length ? ` (line ${head + 1})` : " (new file)"}`,
+          ...gone.slice(0, 40).map((l) => `- ${l}`),
+          ...(gone.length > 40 ? [`- … ${gone.length - 40} more lines`] : []),
+          ...added.slice(0, 40).map((l) => `+ ${l}`),
+          ...(added.length > 40 ? [`+ … ${added.length - 40} more lines`] : []),
+        ].join("\n"),
+      );
+    } else if (c.type === "content" && c.content?.type === "text") {
+      const text = typeof c.content.text === "string" ? c.content.text.trim() : "";
+      if (text) parts.push(text);
+    }
+  }
+  return parts.length ? clip(parts.join("\n\n"), 6000) : null;
+}
+
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max)}\n…` : text;
+}
+
+/**
+ * An agent's own answers to a permission request, when the IDE's Deny / Allow / "always" would
+ * lose what they say (D489): two ways to go ahead of the same kind, two ways to refuse, or a
+ * change of mode (leaving plan mode with or without auto-accept). Null for the plain case.
+ */
+export function ownChoices(
+  toolCall: { kind?: string; rawInput?: unknown },
+  options: readonly { optionId: string; name: string; kind: string }[],
+): { id: string; label: string; refuses: boolean }[] | null {
+  const count = (kind: string) => options.filter((o) => o.kind === kind).length;
+  const refusals = count("reject_once") + count("reject_always");
+  const plan = (toolCall.rawInput as { plan?: unknown } | null | undefined)?.plan;
+  const plain =
+    toolCall.kind !== "switch_mode" &&
+    typeof plan !== "string" &&
+    count("allow_once") <= 1 &&
+    count("allow_always") <= 1 &&
+    refusals <= 1 &&
+    options.every((o) => /^(allow|reject)_(once|always)$/.test(o.kind));
+  if (plain || options.length < 2 || options.length > 6) return null;
+  return options.map((o) => ({
+    id: o.optionId,
+    label: o.name.trim().slice(0, 60) || o.optionId,
+    refuses: o.kind.startsWith("reject"),
+  }));
+}

@@ -110,6 +110,12 @@ export interface ContextInput {
   conversation: number;
   /** Attached files, mentions, pasted text; images count as IMAGE_CHARS each. */
   attachments: number;
+  /**
+   * An external agent's chat (D489): the IDE sends only the messages and what is attached. The
+   * agent's prompt, tools and memory are its own and unseen, so they show as one row: what its
+   * count holds beyond the messages.
+   */
+  agentsOwn?: boolean;
 }
 
 /** What one image costs, roughly, in characters' worth (about 1 200 tokens). */
@@ -186,8 +192,31 @@ export function contextBreakdown(
     chars.skills = skills;
     chars.system = Math.max(0, input.system - rules - skills);
   }
-  const estimate = CONTEXT_ORDER.reduce((n, k) => n + chars[k], 0) / 4;
   const exact = !!measured && !measured.estimated && measured.tokens > 0;
+  if (input.agentsOwn) {
+    const sent = (chars.conversation + chars.attachments) / 4;
+    const used = Math.round(exact ? measured.tokens : sent);
+    const fit = sent > used && sent > 0 ? used / sent : 1;
+    const pctOf = (tokens: number) => Math.round((tokens / limit) * 1000) / 10;
+    const part = (key: ContextKey, label: string, tokens: number) =>
+      tokens > 0 ? [{ key, label, tokens, percent: pctOf(tokens) }] : [];
+    const conversation = Math.round((chars.conversation / 4) * fit);
+    const attachments = Math.round((chars.attachments / 4) * fit);
+    return {
+      used,
+      limit,
+      percent: Math.min(100, Math.round((used / limit) * 100)),
+      estimated: !exact,
+      rows: [
+        ...part("conversation", LABELS.conversation, conversation),
+        ...part("attachments", LABELS.attachments, attachments),
+        ...part("system", "The agent's own prompt and tools", used - conversation - attachments),
+      ],
+      free: Math.max(0, limit - used),
+      mcpServers: [],
+    };
+  }
+  const estimate = CONTEXT_ORDER.reduce((n, k) => n + chars[k], 0) / 4;
   const used = Math.round(exact ? measured.tokens : estimate);
   const scale = estimate > 0 ? used / estimate : 0;
   const pct = (tokens: number) => Math.round((tokens / limit) * 1000) / 10;

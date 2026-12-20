@@ -5,6 +5,7 @@
 
 import { fsIpc } from "../../core/ipc/fs";
 import { appIpc } from "../../core/ipc/system";
+import { ideServerName } from "../../core/mcp/agentAccess";
 import {
   basename,
   dirname,
@@ -31,9 +32,20 @@ export function noFolderNote(privateFolder: string | null): string {
     .join(" ");
 }
 
+/**
+ * The names of the connectors (MCP servers) set up in the IDE, for the note below (D489). Set by
+ * the MCP clients when they register; none until then.
+ */
+export const ideConnectors: { names: () => Promise<string[]> } = { names: async () => [] };
+
 /** What an external agent is told with each message, beside the IDE's state. */
-export function ideToolsNote(): string {
-  return `You are running inside ${product.nameShort}, an IDE: show the user things there with the tools of its MCP server "${product.nameShort}" (editor.openFile opens a file, agent.openFolder a folder; ide_find_commands finds more), not with the system's own "open" or start command, which may open another program. Don't change your own session's directory or project to follow the user to a folder: that can leave the IDE's tools behind and changes nothing they see. What should keep running after your turn (a server, a watcher) goes in a terminal the user can see and stop, terminal.start { command }, never a hidden or detached process; to keep the computer awake, system.keepAwake { on }.`;
+export function ideToolsNote(connectors: readonly string[] = []): string {
+  const server = ideServerName(product.nameShort);
+  // The connectors the user set up in the IDE are the agent's to use as well (D489).
+  const lent = connectors.length
+    ? ` The user's connectors set up in the IDE (${connectors.slice(0, 12).join(", ")}${connectors.length > 12 ? "…" : ""}) are yours to use through it: agent.mcpTools lists their tools, agent.callMcpTool { server, tool, arguments } calls one.`
+    : "";
+  return `You are running inside ${product.nameShort}, an IDE: show the user things there with the tools of its MCP server "${server}" (editor.openFile opens a file, agent.openFolder a folder; ide_find_commands finds more), not with the system's own "open" or start command, which may open another program. Don't change your own session's directory or project to follow the user to a folder: that can leave the IDE's tools behind and changes nothing they see. What should keep running after your turn (a server, a watcher) goes in a terminal the user can see and stop, terminal.start { command }, never a hidden or detached process; to keep the computer awake, system.keepAwake { on }. This chat's own tools are yours through agent.useTool { tool, arguments }: chat_attachments (what the user attached, and where each file is), save_attachment, recall and remember (the IDE's memory), use_skill, notify; agent.lentTools lists them all.${lent}`;
 }
 
 /** `path` as given by an agent, made a whole local path ("~/x" is in the home folder). */

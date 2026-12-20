@@ -75,6 +75,23 @@ export function writesWithoutAsking(modes: AcpModes | null, id: string): boolean
   );
 }
 
+/**
+ * The agent's mode for a chat in Plan or Ask mode (D489): one that plans or only reads, so it
+ * doesn't change files while the IDE's chat says it won't. Plan: the agent's plan mode, else a
+ * read-only one. Ask: a read-only one, else its plan mode. Null when it has neither (the
+ * mode's rules are still sent as instructions).
+ */
+export function findQuietMode(modes: AcpModes | null, work: "plan" | "ask"): string | null {
+  if (!modes) return null;
+  const plan =
+    modes.available.find((m) => /^plan$/i.test(m.id)) ??
+    modes.available.find((m) => /\bplan\b/i.test(m.id) || /\bplan\b/i.test(m.name));
+  const readOnly =
+    modes.available.find((m) => /^read[-_ ]?only$/i.test(m.id)) ??
+    modes.available.find((m) => /\bread[- ]only\b/i.test(m.name));
+  return (work === "plan" ? (plan ?? readOnly) : (readOnly ?? plan))?.id ?? null;
+}
+
 export function pickMode(modes: AcpModes | null, level: PermissionLevel): string | null {
   const id = findMode(modes, level);
   return id === modes?.current ? null : id;

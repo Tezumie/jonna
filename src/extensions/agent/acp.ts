@@ -18,10 +18,24 @@ import {
   type SessionUpdate,
   type ToolCallFields,
 } from "../../core/acp/client";
-import { mcpToolOf, packageRunner, prettyCommand, updateCost } from "../../core/acp/display";
-import { findMode, permissionLevel, pickMode, writesWithoutAsking } from "../../core/acp/modes";
+import {
+  mcpToolOf,
+  ownChoices,
+  packageRunner,
+  permissionPreview,
+  prettyCommand,
+  updateCost,
+} from "../../core/acp/display";
+import {
+  findMode,
+  findQuietMode,
+  permissionLevel,
+  pickMode,
+  writesWithoutAsking,
+} from "../../core/acp/modes";
 import { changedByAgent, insideFolder, type StepWindow } from "../../core/acp/turnChanges";
 import { nextImageId } from "../../core/agent/chatImages";
+import type { PlanStep } from "../../core/agent/compact";
 import type { Item } from "../../core/agent/conversation";
 import { scratchIpc } from "../../core/ipc/agent";
 import { fsIpc } from "../../core/ipc/fs";
@@ -50,6 +64,7 @@ import { AgentReviews } from "./acpReviews";
 import { rememberSettings } from "./acpSettingsCache";
 import { agentHost } from "./agentHost";
 import { backgroundProcesses } from "./backgroundProcesses";
+import { agentNamedChat } from "./chatTitle";
 import { isThisWorkspace } from "./chatWorkspace";
 import { registerSlashSource } from "./composerExtras";
 import { newId } from "./ids";
@@ -68,6 +83,46 @@ export { cachedSettings } from "./acpSettingsCache";
 
 /** Each chat's external agent's own slash commands (`available_commands_update`, D200). */
 const agentCommands = new Map<string, { agent: string; commands: AcpCommand[] }>();
+
+/**
+ * Commands that stay the IDE's in an external agent's chat even when the agent has one of the
+ * same name (D489): they act on the chat as the IDE keeps it (its tab, its transcript, its
+ * model), which the agent doesn't know about.
+ */
+const IDE_KEEPS = new Set([
+  "clear",
+  "new",
+  "reset",
+  "model",
+  "fork",
+  "resume",
+  "rename",
+  "export",
+  "copy",
+  "rewind",
+  "undo",
+  "usage",
+  "help",
+  "plugin",
+]);
+
+/**
+ * Whether `/name …` typed in this chat is the external agent's own command (D489): the agent
+ * says it has one of that name, and the IDE doesn't keep it. Before, the IDE's command of the
+ * same name always ran, so an agent's /compact, /context, /memory, /mcp or /review couldn't be
+ * reached, and "Compact session" summarized with the IDE's own model, leaving the agent's
+ * context as full as it was. /compact with an agent that names no such command is still the
+ * agent's: the IDE has nothing to compact there.
+ */
+export function agentOwnsSlash(session: AgentSession, message: string): boolean {
+  const name = /^\/([\w:-]+)/.exec(message.trim())?.[1];
+  if (!name || IDE_KEEPS.has(name)) return false;
+  if (!session.model.peek()?.startsWith("acp/")) return false;
+  const entry = agentCommands.get(session.id);
+  if (entry && session.model.peek() === `acp/${entry.agent}`)
+    if (entry.commands.some((c) => c.name === name)) return true;
+  return name === "compact";
+}
 
 /** The external agent's commands in the composer's slash list (sent to the agent as typed). */
 export function registerAgentSlashCommands(): Disposable {
@@ -126,6 +181,8 @@ export class AcpBackend {
   private acpSession: string | undefined;
   private readonly tools = new Map<string, Extract<Item, { type: "tool" }>>();
   private readonly terminals = new Map<string, Terminal>();
+  /** The step each terminal's output shows on: the one whose content embeds it (D489). */
+  private readonly terminalSteps = new Map<string, Extract<Item, { type: "tool" }>>();
   private assistant: Extract<Item, { type: "assistant" }> | undefined;
   private lastTool: Extract<Item, { type: "tool" }> | undefined;
   private stderr: string[] = [];
@@ -291,6 +348,14 @@ export class AcpBackend {
           const no = pick(["reject_once", "reject_always"]);
           return no ? { outcome: "selected", optionId: no.optionId } : { outcome: "cancelled" };
         }
+        // What it asks about, shown on the card (D489): the change it proposes, or the plan it
+        // wants to carry out. Before, only the title showed.
+        const shown = config ? null : permissionPreview(toolCall);
+        // Its own answers, when they say more than allow or deny (two ways to go ahead, a
+        // change of mode): the card shows them as they are. Not for a delete or a config file,
+        // which keep the IDE's plain Deny / Allow.
+        const choices = protect || config ? null : ownChoices(toolCall, options);
+        let picked: string | null = null;
         const answer = await s.ask(
           {
             title: `${this.config.name}: ${title}`,
@@ -299,13 +364,22 @@ export class AcpBackend {
               ? `${this.config.name} wants to change ${config.subject}. ${configQuestionDetail(config.found)}`
               : this.config.name,
             ...(config && { code: title }),
+            ...(shown && { code: shown }),
+            ...(choices && {
+              choices,
+              pick: (id: string) => {
+                picked = id;
+              },
+            }),
             kind: "agent",
-            ...(always && { always: always.name }),
+            ...(always && !choices && { always: always.name }),
             danger: toolCall.kind === "delete" || protect || !!config,
             ...((protect || config) && { evenWithFullAccess: true }),
           },
           call,
         );
+        if (picked !== null && options.some((o) => o.optionId === picked))
+          return { outcome: "selected", optionId: picked };
         const chosen =
           answer === "always"
             ? (always ?? pick(["allow_once"]))
@@ -433,7 +507,9 @@ export class AcpBackend {
         term.done = execIpc
           .run(id, line, { ...(dir && { cwd: dir }), timeoutMs: 3_600_000 }, (chunk) => {
             term.output = (term.output + chunk).slice(-term.limit);
-            if (this.lastTool) s.outputs.set(this.lastTool.id, term.output);
+            // On the step that embeds this terminal (D489), else the step running now.
+            const shownOn = this.terminalSteps.get(id) ?? this.lastTool;
+            if (shownOn) s.outputs.set(shownOn.id, term.output);
             for (const follow of followers) follow(chunk);
             this.bump();
           })
@@ -512,11 +588,70 @@ export class AcpBackend {
   private settleWhenQuiet(): void {
     if (this.inTurn) return;
     clearTimeout(this.quietTimer);
-    this.quietTimer = setTimeout(() => {
-      if (this.inTurn || !this.assistant?.streaming) return;
+    const settle = () => {
+      if (this.inTurn) return;
+      // A step of its own is still running (a long command prints nothing): not over yet.
+      if (this.between && [...this.tools.values()].some((t) => t.status === "running")) {
+        this.quietTimer = setTimeout(settle, QUIET_MS);
+        return;
+      }
+      void this.endBetween();
+      if (!this.assistant?.streaming) return;
       this.assistant.streaming = false;
       this.bump();
-    }, QUIET_MS);
+    };
+    this.quietTimer = setTimeout(settle, QUIET_MS);
+  }
+
+  /**
+   * Work between turns (D489): the folder is watched from the agent's first sign of it until it
+   * goes quiet, and what it changed then goes under review like a turn's changes, with a
+   * checkpoint. Before, files changed this way never showed for review.
+   */
+  private between: { watch: TurnWatch; earlier: Set<Extract<Item, { type: "tool" }>> } | null =
+    null;
+
+  private beginBetween(): void {
+    if (this.inTurn || this.between || this.loading || this.scratch || !this.root) return;
+    this.acpWrites.clear();
+    this.stepPaths.clear();
+    this.stepWindows.clear();
+    this.terminalSteps.clear();
+    this.turnStartedAt = Date.now();
+    const watch = new TurnWatch(this.services, this.root, (p) => this.writtenThroughAcp(p));
+    const mine = { watch, earlier: new Set(this.tools.values()) };
+    this.between = mine;
+    void watch
+      .start()
+      .then(() => {
+        if (this.between === mine && !this.inTurn) this.watch = watch;
+      })
+      .catch(() => {});
+  }
+
+  /** Ends the watch on work between turns: its changes go under review. */
+  private async endBetween(): Promise<void> {
+    const mine = this.between;
+    if (!mine) return;
+    this.between = null;
+    if (this.watch === mine.watch) this.watch = null;
+    const s = this.session;
+    try {
+      await this.collectChanges(mine.watch, mine.earlier, () => false).catch(() => {});
+    } finally {
+      mine.watch.dispose();
+    }
+    for (const item of this.tools.values())
+      if (!mine.earlier.has(item) && item.status === "running") item.status = "done";
+    if (s.changeset.files.peek().some((f) => f.turn === s.turn) && !s.checkpoints.includes(s.turn))
+      s.checkpoints.push(s.turn);
+    this.bump();
+    await s.save().catch(() => {});
+  }
+
+  /** Whether the agent is doing work of its own between turns (Stop reaches it then too). */
+  get workingBetweenTurns(): boolean {
+    return this.between !== null;
   }
 
   private onUpdate(u: SessionUpdate): void {
@@ -531,8 +666,15 @@ export class AcpBackend {
       this.onUsage(u);
       return;
     }
+    // The agent named its session: the chat takes the name while it has none of its own.
+    if (u.sessionUpdate === "session_info_update") {
+      if (!this.loading) agentNamedChat(s, (u as { title?: unknown }).title);
+      return;
+    }
     // The replay of a loaded session: the chat shows it already (only settings are taken).
     if (this.loading && u.sessionUpdate !== "config_option_update") return;
+    if (u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update")
+      this.beginBetween();
     const text = (c: unknown) =>
       (c as { type?: string; text?: string })?.type === "text"
         ? ((c as { text: string }).text ?? "")
@@ -614,7 +756,13 @@ export class AcpBackend {
         if (pretty.shell) args.shell = pretty.shell;
         else delete args.shell;
       } else if (f.title) args.title = f.title;
-      if (f.locations?.[0]?.path) args.path = f.locations[0].path;
+      if (f.locations?.[0]?.path) {
+        args.path = f.locations[0].path;
+        // Where in the file (D489): the row opens it there.
+        const line = f.locations[0].line;
+        if (typeof line === "number" && line > 0) args.line = line;
+        else delete args.line;
+      }
       // The files it names, read before it changes them (D208: the turn's changed files).
       const ran = f.status === "completed" || f.status === "failed";
       // When it ran (D403): a file no step names is the agent's only if it changed meanwhile.
@@ -655,6 +803,44 @@ export class AcpBackend {
         c.type === "content" ? text(c.content) : c.type === "diff" ? `Edit ${c.path}` : "",
       );
       if (parts.some(Boolean)) item.detail = parts.filter(Boolean).join("\n").slice(0, 8000);
+      // What the step returned when it sent no content of its own (D489): a command's output,
+      // a search's matches.
+      else if (ran && !item.detail && f.rawOutput !== undefined) {
+        const raw =
+          typeof f.rawOutput === "string" ? f.rawOutput : JSON.stringify(f.rawOutput, null, 2);
+        if (raw && raw !== "{}" && raw !== "null") item.detail = raw.slice(0, 8000);
+      }
+      // A terminal the step embeds: its output shows on this step, whichever runs meanwhile.
+      for (const c of f.content ?? [])
+        if (c.type === "terminal" && c.terminalId) {
+          this.terminalSteps.set(c.terminalId, item);
+          const output = this.terminals.get(c.terminalId)?.output;
+          if (output) s.outputs.set(item.id, output);
+        }
+      // Pictures a step returns (a screenshot, a connector's image) show in the chat with ids,
+      // as the IDE's own agent's do (D489). Each update carries the step's whole content.
+      const pictures = (f.content ?? []).flatMap((c) => {
+        const block = c.type === "content" ? (c.content as { type?: string }) : null;
+        const image =
+          block?.type === "image" ? (block as { data?: unknown; mimeType?: unknown }) : null;
+        return image && typeof image.data === "string" && image.data
+          ? [
+              {
+                mime: typeof image.mimeType === "string" ? image.mimeType : "image/png",
+                data: image.data,
+              },
+            ]
+          : [];
+      });
+      if (pictures.length && item.media?.length !== pictures.length) {
+        item.media = [];
+        for (const p of pictures.slice(0, 8))
+          item.media.push({
+            id: nextImageId(s.items),
+            ...p,
+            source: typeof args.title === "string" ? args.title : this.config.name,
+          });
+      }
       this.lastTool =
         item.status === "running" ? item : this.lastTool === item ? undefined : this.lastTool;
     } else if (u.sessionUpdate === "current_mode_update" && this.client?.modes) {
@@ -662,9 +848,17 @@ export class AcpBackend {
       // that writes without asking while the IDE asks: put back at once.
       const id = (u as { currentModeId?: unknown }).currentModeId;
       if (typeof id === "string") {
+        const leftQuiet = this.quietMode !== null && id !== this.quietMode;
         this.client.modes = { ...this.client.modes, current: id };
+        // It left its plan mode (the user approved its plan on the agent's own card): the chat
+        // is in Agent mode from here, so the mode shown is the one it works in (D489).
+        if (leftQuiet && this.inTurn && s.work() === "plan") {
+          this.quietMode = null;
+          s.setWork("agent");
+        }
         if (writesWithoutAsking(this.client.modes, id)) void this.syncMode().catch(() => {});
       }
+      this.bump();
       return;
     } else if (u.sessionUpdate === "config_option_update" && this.client) {
       // The agent changed its model or reasoning level itself (D193).
@@ -672,13 +866,21 @@ export class AcpBackend {
       this.publish([...this.shown.filter((s) => s.configId === LAUNCH_SETTING), ...next]);
       return;
     } else if (u.sessionUpdate === "plan") {
-      const entries = (u as { entries: { content: string; status?: string }[] }).entries ?? [];
-      const mark = (st?: string) => (st === "completed" ? "✓" : st === "in_progress" ? "▸" : "·");
-      s.items.push({
-        type: "notice",
-        id: newId("n"),
-        text: `Plan:\n${entries.map((e) => `${mark(e.status)} ${e.content}`).join("\n")}`,
-        tone: "info",
+      // The agent's plan is the chat's plan (D489): the card under the message, the details'
+      // Plan card and /todos show it, updated in place. Before, each update (Claude Code sends
+      // one per step) left another "Plan:" notice in the conversation.
+      const entries = (u as { entries?: unknown }).entries;
+      s.plan.value = (Array.isArray(entries) ? entries : []).slice(0, 60).flatMap((e) => {
+        const entry = e as { content?: unknown; status?: unknown } | null;
+        const text = typeof entry?.content === "string" ? entry.content.trim() : "";
+        if (!text) return [];
+        const status: PlanStep["status"] =
+          entry?.status === "completed"
+            ? "done"
+            : entry?.status === "in_progress"
+              ? "in_progress"
+              : "pending";
+        return [{ text, status }];
       });
     }
     this.bump();
@@ -798,6 +1000,8 @@ export class AcpBackend {
   private async collectChanges(
     watch: TurnWatch,
     earlier: ReadonlySet<Extract<Item, { type: "tool" }>>,
+    // A turn's Stop ends the comparing; work between turns has no turn to stop (D489).
+    stopped: () => boolean = () => this.session.cancelled,
   ): Promise<void> {
     const s = this.session;
     const turn = s.turn;
@@ -805,10 +1009,7 @@ export class AcpBackend {
     // is redone: a later step may have changed the file again.)
     // Stop ends the comparing too (D294): a big turn's files were compared one by one, the chat
     // "working" all the while.
-    const finished = await watch.finish(
-      (path) => this.writtenThroughAcp(path),
-      () => s.cancelled,
-    );
+    const finished = await watch.finish((path) => this.writtenThroughAcp(path), stopped);
     // Not the agent's (D403): a file no step named that changed while none of its steps that can
     // write was running: the person, a formatter or another agent editing the folder meanwhile.
     const named = [...this.stepPaths.values()].flatMap((set) => [...set]);
@@ -829,7 +1030,7 @@ export class AcpBackend {
       if (c.before === c.after || (await isAgents(c.path))) result.changes.push(c);
     for (const p of finished.others) if (await isAgents(p)) result.others.push(p);
     for (const c of result.changes) {
-      if (s.cancelled) break;
+      if (stopped()) break;
       await s.changeset.adopt(c.path, c.before, c.after, turn).catch(() => {});
     }
     // A file a step changed and a later one put back is no change (adopt dropped it).
@@ -1134,9 +1335,13 @@ export class AcpBackend {
     if (this.session.cancelled) throw new Error("Stopped.");
     // The folder before the turn, to find the files the agent writes itself (D208). A private
     // folder holds nothing of the user's: nothing to review there.
+    // Work of its own that was still going: settled first, so its changes aren't this turn's.
+    clearTimeout(this.quietTimer);
+    await this.endBetween();
     this.acpWrites.clear();
     this.stepPaths.clear();
     this.stepWindows.clear();
+    this.terminalSteps.clear();
     this.turnStartedAt = Date.now();
     const watch =
       this.scratch || !this.root
@@ -1212,6 +1417,20 @@ export class AcpBackend {
       !this.session.autoApply.peek(),
       this.services.settings.peek<string>("agent.runCommands") ?? "ask",
     );
+    // A chat in Plan or Ask mode puts the agent in its own plan or read-only mode (D489):
+    // before, only the mode's rules went along as text, and with Accept edits on the agent
+    // was in a mode that writes.
+    const work = this.session.work();
+    const quiet = work === "plan" || work === "ask" ? findQuietMode(client.modes, work) : null;
+    this.quietMode = quiet;
+    if (quiet) {
+      if (quiet !== client.modes?.current)
+        await client.setMode(this.acpSession, quiet).catch(() => {
+          // It stays where it was: the mode's rules still tell it not to change files.
+          this.quietMode = null;
+        });
+      return;
+    }
     const mode = pickMode(client.modes, level);
     if (mode)
       await client.setMode(this.acpSession, mode).catch((err: unknown) => {
@@ -1236,6 +1455,8 @@ export class AcpBackend {
     }
   }
   private toldNoAskMode = false;
+  /** The plan or read-only mode the agent was put in for this turn (Plan or Ask mode), if any. */
+  private quietMode: string | null = null;
 
   /** The settings shown now (ACP's, plus a launch-flag model for agents like Copilot). */
   private shown: AcpSetting[] = [];

@@ -12,6 +12,7 @@
 // secrets and filled in by Rust, so the agent and the webview never see them.
 // Reading and writing the mcp.json files themselves: mcpConfigFiles.ts.
 
+import type { ToolOutcome } from "../../core/agent/loop";
 import { Emitter } from "../../core/events/index";
 import { fromBase64 } from "../../core/extensions/rpcAuthFs";
 import { aiIpc } from "../../core/ipc/agent";
@@ -62,10 +63,11 @@ import {
   writeServerEntry,
 } from "./mcpConfigFiles";
 import { isSignInError, RemoteTransport } from "./mcpRemote";
+import { ideConnectors } from "./openFolder";
 import { activePlugins, pluginLabel } from "./pluginContributions";
 import type { AgentSession } from "./session";
 import type { SessionManager } from "./sessions";
-import type { AgentTool } from "./tools";
+import type { AgentTool, ToolHost } from "./tools";
 import { pngBase64 } from "./uploads";
 import { pickWorkspaceFolder } from "./workspaceFolderPick";
 
@@ -671,7 +673,6 @@ export class McpClients {
     const out: AgentTool[] = [];
     for (const { r, t, name } of all) {
       const readOnly = t.annotations?.readOnlyHint === true;
-      const danger = t.annotations?.destructiveHint === true;
       const description = `[MCP ${r.name}] ${t.description ?? t.title ?? t.name}`.slice(0, 1024);
       out.push({
         spec: {
@@ -683,76 +684,144 @@ export class McpClients {
         mcp: true,
         verb: `${r.name}:`,
         target: () => t.name,
-        run: async (args, host, itemId) => {
-          const key = `${host.session}\0${name}`;
-          // MCP tools protection (D179): every call asks, read-only ones too, even with full
-          // access; "this session" still covers the rest of the chat.
-          const protect = this.services.settings.peek<boolean>("agent.mcpProtection") === true;
-          // Per-category auto-approve (D204): "server" or "server/tool" patterns.
-          const rule = this.autoApprove(`${r.name}/${t.name}`);
-          if (rule === "allow" && !protect) {
-            // Allowed by agent.autoApprove.mcp: no question.
-          } else if (rule === "ask" || ((protect || !readOnly) && !this.granted.has(key))) {
-            // An Ask pattern asks every time, even with full access (like commands and paths):
-            // no "this session" answer that would stop it asking.
-            const answer = await host.ask({
-              ...((protect || rule === "ask") && { evenWithFullAccess: true }),
-              title: `Use \`${t.name}\` from MCP server ${r.name}`,
-              heading: `Use ${t.name}`,
-              detail:
-                rule === "ask"
-                  ? `From MCP server ${r.name}. agent.autoApprove says to ask before this tool.`
-                  : `From MCP server ${r.name}`,
-              code: JSON.stringify(args, null, 2).slice(0, 600),
-              kind: "tool",
-              ...(!danger && rule !== "ask" && { always: "this session" }),
-              danger,
-            });
-            if (answer === "deny")
-              return {
-                result: "The user denied this tool call.",
-                denied: true,
-                summary: "denied",
-              };
-            if (answer === "always") this.granted.add(key);
-          }
-          // A step-up sign-in while the call waits shows on its row (D223).
-          const off = this.watchStepUp(r.name, (line) => host.output(itemId, `${line}\n`));
-          const result = await r.client.call(t.name, args).finally(off);
-          // Its images show in the chat with ids (save_image keeps one), and a model that sees
-          // images gets them too, as PNG (D381).
-          const media = (result.images ?? []).map((i) => ({ ...i, source: t.name }));
-          const seen = (
-            await Promise.all(
-              media
-                .slice(0, 4)
-                .map((m) =>
-                  pngBase64(new Blob([fromBase64(m.data) as BlobPart], { type: m.mime })),
-                ),
-            )
-          ).filter((png): png is string => png !== null);
-          const pictures = media.length
-            ? `${media.length} image${media.length === 1 ? "" : "s"}`
-            : "";
-          return {
-            result:
-              result.text.length > 16000
-                ? `${result.text.slice(0, 16000)}\n… (truncated)`
-                : result.text || (pictures ? `(${pictures})` : "(no output)"),
-            isError: result.isError,
-            summary: result.isError
-              ? "error"
-              : [result.text ? `${result.text.length} chars` : "", pictures]
-                  .filter(Boolean)
-                  .join(" · "),
-            detail: result.text.slice(0, 4000),
-            ...(media.length > 0 && { media }),
-            ...(seen.length > 0 && { images: seen }),
-          };
-        },
+        run: (args, host, itemId) =>
+          this.callTool(r, t, name, args, {
+            session: host.session,
+            ask: (request: Parameters<ToolHost["ask"]>[0]) => host.ask(request),
+            output: (chunk) => host.output(itemId, chunk),
+          }),
       });
     }
     return out;
+  }
+
+  /**
+   * The connectors' tools for an external agent (D489): what agent.mcpTools lists. Tools the
+   * user switched off stay out, as they do for the IDE's own agent.
+   */
+  listed(server?: string): {
+    server: string;
+    tool: string;
+    description: string;
+    readOnly: boolean;
+    inputSchema: unknown;
+  }[] {
+    const off = disabledTools(this.services);
+    return [...this.running.values()]
+      .filter((r) => !server || r.name === server)
+      .flatMap((r) =>
+        r.client.tools
+          .filter((t) => !off.get(r.name)?.has(t.name))
+          .map((t) => ({
+            server: r.name,
+            tool: t.name,
+            description: (t.description ?? t.title ?? t.name).slice(0, 1024),
+            readOnly: t.annotations?.readOnlyHint === true,
+            inputSchema: t.inputSchema ?? { type: "object", properties: {} },
+          })),
+      );
+  }
+
+  /** Calls one connector's tool for a chat (agent.callMcpTool): asked about in that chat. */
+  async callFor(
+    session: AgentSession,
+    server: string,
+    tool: string,
+    args: Record<string, unknown>,
+  ): Promise<ToolOutcome> {
+    const r = this.running.get(server);
+    if (!r)
+      throw new Error(
+        `No connector named ${server} is running. Running: ${[...this.running.keys()].join(", ") || "none"}.`,
+      );
+    const t = r.client.tools.find((x) => x.name === tool);
+    if (!t || disabledTools(this.services).get(server)?.has(tool))
+      throw new Error(
+        `${server} has no tool named ${tool}. Its tools: ${r.client.tools.map((x) => x.name).join(", ")}.`,
+      );
+    return this.callTool(r, t, agentToolName(server, tool), args, {
+      session: session.id,
+      ask: (request) => session.ask(request),
+      output: () => {},
+    });
+  }
+
+  /**
+   * One call of a server's tool, asked about first as the settings say: for the agent's own
+   * tool call, and for an external agent calling it through the IDE (agent.callMcpTool, D489).
+   */
+  private async callTool(
+    r: { name: string; client: McpClient },
+    t: McpTool,
+    name: string,
+    args: Record<string, unknown>,
+    by: {
+      session: string;
+      ask: ToolHost["ask"];
+      output(chunk: string): void;
+    },
+  ): Promise<ToolOutcome> {
+    const readOnly = t.annotations?.readOnlyHint === true;
+    const danger = t.annotations?.destructiveHint === true;
+    const key = `${by.session}\0${name}`;
+    // MCP tools protection (D179): every call asks, read-only ones too, even with full
+    // access; "this session" still covers the rest of the chat.
+    const protect = this.services.settings.peek<boolean>("agent.mcpProtection") === true;
+    // Per-category auto-approve (D204): "server" or "server/tool" patterns.
+    const rule = this.autoApprove(`${r.name}/${t.name}`);
+    if (rule === "allow" && !protect) {
+      // Allowed by agent.autoApprove.mcp: no question.
+    } else if (rule === "ask" || ((protect || !readOnly) && !this.granted.has(key))) {
+      // An Ask pattern asks every time, even with full access (like commands and paths):
+      // no "this session" answer that would stop it asking.
+      const answer = await by.ask({
+        ...((protect || rule === "ask") && { evenWithFullAccess: true }),
+        title: `Use \`${t.name}\` from MCP server ${r.name}`,
+        heading: `Use ${t.name}`,
+        detail:
+          rule === "ask"
+            ? `From MCP server ${r.name}. agent.autoApprove says to ask before this tool.`
+            : `From MCP server ${r.name}`,
+        code: JSON.stringify(args, null, 2).slice(0, 600),
+        kind: "tool",
+        ...(!danger && rule !== "ask" && { always: "this session" }),
+        danger,
+      });
+      if (answer === "deny")
+        return {
+          result: "The user denied this tool call.",
+          denied: true,
+          summary: "denied",
+        };
+      if (answer === "always") this.granted.add(key);
+    }
+    // A step-up sign-in while the call waits shows on its row (D223).
+    const off = this.watchStepUp(r.name, (line) => by.output(`${line}\n`));
+    const result = await r.client.call(t.name, args).finally(off);
+    // Its images show in the chat with ids (save_image keeps one), and a model that sees
+    // images gets them too, as PNG (D381).
+    const media = (result.images ?? []).map((i) => ({ ...i, source: t.name }));
+    const seen = (
+      await Promise.all(
+        media
+          .slice(0, 4)
+          .map((m) => pngBase64(new Blob([fromBase64(m.data) as BlobPart], { type: m.mime }))),
+      )
+    ).filter((png): png is string => png !== null);
+    const pictures = media.length ? `${media.length} image${media.length === 1 ? "" : "s"}` : "";
+    return {
+      result:
+        result.text.length > 16000
+          ? `${result.text.slice(0, 16000)}\n… (truncated)`
+          : result.text || (pictures ? `(${pictures})` : "(no output)"),
+      isError: result.isError,
+      summary: result.isError
+        ? "error"
+        : [result.text ? `${result.text.length} chars` : "", pictures].filter(Boolean).join(" · "),
+      detail: result.text.slice(0, 4000),
+      ...(media.length > 0 && { media }),
+      ...(seen.length > 0 && { images: seen }),
+    };
   }
 
   /**
@@ -1040,11 +1109,111 @@ export function registerMcpClients(
     });
   };
   clients.describe = describe;
+  ideConnectors.names = async () => mergeServers(await clients.sources()).map((r) => r.name);
+  sub.add({
+    dispose: () => {
+      ideConnectors.names = async () => [];
+    },
+  });
   sub.add(
     services.state.register("ide://agent/mcp", {
       description:
         "The agent's MCP servers: name, where each is configured (settings, .vscode/mcp.json, .mcp.json, Claude Desktop…), stdio or http, its state and its tool, prompt and resource counts. Servers start with the agent's first message.",
       get: () => describe(),
+    }),
+  );
+  // The IDE's connectors for an external agent (D489). Its own agent has their tools in its
+  // requests; an external agent has only the IDE's lent tools, so before this the connectors
+  // set up in the IDE (and listed on the chat's Connectors card) were out of its reach.
+  const callerChat = (caller: { kind: string; session?: string }, session?: string) =>
+    sessions.require(
+      (caller.kind === "agent" || caller.kind === "acp") && caller.session
+        ? caller.session
+        : session,
+    );
+  sub.add(
+    services.dispatcher.register({
+      id: "agent.mcpTools",
+      title: "List the connectors' tools",
+      category: "Agent",
+      description:
+        "Lists the tools of the connectors (MCP servers) set up in the IDE, started if they weren't: each with its server, name, description and input schema. An external agent calls one with agent.callMcpTool. `server` keeps one server's tools; `query` keeps the tools whose name or description has every word of it; `schemas: false` leaves the input schemas out (a shorter list to choose from).",
+      input: s.object({
+        server: s.string().describe("Only this server's tools").optional(),
+        query: s.string().describe("Words the tool's name or description must have").optional(),
+        schemas: s.boolean().describe("Include each tool's input schema (default true)").optional(),
+        session: s.string().describe("The chat (default: the one calling)").optional(),
+      }),
+      effects: [],
+      agent: "discoverable",
+      palette: false,
+      run: async ({ server, query, schemas, session }, ctx) => {
+        const target = callerChat(ctx.caller, session);
+        await clients.ensure(target);
+        const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+        const tools = clients
+          .listed(server)
+          .filter((t) =>
+            words.every((w) => `${t.server} ${t.tool} ${t.description}`.toLowerCase().includes(w)),
+          )
+          .map(({ inputSchema, ...t }) => (schemas === false ? t : { ...t, inputSchema }));
+        return {
+          tools,
+          servers: (await describe()).map((d) => ({
+            name: d.name,
+            state: d.state,
+            tools: d.tools,
+            ...(d.error && { error: d.error }),
+          })),
+        };
+      },
+    }),
+  );
+  sub.add(
+    services.dispatcher.register({
+      id: "agent.callMcpTool",
+      title: "Call a connector's tool",
+      category: "Agent",
+      description:
+        "Calls one tool of a connector (MCP server) set up in the IDE, for an external agent: `server` and `tool` as agent.mcpTools lists them, `arguments` per the tool's input schema. The user is asked in the chat first, as for the IDE's own agent (a read-only tool isn't asked about; agent.autoApprove's MCP rules apply). Returns the tool's text; pictures it returns show in the chat.",
+      input: s.object({
+        server: s.string().describe("The connector's name"),
+        tool: s.string().describe("The tool's name"),
+        arguments: s
+          .unknown()
+          .describe("The tool's arguments, an object per its input schema")
+          .optional(),
+        session: s.string().describe("The chat (default: the one calling)").optional(),
+      }),
+      // What the tool does is the server's business: the question in the chat is the check.
+      effects: [],
+      agent: "discoverable",
+      palette: false,
+      run: async ({ server, tool, arguments: args, session }, ctx) => {
+        const target = callerChat(ctx.caller, session);
+        await clients.ensure(target);
+        if (
+          args !== undefined &&
+          (typeof args !== "object" || args === null || Array.isArray(args))
+        )
+          throw new Error("`arguments` is an object: the tool's arguments by name.");
+        const out = await clients.callFor(
+          target,
+          server,
+          tool,
+          (args ?? {}) as Record<string, unknown>,
+        );
+        return {
+          result: out.result,
+          ...(out.isError && { isError: true }),
+          ...(out.denied && { denied: true }),
+          // Its pictures go back to the agent as pictures (the IDE's tool server sends an
+          // `images` list as image content), and the chat shows them on the step.
+          ...(out.media?.length && {
+            images: out.media.slice(0, 4).map((m) => ({ mime: m.mime, data: m.data })),
+          }),
+        };
+      },
     }),
   );
   sub.add(

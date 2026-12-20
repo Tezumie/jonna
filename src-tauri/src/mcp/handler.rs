@@ -59,13 +59,59 @@ fn chat_of(context: &RequestContext<RoleServer>) -> Option<String> {
         .and_then(|value| super::http::chat_key(value.as_bytes()))
 }
 
+/// A picture in a command's result is at most this much base64 (about 9 MB of image).
+const MAX_IMAGE_BASE64: usize = 12 * 1024 * 1024;
+
+/// The pictures in a command's result, taken out of it (D489): a `png` field (a screenshot as
+/// base64) and an `images` list of `{ mime, data }`. They go to the client as image content,
+/// which a model sees; left in the JSON they were a wall of base64 text. Each field is
+/// replaced by a note, so the text still says a picture came with it.
+fn take_images(value: &mut Value) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let Some(map) = value.as_object_mut() else {
+        return out;
+    };
+    let fits = |data: &str| !data.is_empty() && data.len() <= MAX_IMAGE_BASE64;
+    if let Some(Value::String(png)) = map.get("png") {
+        if fits(png) {
+            out.push(("image/png".to_string(), png.clone()));
+            map.insert("png".into(), Value::String("(the picture follows)".into()));
+        }
+    }
+    if let Some(Value::Array(list)) = map.get("images") {
+        let found: Vec<(String, String)> = list
+            .iter()
+            .filter_map(|entry| {
+                let data = entry.get("data")?.as_str()?;
+                let mime = entry.get("mime")?.as_str()?;
+                (fits(data) && mime.starts_with("image/"))
+                    .then(|| (mime.to_string(), data.to_string()))
+            })
+            .take(8)
+            .collect();
+        if !found.is_empty() && found.len() == list.len() {
+            let note = format!("({} picture(s) follow)", found.len());
+            map.insert("images".into(), Value::String(note));
+            out.extend(found);
+        }
+    }
+    out
+}
+
 fn text_result(value: &Value, is_error: bool) -> CallToolResponse {
-    let text = match value {
+    let mut value = value.clone();
+    let images = take_images(&mut value);
+    let text = match &value {
         Value::String(s) => s.clone(),
         Value::Null => "done".into(),
         other => serde_json::to_string_pretty(other).unwrap_or_default(),
     };
-    let content = vec![ContentBlock::text(text)];
+    let mut content = vec![ContentBlock::text(text)];
+    content.extend(
+        images
+            .into_iter()
+            .map(|(mime, data)| ContentBlock::image(data, mime)),
+    );
     if is_error {
         CallToolResult::error(content).into()
     } else {
@@ -248,5 +294,39 @@ impl ServerHandler for IdeServer {
             }
             Err(message) => Err(McpError::resource_not_found(message, None)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn pictures_leave_the_text_and_come_as_images() {
+        let mut shot = json!({ "png": "AAAA", "width": 10 });
+        assert_eq!(
+            take_images(&mut shot),
+            vec![("image/png".to_string(), "AAAA".to_string())]
+        );
+        assert_eq!(shot["png"], "(the picture follows)");
+        assert_eq!(shot["width"], 10);
+
+        let mut made = json!({
+            "result": "ok",
+            "images": [{ "mime": "image/jpeg", "data": "BBBB" }, { "mime": "image/png", "data": "CC" }]
+        });
+        assert_eq!(take_images(&mut made).len(), 2);
+        assert_eq!(made["images"], "(2 picture(s) follow)");
+
+        // A count, a list of names, or anything that isn't pictures stays as it was.
+        let mut other = json!({ "images": 3, "png": "" });
+        assert!(take_images(&mut other).is_empty());
+        assert_eq!(other["images"], 3);
+        let mut mixed = json!({ "images": [{ "mime": "text/plain", "data": "x" }] });
+        assert!(take_images(&mut mixed).is_empty());
+        assert!(mixed["images"].is_array());
+        let mut text = json!("just text");
+        assert!(take_images(&mut text).is_empty());
     }
 }

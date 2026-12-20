@@ -1000,7 +1000,10 @@ function renderTool(item: ToolItem, host: ItemHost, options: RenderOptions): HTM
   on(row, "click", (e) => {
     // The target opens the file; the rest toggles the details.
     if ((e.target as Element).closest(".agent-tool-target") && typeof args.path === "string") {
-      host.run("editor.openFile", { path: args.path });
+      host.run("editor.openFile", {
+        path: args.path,
+        ...(typeof args.line === "number" && { line: args.line }),
+      });
       return;
     }
     // Read at click time: the row is updated in place, this handler stays from the first render.

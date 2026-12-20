@@ -580,7 +580,7 @@ export class ChatDetails implements Disposable {
                 ? "starting"
                 : c.state === "waiting"
                   ? "waiting for you"
-                  : "starts with the agent's next message"
+                  : "starts when the agent next needs it"
         } · Sign in, restart, remove…`,
         "agent.mcpServerActions",
       );

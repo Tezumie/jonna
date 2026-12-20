@@ -317,6 +317,10 @@
     align-items: center;
     gap: var(--space-2);
   }
+  /* An external agent's own answers (D489): as many buttons as it offers, wrapping. */
+  .agent-permission-actions.is-choices {
+    justify-content: flex-end;
+  }
   .agent-permission-always,
   .agent-permission-spacer {
     flex: 1 1 auto;

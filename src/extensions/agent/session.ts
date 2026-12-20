@@ -1176,6 +1176,8 @@ export class AgentSession {
       // idle: it's refused, so the stopped run ends instead of waiting for an answer.
       for (const p of this.permissions.peek()) p.resolve("deny");
       for (const q of this.questions.peek()) q.resolve(null);
+      // An external agent working by itself between turns is told to stop as well (D489).
+      if (this.external?.workingBetweenTurns) this.external.cancel();
       return;
     }
     this.stopReason = reason ?? null;

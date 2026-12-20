@@ -283,3 +283,35 @@ test("untilAutoCompact: 80% of 70% of the window, or of a channel's cap (D409)",
   assert.equal(untilAutoCompact(90_000, 100_000, null), 0);
   assert.equal(untilAutoCompact(0, 1_000_000, 32_000), 25_600);
 });
+
+test("an external agent's context: messages as sent, the rest is the agent's own (D489)", () => {
+  const sent = {
+    system: null,
+    parts: null,
+    tools: 0,
+    mcp: [],
+    conversation: 8000,
+    attachments: 4000,
+    agentsOwn: true,
+  };
+  const b = contextBreakdown(sent, { tokens: 20_000, limit: 200_000, estimated: false }, null);
+  assert.deepEqual(
+    b?.rows.map((r) => [r.key, r.tokens]),
+    [
+      ["conversation", 2000],
+      ["attachments", 1000],
+      ["system", 17_000],
+    ],
+  );
+  assert.equal(b?.rows[2]?.label, "The agent's own prompt and tools");
+  assert.equal(b?.free, 180_000);
+  // The agent's count is under what was sent (it compacted): the rows fit inside it.
+  const small = contextBreakdown(sent, { tokens: 1500, limit: 200_000, estimated: false }, null);
+  assert.deepEqual(
+    small?.rows.map((r) => [r.key, r.tokens]),
+    [
+      ["conversation", 1000],
+      ["attachments", 500],
+    ],
+  );
+});

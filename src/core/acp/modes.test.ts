@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findMode, parseModes, permissionLevel, pickMode, writesWithoutAsking } from "./modes";
+import {
+  findMode,
+  findQuietMode,
+  parseModes,
+  permissionLevel,
+  pickMode,
+  writesWithoutAsking,
+} from "./modes";
 
 const claude = parseModes({
   modes: {
@@ -95,4 +102,14 @@ test("writesWithoutAsking: an agent that moves itself out of its asking mode", (
   assert.equal(writesWithoutAsking(codexReal, "agent-full-access"), true);
   assert.equal(writesWithoutAsking(codex, "read-only"), false);
   assert.equal(writesWithoutAsking(claude, "nope"), false);
+});
+
+test("a chat in Plan or Ask mode puts the agent in its plan or read-only mode (D489)", () => {
+  assert.equal(findQuietMode(claudeReal, "plan"), "plan");
+  // Claude Code has no read-only mode: asking questions happens in its plan mode.
+  assert.equal(findQuietMode(claudeReal, "ask"), "plan");
+  assert.equal(findQuietMode(codexReal, "plan"), "read-only");
+  assert.equal(findQuietMode(codexReal, "ask"), "read-only");
+  assert.equal(findQuietMode({ current: null, available: [{ id: "x", name: "X" }] }, "plan"), null);
+  assert.equal(findQuietMode(null, "plan"), null);
 });

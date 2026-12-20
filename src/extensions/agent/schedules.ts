@@ -466,7 +466,13 @@ export function registerSchedules(
         ? { kind: "channel", channel }
         : agent
           ? { kind: "new", agent }
-          : { kind: "chat", session: sessions.require(session).id };
+          : {
+              kind: "chat",
+              // An external agent's schedule is for its own chat (D489), not the one in front.
+              session: sessions.require(
+                ctx.caller.kind === "acp" && !session ? ctx.caller.session : session,
+              ).id,
+            };
       const made = service.add({
         when: time,
         prompt: text,

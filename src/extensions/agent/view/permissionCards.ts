@@ -37,6 +37,24 @@ export function permissionCard(r: PermissionRequest, first: boolean): HTMLElemen
     if (remember?.checked) r.remember?.run();
     r.resolve((always as HTMLInputElement | null)?.checked ? "always" : "once");
   });
+  // The agent's own answers (D489), in its order; the first that goes ahead is the primary one.
+  const firstYes = r.choices?.find((c) => !c.refuses);
+  const own = (r.choices ?? []).map((c) => {
+    const b = h(
+      "button",
+      {
+        class: `button ${c === firstYes ? "button-primary" : "button-secondary"} button-sm`,
+        type: "button",
+        "data-choice": c.id,
+      },
+      c.label,
+    );
+    b.addEventListener("click", () => {
+      r.pick?.(c.id);
+      r.resolve(c.refuses ? "deny" : "once");
+    });
+    return { choice: c, button: b };
+  });
   const glyph = r.danger
     ? "triangle-alert"
     : r.kind === "command"
@@ -69,40 +87,50 @@ export function permissionCard(r: PermissionRequest, first: boolean): HTMLElemen
       ),
     ),
     r.code ? h("pre", { class: "agent-permission-code" }, r.code) : null,
-    h(
-      "div",
-      { class: "agent-permission-actions" },
-      always
-        ? h(
-            "label",
-            { class: "agent-permission-always" },
-            always,
-            r.alwaysLabel
-              ? h("span", {}, r.alwaysLabel)
-              : h("span", {}, "Always allow ", h("code", {}, r.always ?? "")),
-          )
-        : h("span", { class: "agent-permission-spacer" }),
-      remember && r.remember
-        ? h(
-            "label",
-            { class: "agent-permission-always is-remember" },
-            remember,
-            h("span", {}, r.remember.label),
-          )
-        : null,
-      button("Deny", "button-secondary", "Esc", () => r.resolve("deny")),
-      allow,
-    ),
+    own.length
+      ? h("div", { class: "agent-permission-actions is-choices" }, ...own.map((o) => o.button))
+      : null,
+    own.length
+      ? null
+      : h(
+          "div",
+          { class: "agent-permission-actions" },
+          always
+            ? h(
+                "label",
+                { class: "agent-permission-always" },
+                always,
+                r.alwaysLabel
+                  ? h("span", {}, r.alwaysLabel)
+                  : h("span", {}, "Always allow ", h("code", {}, r.always ?? "")),
+              )
+            : h("span", { class: "agent-permission-spacer" }),
+          remember && r.remember
+            ? h(
+                "label",
+                { class: "agent-permission-always is-remember" },
+                remember,
+                h("span", {}, r.remember.label),
+              )
+            : null,
+          button("Deny", "button-secondary", "Esc", () => r.resolve("deny")),
+          allow,
+        ),
   );
   card.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") r.resolve("deny");
+    if (e.key !== "Escape") return;
+    // Esc is the agent's own "no" when it offered one (it may say "keep planning").
+    const no = r.choices?.find((c) => c.refuses);
+    if (no) r.pick?.(no.id);
+    r.resolve("deny");
   });
   // Focus starts on "Allow" (Enter confirms, Esc denies), but only when the chat has focus:
   // an Enter meant for the editor must not approve a command.
   if (first)
     requestAnimationFrame(() => {
       const active = document.activeElement;
-      if (!active || active === document.body || active.closest(".agent-view")) allow.focus();
+      if (!active || active === document.body || active.closest(".agent-view"))
+        (own.find((o) => o.choice === firstYes)?.button ?? allow).focus();
     });
   return card;
 }

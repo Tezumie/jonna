@@ -198,7 +198,8 @@ export const keybindingsExtension: BuiltinExtension<WorkbenchServices> = {
         agent: "discoverable",
         run: (_input, ctx) => {
           const text = referenceText(shortcutsReference(services));
-          if (ctx.caller.kind === "agent" || ctx.caller.kind === "mcp") return { text };
+          if (ctx.caller.kind === "agent" || ctx.caller.kind === "mcp" || ctx.caller.kind === "acp")
+            return { text };
           const tabId = dock.openView("keybindingsReference", null, "main", true);
           return { tabId, text };
         },

@@ -76,6 +76,7 @@ import { autoReview, flushReports, runSubagent, startBackground } from "./sessio
 import { compactWith } from "./sessionSummaries";
 import { allModeRules, MODE_RULES, modeRules, SMALL_CONTEXT } from "./sessionTypes";
 import {
+  checkBudget,
   contextLengthFor,
   countSideUsage,
   countUsage,
@@ -361,13 +362,25 @@ async function sendTurn(
     const last = session.items[session.items.length - 1];
     const note = opts.resume && last?.type === "user" && last.auto === "group" ? last : null;
     const firstItem = session.items.length;
+    // The user's hooks and the chat's budget hold for an external agent's turn as well (D489):
+    // SessionStart and UserPromptSubmit before it (one can stop the message, which goes back
+    // to the box, or add to it), Stop after it, and the budget's question before it starts.
+    const hooked: string[] = [];
+    if (!opts.resume) {
+      const started = await session.startHooks();
+      if (started) hooked.push(`From the user's SessionStart hooks:\n${started}`);
+      const hook = await session.runHook("UserPromptSubmit", { prompt: text });
+      if (hook?.block || hook?.halt) throw new Error(`A hook stopped this message: ${hook.reason}`);
+      if (hook?.context) hooked.push(`From the user's hooks:\n${hook.context}`);
+    }
+    if (!(await withinBudget(session))) throw new Error("Stopped at the chat's budget.");
     session.turnSpeaker = group?.speaker ?? soloSpeaker(session.chatMode.peek());
     try {
       await sendExternal(
         session,
         note ? note.text : opts.resume ? "Continue." : text,
         external,
-        [...context, ...rules],
+        [...context, ...hooked, ...rules],
         {
           ...opts,
           ...(note && { existing: note }),
@@ -388,6 +401,30 @@ async function sendTurn(
     session.turnSpeaker = null;
     for (const it of session.items.slice(firstItem))
       if (it.type === "assistant" && speaker) it.speaker ??= speaker;
+    const fine = !session.cancelled && !session.error.peek();
+    if (fine) {
+      // What the turn changed is formatted as the settings say, and the Stop hooks hear of it
+      // (they can't send an external agent back to work: its turn is its own).
+      await formatChanged(session).catch(() => {});
+      await session.runHook("Stop", { stopHookActive: true }).catch(() => null);
+      checkBudget(session);
+      // A plan written in Plan mode offers Build and is kept as the chat's plan document, as
+      // the IDE's own agent's is (D489).
+      const answered = session.items
+        .slice(firstItem)
+        .some((it) => it.type === "assistant" && it.text.trim());
+      if (answered && session.work() === "plan" && !group) {
+        session.items.push({
+          type: "notice",
+          id: newId("n"),
+          text: planReadyText(session),
+          tone: "info",
+          actions: ["build"],
+        });
+        void savePlanDoc(session);
+        void session.save();
+      }
+    }
     // The replies show their speaker's name now (it was set after the last redraw).
     session.bump();
     if (!session.cancelled && !session.error.peek() && !session.queued.peek().length)

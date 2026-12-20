@@ -13,6 +13,7 @@ import { joinPath } from "../../core/paths/index";
 import { s } from "../../core/schema/index";
 import type { QuickPickItem } from "../../ui/QuickInput";
 import type { WorkbenchServices } from "../../workbench/services";
+import { agentOwnsSlash } from "./acp";
 import { backgroundProcesses } from "./backgroundProcesses";
 import { isThisWorkspace } from "./chatWorkspace";
 import { askUndoFiles } from "./checkpointCommands";
@@ -146,8 +147,15 @@ export function registerAgentCommands(
     }),
     effects: [],
     agent: "hidden",
-    run: async ({ session, focus }) => {
+    run: async ({ session, focus }, ctx) => {
       const target = session ? sessions.get(session) : (sessions.find(undefined) ?? sessions.get());
+      // An external agent compacts its own context (D489): the IDE's summary wouldn't touch it.
+      if (target.model.peek()?.startsWith("acp/"))
+        return ctx.execute("agent.send", {
+          session: target.id,
+          message: `/compact${focus ? ` ${focus}` : ""}`,
+          wait: false,
+        });
       const { count } = await target.compact(focus);
       return { session: target.id, compacted: count };
     },
@@ -162,7 +170,10 @@ export function registerAgentCommands(
     agent: "hidden",
     run: async ({ session, pick }, ctx) => {
       const target = session ? sessions.get(session) : (sessions.find(undefined) ?? sessions.get());
-      const own = await slashCommands(services);
+      // An external agent's command replaces the built-in of its name (D489).
+      const own = (await slashCommands(services)).filter(
+        (c) => !agentOwnsSlash(target, `/${c.name}`) || c.name === "compact",
+      );
       // Plus MCP prompts and an external agent's own commands (D200).
       const extra = (await extraSlashCommands(target)).filter(
         (c) => !own.some((o) => o.name === c.name),
@@ -906,19 +917,30 @@ export function registerAgentCommands(
     id: "agent.respondPermission",
     title: "Answer an agent permission request",
     description:
-      "Answers a pending permission request of a session (the inline card): once, always or deny. Without `id`: the oldest.",
+      "Answers a pending permission request of a session (the inline card): once, always or deny. Without `id`: the oldest. `choice` picks one of an external agent's own answers by its id (ide://agent/session lists a request's `choices`), instead of `answer`.",
     input: s.object({
       session: sessionInput,
       id: s.string().optional(),
-      answer: s.enum(["once", "always", "deny"] as const),
+      answer: s.enum(["once", "always", "deny"] as const).optional(),
+      choice: s.string().describe("One of the request's own choices, by id").optional(),
     }),
     effects: [],
     agent: "hidden",
     palette: false,
-    run: ({ session, id, answer }) => {
+    run: ({ session, id, answer, choice }) => {
       const sess = sessions.require(session);
       const request = sess.permissions.peek().find((p) => !id || p.id === id);
       if (!request) throw new Error("No pending permission request.");
+      if (choice !== undefined) {
+        const own = request.choices?.find((c) => c.id === choice);
+        if (!own)
+          throw new Error(
+            `This request has no choice "${choice}". Its choices: ${request.choices?.map((c) => c.id).join(", ") || "none (answer once, always or deny)"}.`,
+          );
+        request.pick?.(own.id);
+        return request.resolve(own.refuses ? "deny" : "once");
+      }
+      if (!answer) throw new Error("Give `answer` (once, always or deny) or `choice`.");
       request.resolve(answer);
     },
   });

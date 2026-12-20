@@ -18,6 +18,7 @@ import { appIpc, dialogIpc, openerIpc } from "../../core/ipc/system";
 import { joinPath, relativePath } from "../../core/paths/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
+import { agentOwnsSlash } from "./acp";
 import { AGENT_READ_MAX_BYTES, looksBinary, readText } from "./changeset";
 import { ensureChatFolder } from "./chatFolder";
 import { expandExtraSlash, extraSendContext } from "./composerExtras";
@@ -189,32 +190,36 @@ export function registerSendCommands(
       // needs a place to work makes or opens a folder itself (D470), or shows the folder card
       // (agent.askForFolder). Before, the first message of such a chat asked first (D121, D239).
       // /plugin (D358) and other commands that act instead of sending.
-      const action = actionSlashFor(message);
+      // An external agent's own command of that name wins (D489): it goes to the agent as typed.
+      const agentsOwn = agentOwnsSlash(target, message);
+      const action = agentsOwn ? null : actionSlashFor(message);
       if (action) return { session: target.id, ...(await action.run(action.args, ctx.caller)) };
       // /undo, /btw, /context… (D389): they act on this chat instead of sending.
-      const chatAction = sessionSlashFor(message);
+      const chatAction = agentsOwn ? null : sessionSlashFor(message);
       if (chatAction)
         return {
           session: target.id,
           ...(await chatAction.run(target, chatAction.args, ctx.caller)),
         };
       // /new and /reset are /clear (Claude Code's other names, D389).
-      message = canonicalSlash(message, BUILTIN_COMMANDS);
+      if (!agentsOwn) message = canonicalSlash(message, BUILTIN_COMMANDS);
       // "/compact [focus]": summarize the conversation so far instead of sending.
-      const compact = /^\/compact\b\s*(.*)$/s.exec(message.trim());
+      const compact = agentsOwn ? null : /^\/compact\b\s*(.*)$/s.exec(message.trim());
       if (compact) {
         const { count } = await target.compact(compact[1]?.trim() || undefined);
         return { session: target.id, compacted: count };
       }
       // /output-style [name] (D356): picks the style instead of sending.
-      const styleCmd = /^\/output-style(?:\s+([\s\S]*))?$/.exec(message.trim());
+      const styleCmd = agentsOwn ? null : /^\/output-style(?:\s+([\s\S]*))?$/.exec(message.trim());
       if (styleCmd) {
         const style = styleCmd[1]?.trim();
         const r = await ctx.execute("agent.setOutputStyle", style ? { style } : {});
         return { session: target.id, outputStyle: r };
       }
       // /clear, /model, /review (D200): they act instead of sending.
-      const builtin = /^\/(clear|model|review)\b\s*([\s\S]*)$/.exec(message.trim());
+      const builtin = agentsOwn
+        ? null
+        : /^\/(clear|model|review)\b\s*([\s\S]*)$/.exec(message.trim());
       if (builtin) {
         const arg = builtin[2]?.trim() ?? "";
         if (builtin[1] === "clear") {
@@ -366,10 +371,12 @@ export function registerSendCommands(
       // "/name args": /init, or a prompt file from <workspace folder>/commands, .claude/commands,
       // .cursor/commands or the user's own (D200: front matter, $1…$9, !`shell`, @files); else an
       // MCP prompt or an external agent's own command (D200).
-      const custom = await promptSlash(services, target, message).catch((err) => {
-        restoreBox();
-        throw err;
-      });
+      const custom = agentsOwn
+        ? null
+        : await promptSlash(services, target, message).catch((err) => {
+            restoreBox();
+            throw err;
+          });
       if (custom) {
         context.unshift(custom.context);
         if (custom.model) target.nextTurnModel = custom.model;

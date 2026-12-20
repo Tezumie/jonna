@@ -7,6 +7,7 @@
 
 import { cleanTitle, splitTitle } from "../../core/agent/title";
 import { aiIpc } from "../../core/ipc/agent";
+import { agentFor, runAgentPrompt } from "./acpOneShot";
 import { newId } from "./ids";
 import type { AgentSession } from "./session";
 import { priceOf } from "./usage";
@@ -26,7 +27,24 @@ export async function nameChat(session: AgentSession, placeholder: string): Prom
   // The chat's model; an external agent's chat (no model of ours) uses the default one.
   const choice =
     (key && !key.startsWith("acp/") && providers.find(key)) || providers.defaultModel();
-  if (!choice) return;
+  const ask = `The user wrote:\n${first.text.slice(0, 1500)}\n\nThe reply began:\n${reply.text.slice(0, 800)}`;
+  if (!choice) {
+    // No model of the IDE's set up (someone who only uses Claude Code or Codex): the chat's own
+    // agent names it, in a short session of its own (D489). Before, such chats kept the first
+    // words of the message as their name.
+    const agent = key ? agentFor(session.services, key) : null;
+    if (!agent) return;
+    const answer = await runAgentPrompt(
+      session.services,
+      agent,
+      `${SYSTEM}\n\n${ask}`,
+      undefined,
+      60_000,
+      "chat",
+    ).catch(() => "");
+    applyTitle(session, placeholder, answer);
+    return;
+  }
   let text = "";
   try {
     await aiIpc.chat(
@@ -38,7 +56,7 @@ export async function nameChat(session: AgentSession, placeholder: string): Prom
           { role: "system", content: SYSTEM },
           {
             role: "user",
-            content: `The user wrote:\n${first.text.slice(0, 1500)}\n\nThe reply began:\n${reply.text.slice(0, 800)}`,
+            content: ask,
           },
         ],
         think: false,
@@ -60,10 +78,28 @@ export async function nameChat(session: AgentSession, placeholder: string): Prom
   } catch {
     return;
   }
+  applyTitle(session, placeholder, text);
+}
+
+/** Names the chat with what a model answered, while its name is still the one from the message. */
+function applyTitle(session: AgentSession, placeholder: string, text: string): void {
   // A model may still wrap it (<title>…</title>) or add a line after it.
   const raw = splitTitle(text.trim()).title ?? text.trim().split(/\r?\n/)[0] ?? "";
   const title = cleanTitle(raw.replace(/^title:\s*/i, ""));
   if (!title || session.deleted || session.title.peek() !== placeholder) return;
   session.title.value = title;
+  void session.save();
+}
+
+/**
+ * A name the agent itself gives its session (ACP's session info update): taken while the chat
+ * still has the name made from its first message (D489).
+ */
+export function agentNamedChat(session: AgentSession, title: unknown): void {
+  if (typeof title !== "string" || !session.wantTitle) return;
+  const clean = cleanTitle(title);
+  if (!clean || session.deleted) return;
+  session.wantTitle = false;
+  session.title.value = clean;
   void session.save();
 }

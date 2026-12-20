@@ -309,20 +309,30 @@ export function registerChatDetails(
     const tools = toolSizes(split.tools.map((t) => t.spec));
     const deferredSizes = toolSizes(split.deferred.map((t) => t.spec));
     const sizes = conversationSizes(session.items as readonly SizedItem[]);
+    // Nothing sent yet and nothing typed: no context to speak of.
+    const external = (chatModelKey(session, true) ?? "").startsWith("acp/");
     const breakdown = contextBreakdown(
-      {
-        system: promptText?.length ?? null,
-        parts: promptText ? promptPartsOf(promptText) : null,
-        tools: tools.tools,
-        mcp: tools.mcp,
-        conversation: sizes.conversation,
-        attachments: sizes.attachments,
-      },
+      external
+        ? {
+            system: null,
+            parts: null,
+            tools: 0,
+            mcp: [],
+            conversation: sizes.conversation,
+            attachments: sizes.attachments,
+            agentsOwn: true,
+          }
+        : {
+            system: promptText?.length ?? null,
+            parts: promptText ? promptPartsOf(promptText) : null,
+            tools: tools.tools,
+            mcp: tools.mcp,
+            conversation: sizes.conversation,
+            attachments: sizes.attachments,
+          },
       usage,
       extra.limit,
     );
-    // Nothing sent yet and nothing typed: no context to speak of.
-    const external = (chatModelKey(session, true) ?? "").startsWith("acp/");
     const messages = (breakdown?.rows ?? [])
       .filter((r) => r.key === "conversation" || r.key === "attachments")
       .reduce((n, r) => n + r.tokens, 0);
@@ -332,7 +342,7 @@ export function registerChatDetails(
       breakdown && (usage || session.items.length)
         ? {
             ...breakdown,
-            builtIn: split.tools
+            builtIn: (external ? [] : split.tools)
               .filter((t) => !t.mcp)
               .map((t) => ({
                 name: t.spec.name,
@@ -340,8 +350,9 @@ export function registerChatDetails(
               }))
               .sort((a, b) => b.tokens - a.tokens),
             deferred: {
-              builtIn: split.deferred.filter((t) => !t.mcp).length,
-              mcp: split.deferred.filter((t) => t.mcp).length,
+              // An external agent has none of the IDE's tools in its requests (D489).
+              builtIn: external ? 0 : split.deferred.filter((t) => !t.mcp).length,
+              mcp: external ? 0 : split.deferred.filter((t) => t.mcp).length,
               builtInTokens: Math.round(deferredSizes.tools / 4),
               mcpTokens: Math.round(deferredSizes.mcp.reduce((n, x) => n + x.chars, 0) / 4),
             },
@@ -360,15 +371,16 @@ export function registerChatDetails(
               tokens: autoCompactTokens(breakdown.limit, cap, percent),
             })),
             external,
-            rules: promptText
-              ? rulesFor(services)
-                  .peek()
-                  .filter((r) => r.activation === "always" && r.text.trim())
-                  .map((r) => ({
-                    name: basename(r.path),
-                    tokens: Math.round(Math.min(r.text.length, 8000) / 4),
-                  }))
-              : [],
+            rules:
+              promptText && !external
+                ? rulesFor(services)
+                    .peek()
+                    .filter((r) => r.activation === "always" && r.text.trim())
+                    .map((r) => ({
+                      name: basename(r.path),
+                      tokens: Math.round(Math.min(r.text.length, 8000) / 4),
+                    }))
+                : [],
           }
         : null;
     const files = session.changeset.files.value;

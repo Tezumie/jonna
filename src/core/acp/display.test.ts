@@ -3,8 +3,10 @@ import { test } from "node:test";
 import {
   isGuardianStep,
   mcpToolOf,
+  ownChoices,
   packageRunner,
   parseReview,
+  permissionPreview,
   prettyCommand,
   promptUsage,
   reviewLine,
@@ -160,4 +162,65 @@ test("an agent's own connectors: the server of a step, and those a chat used (D4
     { name: "github", tools: 1 },
   ]);
   assert.deepEqual(usedConnectors([]), []);
+});
+
+test("a permission card shows the proposed change or the plan (D489)", () => {
+  assert.equal(
+    permissionPreview({
+      content: [
+        { type: "diff", path: "a.ts", oldText: "one\ntwo\nthree", newText: "one\n2\nthree" },
+      ],
+    }),
+    "a.ts (line 2)\n- two\n+ 2",
+  );
+  assert.equal(
+    permissionPreview({ content: [{ type: "diff", path: "new.md", newText: "hello" }] }),
+    "new.md (new file)\n+ hello",
+  );
+  assert.equal(
+    permissionPreview({ rawInput: { plan: "1. Do it\n2. Test it" } }),
+    "1. Do it\n2. Test it",
+  );
+  assert.equal(
+    permissionPreview({ content: [{ type: "content", content: { type: "text", text: " why " } }] }),
+    "why",
+  );
+  assert.equal(permissionPreview({ content: [{ type: "terminal", terminalId: "t" }] }), null);
+  assert.equal(permissionPreview({}), null);
+});
+
+test("an agent's own answers show when allow or deny would lose them (D489)", () => {
+  const plainOptions = [
+    { optionId: "a", name: "Allow", kind: "allow_once" },
+    { optionId: "b", name: "Always", kind: "allow_always" },
+    { optionId: "c", name: "Reject", kind: "reject_once" },
+  ];
+  assert.equal(ownChoices({ kind: "edit" }, plainOptions), null);
+  // Leaving plan mode: each answer says how it goes on.
+  assert.deepEqual(
+    ownChoices({ kind: "switch_mode" }, [
+      { optionId: "acceptEdits", name: "Yes, and auto-accept edits", kind: "allow_always" },
+      { optionId: "default", name: "Yes, and manually approve edits", kind: "allow_once" },
+      { optionId: "plan", name: "No, keep planning", kind: "reject_once" },
+    ]),
+    [
+      { id: "acceptEdits", label: "Yes, and auto-accept edits", refuses: false },
+      { id: "default", label: "Yes, and manually approve edits", refuses: false },
+      { id: "plan", label: "No, keep planning", refuses: true },
+    ],
+  );
+  // Two ways to always allow.
+  assert.equal(
+    ownChoices({ kind: "execute" }, [
+      { optionId: "1", name: "Yes", kind: "allow_once" },
+      { optionId: "2", name: "Yes, for this session", kind: "allow_always" },
+      { optionId: "3", name: "Yes, for this project", kind: "allow_always" },
+      { optionId: "4", name: "No", kind: "reject_once" },
+    ])?.length,
+    4,
+  );
+  assert.equal(
+    ownChoices({ kind: "switch_mode" }, [plainOptions[0] ?? { optionId: "", name: "", kind: "" }]),
+    null,
+  );
 });

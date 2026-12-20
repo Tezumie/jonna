@@ -113,7 +113,8 @@ export function registerWorkbenchProviders(
         chosen = picked.id;
       }
       // Signing in is the user's own act: an agent can't start one.
-      if (ctx.caller.kind === "agent") throw new Error("Only the user can sign in.");
+      if (ctx.caller.kind === "agent" || ctx.caller.kind === "acp" || ctx.caller.kind === "mcp")
+        throw new Error("Only the user can sign in.");
       const session = await provider(chosen).createSession(scopes ?? []);
       return { signedIn: true, account: session.account.label };
     },

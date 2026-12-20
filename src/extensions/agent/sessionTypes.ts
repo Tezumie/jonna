@@ -58,6 +58,14 @@ export interface PermissionRequest {
   heading?: string;
   code?: string;
   kind?: "command" | "ide" | "tool" | "agent";
+  /**
+   * An external agent's own answers, when they say more than allow or deny (D489: Claude
+   * Code's "Yes, and auto-accept edits" / "Yes, and manually approve edits" / "No, keep
+   * planning"): the card shows a button for each instead of Deny and Allow. `pick` hears which
+   * one before the card resolves ("deny" for one that refuses, else "once").
+   */
+  choices?: { id: string; label: string; refuses: boolean }[];
+  pick?(id: string): void;
   resolve(answer: "once" | "always" | "deny"): void;
 }
 
