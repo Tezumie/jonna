@@ -23,6 +23,7 @@ import {
   BUILTIN_SUBAGENTS,
   EXPLORE_ENTRY,
   isSubagent,
+  matchSpokenModel,
   mergeSubagents,
   parseSubagentFile,
   READ_TOOLS,
@@ -536,6 +537,11 @@ function delegateTool(
           type: "boolean",
           description: "Start from a copy of this conversation, in the background (default false)",
         },
+        model: {
+          type: "string",
+          description:
+            "Only when the user asked for a model for this task (\"use opus for this\"): the model it works on, as provider/model, a model's name or a Claude alias (opus, sonnet, haiku). Leave out otherwise: it uses its own model, else this chat's.",
+        },
         ...(isolation && {
           isolated: {
             type: "boolean",
@@ -572,6 +578,23 @@ function delegateTool(
           isError: true,
         };
       if (!task) return { result: "Error: give the subagent a task.", isError: true };
+      // A model named for this one task (D488): checked here, so a name that matches nothing is
+      // said instead of quietly working on the chat's model.
+      const said = typeof args.model === "string" ? args.model.trim() : "";
+      let asked = "";
+      if (said) {
+        const keys =
+          registry
+            .findSession(host.session)
+            ?.providers.models.peek()
+            .map((m) => m.key) ?? [];
+        asked = matchSpokenModel(said, keys) ?? "";
+        if (!asked)
+          return {
+            result: `Error: "${said}" matches no single model. Models here: ${keys.slice(0, 40).join(", ") || "none"}.`,
+            isError: true,
+          };
+      }
       // A fork (D324): this conversation so far, trimmed to fit, goes with it.
       const parent = fork ? registry.findSession(host.session) : undefined;
       if (fork && !parent) return { result: "Error: forks aren't available here.", isError: true };
@@ -586,7 +609,7 @@ function delegateTool(
           task: conversation
             ? `The conversation you continue from (you're a fork of its agent):\n<conversation>\n${conversation.text}\n</conversation>\n\nYour task: ${task}`
             : task,
-          model: subagentModel(services, def),
+          model: asked || subagentModel(services, def),
           ask: (request) => host.ask(request),
           // Ask and Plan modes (and read-only agents) have no editing tools.
           parentReadOnly: !(host.toolNames?.() ?? ["edit_file"]).includes("edit_file"),
@@ -600,7 +623,7 @@ function delegateTool(
       const background = args.background === true || fork;
       const available = host.toolNames?.() ?? [];
       const tools = subagentTools(def, available, background);
-      const model = def === FORK_DEF ? null : subagentModel(services, def);
+      const model = asked || (def === FORK_DEF ? null : subagentModel(services, def));
       // The project's rules it gets in its prompt (D204): the always-on ones unless it omits
       // them, the ones naming it, and those its definition lists; folder and matching-files
       // rules come with its reads and edits of the files they cover (D207, ruleNeeds).

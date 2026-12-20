@@ -304,6 +304,11 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
             // A tab of a channel that's gone (archived, another folder's, an agent deleted): the
             // Inbox, rather than a new conversation for a room that isn't there (D244).
             const room = resolveRoom(saved) ?? INBOX;
+            if (room === INBOX) {
+              InboxView.board = services.persistence.uiChoice("inbox.board") === "board";
+              InboxView.remember = (board) =>
+                services.persistence.setUiChoice("inbox.board", board ? "board" : "list");
+            }
             if (room === INBOX)
               return new InboxView(ctx, {
                 run,

@@ -50,6 +50,8 @@ export class GitRepositories implements Disposable {
    * view), by workspace-relative path ("." the folder's own); kept with the folder's state.
    */
   private readonly hidden = signal<ReadonlySet<string>>(new Set());
+  /** The Source Control view's sections the user folded, kept with the project (D488). */
+  readonly foldedSections = new Set<string>();
   /** The repositories Source control lists in "multiple" mode (never none). */
   readonly shown: ReadonlySignal<readonly GitController[]>;
 
@@ -75,6 +77,17 @@ export class GitRepositories implements Disposable {
         (c) => this.keyOf(c),
         this.selected.value,
       ),
+    );
+    this.store.add(
+      services.persistence.register("git.foldedSections", {
+        save: () => [...this.foldedSections],
+        restore: (data) => {
+          this.foldedSections.clear();
+          if (Array.isArray(data))
+            for (const id of data.slice(0, 200))
+              if (typeof id === "string") this.foldedSections.add(id);
+        },
+      }),
     );
     this.store.add(
       services.persistence.register("git.hiddenRepositories", {

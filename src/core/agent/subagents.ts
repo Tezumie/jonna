@@ -469,6 +469,26 @@ export function subagentSystem(def: SubagentDef): string {
 }
 
 /**
+ * A model as somebody said it in chat ("opus", "GPT-5", "qwen coder") → one of `keys` (D488):
+ * what resolveModelName finds, else the same without regard to case, else the one key that
+ * has every word of it. Null when nothing or more than one thing matches: a guess between two
+ * models would spend the wrong one's tokens.
+ */
+export function matchSpokenModel(wanted: string, keys: readonly string[]): string | null {
+  const exact = resolveModelName(wanted, keys);
+  if (exact) return exact;
+  const w = wanted.trim().toLowerCase();
+  if (!w || w === "inherit" || w === "default") return null;
+  const same = keys.filter(
+    (k) => k.toLowerCase() === w || k.slice(k.indexOf("/") + 1).toLowerCase() === w,
+  );
+  if (same.length === 1) return same[0] ?? null;
+  const words = w.split(/[\s/]+/).filter(Boolean);
+  const having = keys.filter((k) => words.every((word) => k.toLowerCase().includes(word)));
+  return having.length === 1 ? (having[0] ?? null) : null;
+}
+
+/**
  * A model name from a definition → one of `keys` (provider/model): an exact key or model name, or
  * a Claude alias (sonnet, opus, haiku, fable) matched to the newest model whose name has it.
  * Null means the chat's model ("inherit", empty, or nothing matches).

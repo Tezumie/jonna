@@ -7,6 +7,7 @@ import {
   EXPLORE_ENTRY,
   isSubagent,
   mapTools,
+  matchSpokenModel,
   mergeSubagents,
   parseSubagentFile,
   resolveModelName,
@@ -82,6 +83,26 @@ test("precedence, tools and models", () => {
   assert.equal(resolveModelName("qwen3:8b", keys), "ollama/qwen3:8b");
   assert.equal(resolveModelName("inherit", keys), null);
   assert.equal(resolveModelName("opus", keys), null);
+});
+
+test("a model as it is said in chat matches one model or none (D488)", () => {
+  const keys = [
+    "anthropic/claude-sonnet-4-5",
+    "anthropic/claude-sonnet-5-5",
+    "openai/GPT-5",
+    "ollama/qwen3-coder:30b",
+    "ollama/qwen3:8b",
+  ];
+  assert.equal(matchSpokenModel("sonnet", keys), "anthropic/claude-sonnet-5-5");
+  assert.equal(matchSpokenModel("gpt-5", keys), "openai/GPT-5");
+  assert.equal(matchSpokenModel("qwen coder", keys), "ollama/qwen3-coder:30b");
+  assert.equal(matchSpokenModel("openai gpt", keys), "openai/GPT-5");
+  // Two models have it: no guess.
+  assert.equal(matchSpokenModel("qwen3", keys), null);
+  assert.equal(matchSpokenModel("claude", keys), null);
+  assert.equal(matchSpokenModel("mistral", keys), null);
+  assert.equal(matchSpokenModel("", keys), null);
+  assert.equal(matchSpokenModel("inherit", keys), null);
 });
 
 test("audit cases: tool lists never widen, block values, newest version", () => {

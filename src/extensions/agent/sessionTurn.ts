@@ -1099,6 +1099,10 @@ From the user's hooks: ${words}`,
             // model, after one retry for a limit that was only momentary (D254). Not for a
             // subagent sharing these requests: its loop has no model switch.
             const backup = fallbackModel();
+            // A provider that is down (overloaded, 5xx, no connection) after every retry goes
+            // on with the backup as well (D488): the limit isn't the only way a model stops.
+            const down = attempt >= 3 && isTransientError(message);
+            const limited = isUsageLimit(message) && (attempt >= 1 || !isTransientError(message));
             if (
               !cancelled &&
               !session.cancelled &&
@@ -1106,8 +1110,8 @@ From the user's hooks: ${words}`,
               subSystem === null &&
               !fellBack &&
               backup &&
-              isUsageLimit(message) &&
-              (attempt >= 1 || !isTransientError(message))
+              backup !== choice.key &&
+              (limited || down)
             ) {
               fellBack = true;
               session.clearRetryNotice();
@@ -1115,7 +1119,7 @@ From the user's hooks: ${words}`,
               wantedModel = {
                 model: backup,
                 by: session.turnSpeaker ?? "The agent",
-                note: `${from} hit a usage limit (${shortError(message)}); this turn goes on with ${backup}.`,
+                note: `${from} ${limited ? "hit a usage limit" : "isn't answering"} (${shortError(message)}); this turn goes on with ${backup}.`,
               };
               throw new SwitchModelError(message);
             }

@@ -214,6 +214,7 @@ export class ScmView {
           else if (open.has(id)) this.collapsed.add(id);
         }
         open = now;
+        this.services.persistence.scheduleSave();
       }),
     );
 
@@ -486,8 +487,11 @@ export class ScmView {
     );
   }
 
-  /** Sections the user collapsed (kept collapsed across refreshes). */
-  private readonly collapsed = new Set<string>();
+  /** Sections the user collapsed (kept collapsed across refreshes, and restarts: D488). */
+  private get collapsed(): Set<string> {
+    return this.repos?.foldedSections ?? this.ownCollapsed;
+  }
+  private readonly ownCollapsed = new Set<string>();
 
   private openDiff(change: Change, preserveFocus = false, preview = true): void {
     // Both deleted: there's no file to show (staging confirms the deletion).

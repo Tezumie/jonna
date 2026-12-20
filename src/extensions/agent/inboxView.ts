@@ -57,8 +57,9 @@ export class InboxView implements DockView {
   readonly onDidChange = this.changed.event;
   private readonly body = h("div", { class: "inbox-body", tabindex: "-1" });
   private readonly toggle: HTMLElement;
-  /** List or board, for the window. */
-  private static board = false;
+  /** List or board: the choice outlives a restart (D488; `remember` keeps it). */
+  static board = false;
+  static remember: ((board: boolean) => void) | null = null;
 
   constructor(
     ctx: DockViewContext,
@@ -123,6 +124,7 @@ export class InboxView implements DockView {
       setTooltip(b, label);
       b.addEventListener("click", () => {
         InboxView.board = board;
+        InboxView.remember?.(board);
         this.render();
       });
       return b;

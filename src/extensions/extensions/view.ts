@@ -87,6 +87,9 @@ function storeSearched(raw: string): boolean {
   );
 }
 
+/** The folded sections' name among the views' kept choices. */
+const FOLDED = "extensions.folded";
+
 export class ExtensionsView implements ViewInstance {
   private readonly store = new DisposableStore();
   /** Drawn once; later changes redraw at most once a frame (D379). */
@@ -106,6 +109,8 @@ export class ExtensionsView implements ViewInstance {
     private readonly manager: ExtensionManager,
     private readonly part: ExtensionsPart = "main",
   ) {
+    for (const section of (services.persistence.uiChoice(FOLDED) ?? "").split("\n"))
+      if (section) this.collapsed.add(section);
     this.filter = h("input", {
       class: "input ext-filter-input",
       type: "search",
@@ -241,6 +246,8 @@ export class ExtensionsView implements ViewInstance {
         if (section) {
           if (this.collapsed.has(section)) this.collapsed.delete(section);
           else this.collapsed.add(section);
+          // Folded sections stay folded after a restart (D488).
+          this.services.persistence.setUiChoice(FOLDED, [...this.collapsed].join("\n"));
           this.render();
           return;
         }

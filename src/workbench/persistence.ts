@@ -81,6 +81,11 @@ export interface GlobalState {
   };
   /** The Chats list's sections the user folded (true) or unfolded (false), by folder (D487). */
   chatsFolded?: Record<string, boolean>;
+  /**
+   * Small choices views make for the whole app and keep across restarts (D488): the Inbox as a
+   * list or a board, the Extensions view's folded sections. A name → a short text.
+   */
+  uiChoices?: Record<string, string>;
   /** The built-in team's agent files were written once (D241); deleted ones stay deleted. */
   teamAgentsSeeded?: boolean;
   /** Which team agents were written (D245): one added to the team later is written once too. */
@@ -322,6 +327,16 @@ export class PersistenceService implements Disposable {
     return this.writeGlobal(patch).then(() => {});
   }
 
+  /** One of the views' small choices (`uiChoices`), as this window last knew it. */
+  uiChoice(name: string): string | undefined {
+    return this.global.uiChoices?.[name];
+  }
+
+  /** Keeps one of the views' small choices; the other windows' choices stay as they are. */
+  setUiChoice(name: string, value: string): void {
+    void this.saveGlobal((now) => ({ uiChoices: { ...now.uiChoices, [name]: value } }));
+  }
+
   /**
    * As `saveGlobal`, and says whether the file was written: false when the write failed (it is
    * only warned about; this window has the values until it next reads the file). For a caller that removes another copy
@@ -427,6 +442,15 @@ function sanitizeGlobal(data: Record<string, unknown>): GlobalState {
           Object.entries(data.chatsFolded as Record<string, unknown>)
             .filter((e): e is [string, boolean] => typeof e[1] === "boolean")
             .slice(-400),
+        ),
+      }),
+    ...(typeof data.uiChoices === "object" &&
+      data.uiChoices !== null &&
+      !Array.isArray(data.uiChoices) && {
+        uiChoices: Object.fromEntries(
+          Object.entries(data.uiChoices as Record<string, unknown>)
+            .filter((e): e is [string, string] => typeof e[1] === "string" && e[1].length <= 2000)
+            .slice(-200),
         ),
       }),
     ...(typeof data.agentDetails === "object" &&
