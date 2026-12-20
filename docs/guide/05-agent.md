@@ -395,7 +395,16 @@ Mentioning one of your agents (`@Plato`) brings it into the chat instead; see
 ### Attach files and images
 
 - **+ → Upload from computer…** attaches files from anywhere; you can also drag files onto the chat
-  (from the explorer or your system) and paste images. Up to 20 attachments per message.
+  (from the explorer or your system) and paste images or files. Up to 20 attachments per message.
+- **Any kind of file** can be attached: text and code go as text, pictures as pictures, and
+  everything else (a song, a video, a PDF, a document, an archive) by where it is. The agent is
+  told where the file came from, so "add this to the project" works: it copies the file in.
+- **Sound and video play in the chat**, under the cards, before and after you send. A file's
+  card opens it in the viewer for its kind.
+- **The chat keeps its own copy** of each file from outside the folder (up to 1 GB a file; a
+  larger one is used from where it is), so it still plays and can still be saved after the
+  original moved. The copies stay on this computer (sync doesn't carry them) and go when the
+  chat is deleted.
 - Long pastes become a card. A `.zip` becomes one card with its path, file list and text files.
 - Click a card to look at it: the viewer opens beside the chat, so you can keep typing. The
   download button next to a card's × **adds it to the project** (you pick the file name);
@@ -807,7 +816,8 @@ too, read from Claude Code's copy.
 | `hand_off_task` | Move the task it's in the middle of to a new chat that carries on, to answer you now. |
 | `search_chats` | Search this folder's other chats for earlier work or decisions. |
 | `read_guide` | Read this guide (its guide helper uses it to answer how-to questions). |
-| `chat_attachments` | Find files attached earlier in the chat. |
+| `chat_attachments` | Find files attached earlier in the chat, and where each is. |
+| `save_attachment` | Copy a file you attached (a song, a video, a document) into the project. |
 | `mcp__`*server*`__`*tool* | Tools from your MCP servers. |
 
 Calls that only read run together (up to 8 at once); edits and commands run one at a time, in

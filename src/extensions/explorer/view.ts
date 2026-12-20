@@ -736,7 +736,15 @@ export class ExplorerView implements Disposable {
       }),
     );
     try {
-      const watcher = await watchIpc.start((batch: WatchBatch) => void this.refresh(batch.dirs));
+      const watcher = await watchIpc.start((batch: WatchBatch) => {
+        void this.refresh(batch.dirs);
+        // A shown folder was itself removed, made or renamed (an agent's render wiping and
+        // making its output folder again, D485): the watcher's hold on it is on the folder that
+        // is gone, so the folders are given again and it takes hold of the new one.
+        const watched = new Set(this.watchedDirs(root, tree).map(pathKey));
+        if (batch.paths.some((p) => watched.has(pathKey(p))))
+          void watchIpc.setDirs(this.watchedDirs(root, tree)).catch(() => {});
+      });
       if (scope.isDisposed) return watcher.dispose();
       scope.add(watcher);
       await watchIpc.setDirs(this.watchedDirs(root, tree));

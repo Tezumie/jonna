@@ -257,6 +257,19 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
   cards and the image viewer offer Download… (`agent.saveAttachmentAs`, Rust save dialog) and Add to
   project…; the agent finds earlier attachments with the `chat_attachments` tool
   (`chatAttachmentsTool.ts`, D214).
+- **Any file** (D485): what isn't text, a picture or a zip is a `file` upload that goes by
+  where it is (`fileUpload`; sound, video and anything past 20 MB aren't read at all). Every
+  file from outside the folder gets a copy kept with the chat (`chatFilesIpc`, Rust
+  `agent/files.rs`: `<data>/agent/files/<chat>/<id>/<name>`, up to 1 GB, forgotten when its card
+  is removed, copied for a fork, removed with the chat, not synced). The message's note tells
+  the agent where the file came from and where the copy is (`uploadContext`); a sent
+  attachment keeps `path`, `size`, `kept`. `save_attachment` copies a kept file into the
+  project; `chat_attachments` lists the places. `view/mediaPlayers.ts`: sound and video play
+  under a message's cards and the composer's, through the media viewer's stream;
+  `agent.openAttachment` opens a file's card in its viewer. `uploads` in `ide://agent/session`.
+- **An external agent writing between turns** (D485, `acp.ts` `settleWhenQuiet`): what it
+  writes after a background command of its own finished is done once it is quiet for 2.5 s
+  (no turn's end marks it).
 - **UI**: `view/` (panel, items, composer; `turns.ts` + `work.ts`: each turn's work in one collapsed group, D104; `permissionCards.ts`: the permission and folder cards above the composer), `menus.ts` (mode, more, empty state), `view/modelPicker.ts` (the model picker: a rail of providers and agents with Favorites and Recent first, D227; `modelPicks.ts`, `agent.toggleFavoriteModel`, `agent.favoriteModels`, `agent.recentModels`), `view/brandMark.ts` (provider and agent logos).
 - **Layout** (D159): notes between steps show in the conversation; the steps between two notes
   collapse into their own group (`layoutTurn`).

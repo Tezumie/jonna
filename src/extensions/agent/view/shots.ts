@@ -19,7 +19,8 @@ export interface Shot {
 
 /** An `<img>` source for a shot's image (raw base64 PNG or already a data: URL). */
 export function imageSrc(image: string): string {
-  return image.startsWith("data:") ? image : `data:image/png;base64,${image}`;
+  // An address is one already: a picture shown from the file its chat keeps (D485).
+  return /^(data:|blob:)/i.test(image) ? image : `data:image/png;base64,${image}`;
 }
 
 /** The strip for `shots` (oldest first), or null with none. */
@@ -117,9 +118,12 @@ export type ViewerItem =
 /** An attachment as the download and "add to project" actions take it (D211). */
 export interface AttachmentData {
   name: string;
-  kind: "image" | "text";
-  /** Base64 PNG, an image data: URL, or the text. */
+  kind: "image" | "text" | "file";
+  /** Base64 PNG, an image data: URL, or the text; empty for a file. */
   data: string;
+  /** The copy its chat keeps (D485), and that chat: saved from there when there is one. */
+  kept?: string;
+  session?: string;
 }
 
 /**

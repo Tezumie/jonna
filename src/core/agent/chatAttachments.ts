@@ -13,7 +13,19 @@ export interface ChatAttachment {
   content: "image" | "preview" | "text" | "none";
   /** The full PNG (base64), a preview data: URL, or the text. */
   data?: string;
+  /** Where the file was on this computer when it was attached (D485). */
+  path?: string;
+  /** The copy the chat keeps (D485): `<id>/<name>` in the chat's files folder. */
+  kept?: string;
+  size?: number;
 }
+
+/** Where an attachment's file is, as the entries carry it. */
+const whereOf = (a: { path?: string; kept?: string; size?: number }) => ({
+  ...(a.path && { path: a.path }),
+  ...(a.kept && { kept: a.kept }),
+  ...(a.size !== undefined && { size: a.size }),
+});
 
 /** Every attachment of the chat's user messages, oldest first. */
 export function listChatAttachments(items: readonly Item[]): ChatAttachment[] {
@@ -36,6 +48,7 @@ export function listChatAttachments(items: readonly Item[]): ChatAttachment[] {
           kind: "image",
           content: full ? "image" : preview ? "preview" : "none",
           ...((full ?? preview) && { data: full ?? preview }),
+          ...whereOf(a),
         });
       } else {
         out.push({
@@ -45,6 +58,7 @@ export function listChatAttachments(items: readonly Item[]): ChatAttachment[] {
           kind: a.kind,
           content: a.text ? "text" : "none",
           ...(a.text && { data: a.text }),
+          ...whereOf(a),
         });
       }
     });

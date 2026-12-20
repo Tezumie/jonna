@@ -4,11 +4,20 @@
 
 export interface Upload {
   id: string;
-  kind: "image" | "text";
+  /** "file" (D485): any other file (a song, a video, a PDF…), carried by where it is. */
+  kind: "image" | "text" | "file";
   /** File name, or "Pasted text". */
   name: string;
-  /** Text content, or a base64 PNG for images. */
+  /** Text content, or a base64 PNG for images; empty for a "file". */
   data: string;
+  /** Where the file is on this computer, when it was picked or dropped from there (D485). */
+  path?: string;
+  /** Its size in bytes. */
+  size?: number;
+  /** The copy the chat keeps (D485): `<id>/<name>` in the chat's files folder. */
+  kept?: string;
+  /** Where that copy is on this computer. */
+  keptPath?: string;
   /** A big paste turned into a card. */
   pasted?: boolean;
   lines?: number;
@@ -28,6 +37,43 @@ export interface SentAttachment {
   pasted?: boolean;
   /** A "mention" chip saying the message came from a widget's sendPrompt (D334). */
   widget?: boolean;
+  /** Where the file was on this computer when it was attached (D485). */
+  path?: string;
+  size?: number;
+  /** The copy the chat keeps (D485): `<id>/<name>` in the chat's files folder. */
+  kept?: string;
+  /** An upload that isn't text or an image (D485): a "file" whose `name` isn't a project path. */
+  outside?: boolean;
+}
+
+const AUDIO_EXT = /\.(mp3|wav|wave|ogg|oga|m4a|m4b|aac|flac|opus|weba|aiff?|aifc|wma|amr|midi?)$/i;
+const VIDEO_EXT = /\.(mp4|webm|ogv|mov|m4v|mkv|avi|wmv|flv|mpe?g|3gp|3g2)$/i;
+
+/** Whether a file plays as sound or as video, by its name (the formats the media viewer opens). */
+export function mediaKind(name: string): "audio" | "video" | null {
+  return AUDIO_EXT.test(name) ? "audio" : VIDEO_EXT.test(name) ? "video" : null;
+}
+
+/** "3.4 MB". */
+export function fileSizeLabel(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+/** A file that goes by where it is (D485): its content isn't read into the message. */
+export function fileUpload(name: string, size: number, path?: string): Upload {
+  return { id: nextId(), kind: "file", name, data: "", size, ...(path && { path }) };
+}
+
+/** Where an upload's file is, in words for the agent ("" when nowhere is known). */
+export function uploadWhere(u: Pick<Upload, "path" | "keptPath">): string {
+  if (u.path && u.keptPath)
+    return `It was attached from ${u.path} on this computer; this chat keeps its own copy at ${u.keptPath} (use the copy if the original has moved).`;
+  if (u.path) return `It is at ${u.path} on this computer.`;
+  if (u.keptPath) return `This chat keeps it at ${u.keptPath} on this computer.`;
+  return "";
 }
 
 /** Text a sent attachment keeps for the viewer (saved with the chat). */
@@ -111,25 +157,53 @@ export function previewOf(text: string, n = 300): string {
   return out.join("\n").slice(0, n);
 }
 
-/** The context an upload sends with the message (images go as images instead). */
-export function uploadContext(u: Upload): string | null {
-  if (u.kind !== "text") return null;
+/**
+ * The context an upload sends with the message (images go as images instead). `saveTool`: the
+ * agent has save_attachment (the IDE's own agent), so a file's note names it.
+ */
+export function uploadContext(u: Upload, saveTool = false): string | null {
+  const where = uploadWhere(u);
+  if (u.kind === "image")
+    // The picture itself goes as a picture; this says where its file is (D485).
+    return where ? `Attached image ${u.name}. ${where}` : null;
+  if (u.kind === "file") {
+    const media = mediaKind(u.name);
+    const what = [media ?? "", u.size !== undefined ? fileSizeLabel(u.size) : ""]
+      .filter(Boolean)
+      .join(", ");
+    const use = !where
+      ? "Its location isn't known: ask the user to put it in the project."
+      : saveTool && u.kept
+        ? "To use it in the project, copy it in with save_attachment (chat_attachments gives its id)."
+        : "To use it in the project, copy it from there.";
+    return `Attached file ${u.name}${what ? ` (${what})` : ""}. It isn't text, so its content isn't included here. ${where} ${use}`.replace(
+      /\s+/g,
+      " ",
+    );
+  }
   const fence = "`".repeat(Math.max(3, ...(u.data.match(/`+/g) ?? []).map((m) => m.length + 1)));
   const head = u.pasted ? "Pasted text" : `Attached file ${u.name}`;
-  return `${head}${u.truncated ? " (truncated)" : ""}:\n${fence}\n${u.data}\n${fence}`;
+  const from = !u.pasted && u.path ? ` (from ${u.path})` : "";
+  return `${head}${from}${u.truncated ? " (truncated)" : ""}:\n${fence}\n${u.data}\n${fence}`;
 }
 
 export function sentAttachment(u: Upload): SentAttachment {
-  return u.kind === "image"
-    ? { kind: "image", name: u.name }
-    : {
-        kind: "text",
-        name: u.name,
-        preview: previewOf(u.data, 300),
-        text: viewText(u.data),
-        ...(u.lines && { lines: u.lines }),
-        ...(u.pasted && { pasted: true }),
-      };
+  const from = {
+    ...(u.path && { path: u.path }),
+    ...(u.size !== undefined && { size: u.size }),
+    ...(u.kept && { kept: u.kept }),
+  };
+  if (u.kind === "image") return { kind: "image", name: u.name, ...from };
+  if (u.kind === "file") return { kind: "file", name: u.name, outside: true, ...from };
+  return {
+    kind: "text",
+    name: u.name,
+    preview: previewOf(u.data, 300),
+    text: viewText(u.data),
+    ...(u.lines && { lines: u.lines }),
+    ...(u.pasted && { pasted: true }),
+    ...from,
+  };
 }
 
 /** The card's badge: "PASTED", "PNG", "TS", "FILE". */
@@ -149,18 +223,19 @@ export function uploadFileName(upload: Pick<Upload, "kind" | "name" | "data" | "
     // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters aren't allowed in Windows file names.
     ?.replace(/[<>:"|?*\u0000-\u001f]/g, "")
     .trim();
-  const fallback = upload.kind === "image" ? "image" : "pasted";
+  const fallback = upload.kind === "image" ? "image" : upload.kind === "file" ? "file" : "pasted";
   const name = base && base !== "." && base !== ".." ? base : fallback;
-  if (/\.[A-Za-z0-9]{1,8}$/.test(name)) return name;
+  if (/\.[A-Za-z0-9]{1,8}$/.test(name) || upload.kind === "file") return name;
   if (upload.kind === "text") return `${name}.txt`;
   const mime = /^data:image\/([a-z0-9.+-]+);/i.exec(upload.data)?.[1]?.toLowerCase();
   const ext = mime === "jpeg" ? "jpg" : mime === "svg+xml" ? "svg" : (mime ?? "png");
   return `${name}.${ext}`;
 }
 
-/** An upload's bytes: an image's base64 (or data URL) decoded, text as UTF-8. */
+/** An upload's bytes: an image's base64 (or data URL) decoded, text as UTF-8 (a "file" has
+ * none here: its bytes stay on disk). */
 export function uploadBytes(upload: Pick<Upload, "kind" | "data">): Uint8Array {
-  if (upload.kind === "text") return new TextEncoder().encode(upload.data);
+  if (upload.kind !== "image") return new TextEncoder().encode(upload.data);
   const b64 = upload.data.startsWith("data:")
     ? upload.data.slice(upload.data.indexOf(",") + 1)
     : upload.data;

@@ -3,6 +3,23 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.26
+
+Any file in a chat.
+
+- **Attach anything.** Songs, videos, PDFs, documents, archives: a chat takes every kind of
+  file now, not only text and pictures. Drag it in, paste it, or use **Upload from computer…**
+- **The agent knows where it came from**, so you can say "add this to the project" and it
+  copies the file in.
+- **Play it in the chat.** Sound and video play right under the message, before and after you
+  send it. Click a file's card to open it in the viewer for its kind.
+- **The chat keeps its own copy** of what you attach (up to 1 GB a file), so it still plays
+  and can still be saved after the original was moved or deleted.
+- Fixed: files a program made in a folder shown in the Explorer (a rendered video, say)
+  sometimes didn't appear until you chose Refresh.
+- Fixed: an answer could keep its blinking cursor when an agent went on by itself after a
+  background command finished.
+
 ## 0.1.25
 
 - **The floating window** opens a little narrower, has the same soft edge as the panels, and

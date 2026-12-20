@@ -144,6 +144,11 @@ D208: `scratch.rs` — a chat's private folder with no folder open (`agent/scrat
 `agent_scratch_dir`; removed with the chat): an external agent's process (`lsp_start`) and
 commands (`exec_run`) may run there, and its file requests go through `agent_scratch_read` /
 `_write`, confined to that one folder (`fs::resolve_under`, the workspace's own rule).
+D485: `files.rs` — files attached to a chat, kept beside it (`agent/files/<chat>/<id>/<name>`,
+up to 1 GB each; `agent_file_keep` copies a dropped / picked file, `agent_file_put` takes a
+pasted one's bytes, `_path`, `_forget`, `agent_files_copy` for a fork, `_to_project`,
+`_export`; removed with the chat). `in_chat_files` lets the window read exactly those files
+(played, opened in a viewer), nothing else of app data.
 D233: `reports.rs` keeps helper reports waiting for a chat (`agent/pending-reports/<helper>.json`,
 `agent_report_put` / `_list` / `_claim`: a claim renames the file first, so exactly one window of
 all takes it); `render.rs` loads a documentation page that needs JavaScript in a hidden incognito
@@ -828,6 +833,9 @@ What the file viewers can't do in the page (D472; commands in `ipc/viewers.rs`):
 
 `notify` + `notify-debouncer-full` (150 ms). Watches only the directories the explorer asks for
 (non-recursive) and sends `{ dirs, paths }` batches over a Channel. See decision D21.
+D485: a batch that only says changes came too fast to list names every watched folder
+(`batch_of`), and a watched folder that was itself removed, made or renamed is marked stale
+and watched again at the next `set_dirs` (the old watch is on the folder that is gone).
 
 ## Single files
 

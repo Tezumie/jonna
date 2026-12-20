@@ -1,0 +1,54 @@
+// D485: the Explorer keeps up with a folder that is shown open while a program removes it and
+// makes it again (a render wiping its output folder): files made in the new folder afterwards
+// appear without a manual refresh.
+{
+  "name": "explorer-watch-d485",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "mkdir render-out && echo a > render-out/first.txt && echo made",
+        "timeoutMs": 10000
+      },
+      "expect": { "output": { "$contains": "made" } },
+      "timeoutMs": 20000
+    },
+    { "run": "explorer.reveal", "input": { "path": "render-out/first.txt" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": "[data-path$='first.txt']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    // The folder is removed and made again at once, then written to a little later.
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "rm -rf render-out && mkdir render-out && echo b > render-out/second.txt && echo again",
+        "timeoutMs": 10000
+      },
+      "expect": { "output": { "$contains": "again" } },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": "[data-path$='second.txt']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 6000
+    },
+    { "wait": 1200 },
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "echo c > render-out/later.mp4 && echo later", "timeoutMs": 10000 },
+      "expect": { "output": { "$contains": "later" } },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": "[data-path$='later.mp4']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 6000
+    }
+  ]
+}

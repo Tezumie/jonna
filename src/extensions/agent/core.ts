@@ -772,7 +772,7 @@ export function activateAgentCore(
     sub.add(
       state.register("ide://agent/session", {
         description:
-          "The active agent session: its conversation (user messages, answers, tool calls with status and summaries, summaries of compacted parts), its plan, the latest turn's wrap-up (recap, ask, buttons), its chapters and proposed tasks, context usage, pending changes, permission requests, the ask_user questions waiting for answers and the latest review findings.",
+          "The active agent session: its conversation (user messages, answers, tool calls with status and summaries, summaries of compacted parts; a user message's `attachments` say where each file came from and name the copy the chat keeps, D485), `uploads` (what is attached to the next message), its plan, the latest turn's wrap-up (recap, ask, buttons), its chapters and proposed tasks, context usage, pending changes, permission requests, the ask_user questions waiting for answers and the latest review findings.",
         get: ({ budget }) => {
           const s = sessions.find(undefined);
           if (!s) return null;
@@ -826,6 +826,19 @@ export function activateAgentCore(
                     }
                   : i,
             ),
+            // What's attached to the next message (D131), without its content: a file's place
+            // on this computer and the copy the chat keeps (D485).
+            ...(s.uploads.peek().length && {
+              uploads: s.uploads.peek().map((u) => ({
+                id: u.id,
+                kind: u.kind,
+                name: u.name,
+                ...(u.size !== undefined && { size: u.size }),
+                ...(u.path && { path: u.path }),
+                ...(u.kept && { kept: u.kept }),
+                ...(u.keptPath && { keptPath: u.keptPath }),
+              })),
+            }),
             pending: s.changeset.files
               .peek()
               .map((f) => ({ path: f.path, ...s.changeset.stat(f) })),

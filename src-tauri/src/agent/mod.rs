@@ -3,6 +3,7 @@
 //! applied (`agent/checkpoints/<session>/<turn>.json`), for one-click restore.
 
 pub mod docs;
+pub mod files;
 #[cfg(feature = "desktop")]
 pub mod render;
 pub mod reports;
@@ -154,6 +155,8 @@ pub fn delete_session(data: &Path, id: &str) -> Result<()> {
     let _ = std::fs::remove_dir_all(data.join("agent").join("checkpoints").join(id));
     // Its images (D381).
     let _ = std::fs::remove_dir_all(media_dir(data, id));
+    // The files attached to it (D485).
+    let _ = files::remove(data, id);
     // Its private folder, when it ran with no folder open (D208).
     let _ = scratch::remove(data, id);
     Ok(())

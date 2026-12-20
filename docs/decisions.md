@@ -78,6 +78,7 @@ unless noted.
 | · Plan limits on a Usage page laid out again, tokens first; the Context card's two settings, a Connectors card, details per chat; sites inside the tab by default | D482 |
 | · A floating window for pages and any tab; provider rows with one button and a menu; menus without icons | D483 |
 | · The floating window after a day's use; a setting put in settings.json; an external agent's own connectors | D484 |
+| · Any file attaches to a chat, kept with it and played in it; the Explorer keeps up with a folder made again; an agent writing between turns | D485 |
 
 ## Seeded from PLAN §19
 
@@ -17535,3 +17536,63 @@ From the owner's use of 0.1.24.
 
 **Not seen:** the minimize fix and an external agent's connector in a script (no script can
 minimize the window, and the mock agent doesn't name its tools).
+
+## D485 — Any file attaches to a chat, kept with it and played in it; two things an agent's work showed
+
+The owner attached an mp3 and was told only images, zips and text can be attached. Three asks:
+every kind of file the IDE opens, the agent knowing where a file came from (to bring it into
+the project when the talk goes there), and the chat keeping and playing what was attached.
+
+- **A third kind of upload, "file"** (`core/agent/attachments.ts`): what isn't text, a picture
+  or a zip, and what couldn't be read as what its name says. It goes by where it is: its bytes
+  are never read into the page. Sound and video (by name, the media viewer's formats) and
+  anything past 20 MB go this way without being read at all; nothing is refused for its kind
+  any more. Pasted files (the page has their bytes, not their place) may be 200 MB.
+- **A copy kept with the chat** (`src-tauri/src/agent/files.rs`): every file from outside the
+  folder is copied to `<data>/agent/files/<chat>/<id>/<name>` when it is attached (Rust copies
+  a dropped or picked file itself; a pasted one is sent as a raw body), under its own name, so
+  players and viewers go by its extension. Up to 1 GB a file; a larger one is used from where
+  it is (and joins the files opened from outside the folder for the run). Pictures and text
+  files get one too, so a picture can be had as it was, not only as the resized PNG the model
+  sees. Removing a card before sending forgets its copy, a fork gets its own copies, deleting
+  the chat removes them. These are read through the window's file scope (a file exactly three
+  levels down, nothing else of app data). Not synced: sync carries chats' pictures, and a video
+  per chat is not what an account's storage is for.
+- **The agent is told both places**: a file's note says what it is (audio, 3.4 MB), that its
+  content isn't included, where it was attached from and where the chat's copy is. Pictures and
+  text files from disk say where they came from too. The IDE's own agent has `save_attachment`
+  (the copy into the project, at a path, never over a file) and `chat_attachments` lists each
+  file's places; an external agent has the paths and its own file tools. A sound or video file
+  of the project attached as context was read whole and sent as text before: it is named with
+  its kind and size now, as is any project file whose start holds a NUL byte.
+- **Players in the chat** (`view/mediaPlayers.ts`): sound and video attached to a message play
+  under its cards, and under the composer's cards before sending, from the chat's copy (or the
+  project file), through the media viewer's stream (D472), so size doesn't matter. A file card
+  opens the file in the IDE's viewer for its kind (`agent.openAttachment`); Download and Add to
+  project use the copy. A picture whose preview was dropped (a chat keeps the newest 40) shows
+  from its copy.
+- `uploads` in `ide://agent/session` (it was named in a command's description and never there).
+
+Two things the owner saw while an external agent worked, fixed in the same batch:
+
+- **The Explorer missed a rendered video** until Refresh was chosen. Two holes in `watch/`:
+  a batch that says "changes came too fast to list" (Windows' buffer filling up while a render
+  writes) has no paths, and a batch with no paths was dropped; it now lists every watched
+  folder again. And a watched folder that is removed and made again under the same name kept a
+  watch on the folder that was gone, so nothing in the new one was ever reported: such a folder
+  is marked, the Explorer gives its folders again when a batch names one of them, and the
+  watcher takes hold of the new folder. The second is reproduced by `explorer-watch-d485` (it
+  fails on the build before the fix).
+- **A writing cursor that never stopped.** Claude Code went on by itself when a background
+  command of its finished, between turns. A turn's end is what marks an answer done, and there
+  was no turn: the answer kept its cursor. What an external agent writes between turns is done
+  once it has said nothing for 2.5 s.
+
+**Checked:** unit tests (`attachments`, `chatAttachments`, Rust `agent::files`, `watch`),
+`chat-files-d485` (a sound file from outside, its original deleted before sending: still played,
+opened, added to the project and saved), `explorer-watch-d485`, `attachments-m7-6`.
+
+**Not seen:** a real drag from the system's file manager and a paste of a file (scripts attach
+by path), a video's player, the 1 GB limit, the overflow batch in a real window (its handling is
+unit-tested) and the writing cursor with a real agent (no script has an agent that writes
+between turns).

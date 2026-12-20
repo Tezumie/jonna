@@ -1,0 +1,224 @@
+// D485: any file can be attached to a chat. A sound file from outside the folder is attached by
+// where it is, a copy is kept with the chat, the agent is told both places, the chat plays it
+// (before and after sending, and after the original is deleted), and the copy can be opened and
+// added to the project. A sound file in the project plays from its card too.
+{
+  "name": "chat-files-d485",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    { "run": "layout.focusAgent" },
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "node ../setup/tone-wav.mjs ../outside-song.wav 2 && node ../setup/tone-wav.mjs inside.wav 1",
+        "timeoutMs": 20000
+      },
+      "expect": { "output": { "$contains": "wrote inside.wav" } },
+      "timeoutMs": 30000
+    },
+
+    // ---- A sound file from outside the folder: a file card, a player, a kept copy ----
+    {
+      "run": "agent.attachFiles",
+      "input": { "paths": ["../outside-song.wav"] },
+      "expect": { "files": 1 }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "uploads": [
+          {
+            "kind": "file",
+            "name": "outside-song.wav",
+            "size": { "$gte": 60000 },
+            "path": { "$contains": "outside-song.wav" },
+            "kept": { "$contains": "/outside-song.wav" },
+            "keptPath": { "$contains": "files" }
+          }
+        ]
+      },
+      "save": "before"
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-attachments .agent-card .agent-card-glyph" },
+      "expect": { "$length": 1 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-attachments-media audio.agent-media-player[src]" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true } },
+
+    // The original goes away before the message is sent: the chat has its own copy.
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "rm ../outside-song.wav && echo gone", "timeoutMs": 10000 },
+      "expect": { "output": { "$contains": "gone" } },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "Just answer: did you get my song?", "wait": true },
+      "timeoutMs": 30000
+    },
+    // The message says where the file came from and where the chat's copy is.
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "items": {
+          "$contains": "keeps its own copy at"
+        }
+      }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "save_attachment" } }
+    },
+    // The sent message plays it: a player with an address, and no "can't be played" note.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-user-wrap .agent-media audio.agent-media-player[src]" },
+      "expect": [{ "display": "block" }],
+      "timeoutMs": 5000
+    },
+    { "wait": 1500 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-user-wrap .agent-media .agent-media-note" },
+      "expect": [{ "display": "none" }]
+    },
+    { "run": "workbench.screenshot", "input": { "save": true } },
+
+    // ---- The copy: into the project, saved elsewhere, opened in the media viewer ----
+    {
+      "run": "agent.addAttachmentToProject",
+      "input": {
+        "attachment": {
+          "name": "outside-song.wav",
+          "kind": "file",
+          "data": "",
+          "kept": "${before.uploads.0.kept}"
+        },
+        "path": "music/from-chat.wav"
+      },
+      "expect": { "path": { "$contains": "from-chat.wav" } }
+    },
+    { "state": "ide://workspace", "save": "ws" },
+    {
+      "run": "agent.saveAttachmentAs",
+      "input": {
+        "attachment": {
+          "name": "outside-song.wav",
+          "kind": "file",
+          "data": "",
+          "kept": "${before.uploads.0.kept}"
+        },
+        "path": "${ws.root}/../saved-song.wav"
+      },
+      "expect": { "path": { "$contains": "saved-song.wav" } }
+    },
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "wc -c < music/from-chat.wav && wc -c < ../saved-song.wav && rm ../saved-song.wav",
+        "timeoutMs": 10000
+      },
+      "expect": { "output": { "$contains": "64044" } },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-sent-cards .agent-card[data-kind='file']" }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".media-view audio.media-player" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 6000
+    },
+
+    // ---- A sound file in the project: named as what it is, played from its card ----
+    { "run": "agent.addContext", "input": { "paths": ["inside.wav"] } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-attachments-media audio.agent-media-player[src]" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "Just answer: and this one?", "wait": true },
+      "timeoutMs": 30000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "items": { "$contains": "Attached file inside.wav (audio, 31.3 KB). It isn't text" }
+      }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-user-wrap .agent-media audio.agent-media-player[src]",
+        "limit": 5
+      },
+      "expect": { "$length": 2 },
+      "timeoutMs": 5000
+    },
+
+    // ---- A binary file with no viewer of its own, and a text file from outside ----
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "printf 'BIN\\000\\001\\002data' > ../outside.dat && printf 'outside notes\\n' > ../outside-notes.txt && echo made",
+        "timeoutMs": 10000
+      },
+      "expect": { "output": { "$contains": "made" } },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.attachFiles",
+      "input": { "paths": ["../outside.dat", "../outside-notes.txt"] },
+      "expect": { "files": 2 }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "uploads": [
+          { "kind": "file", "name": "outside.dat", "kept": { "$exists": true } },
+          {
+            "kind": "text",
+            "name": "outside-notes.txt",
+            "path": { "$contains": "outside-notes.txt" }
+          }
+        ]
+      }
+    },
+    // Removing a card forgets its copy.
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-attachments .agent-card [aria-label='Remove outside.dat']" }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "uploads": { "$length": 1 } },
+      "timeoutMs": 3000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "Just answer: notes?", "wait": true },
+      "timeoutMs": 30000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "Attached file outside-notes.txt (from " } }
+    }
+  ]
+}

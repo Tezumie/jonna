@@ -50,3 +50,34 @@ test("the history note appears only when the images are gone", () => {
   );
   assert.equal(missingImagesNote(user({})), null);
 });
+
+test("files carry where they are (D485)", () => {
+  const list = listChatAttachments([
+    user({
+      attachments: [
+        {
+          kind: "file",
+          name: "song.mp3",
+          outside: true,
+          path: "D:\\music\\song.mp3",
+          kept: "k1/song.mp3",
+          size: 10,
+        },
+        { kind: "image", name: "a.png", kept: "k2/a.png" },
+      ],
+      previews: ["data:x"],
+    }),
+  ]);
+  assert.deepEqual(list[0], {
+    id: "m1-1",
+    message: 1,
+    name: "song.mp3",
+    kind: "file",
+    content: "none",
+    path: "D:\\music\\song.mp3",
+    kept: "k1/song.mp3",
+    size: 10,
+  });
+  assert.equal(list[1]?.kept, "k2/a.png");
+  assert.equal(list[1]?.content, "preview");
+});

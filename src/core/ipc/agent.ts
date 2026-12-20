@@ -1,7 +1,7 @@
 // The agent's native services: model providers (chat, models, API keys) and app-data storage of
 // sessions and checkpoints.
 import { type Disposable, toDisposable } from "../lifecycle/index";
-import type { WatchBatch } from "./fs";
+import { fsChanges, type WatchBatch } from "./fs";
 import { Channel, call } from "./invoke";
 
 // Model providers (Rust: src-tauri/src/ai). Chat streams normalized events over a Channel; API keys
@@ -502,6 +502,49 @@ export const attachIpc = {
         ...(testPath && { "x-test-path": encodeURIComponent(testPath) }),
       },
     }),
+};
+
+/** What a chat kept of an attached file (D485). */
+export interface KeptFile {
+  /** `<id>/<name>` in the chat's files folder; null when the file was too big to copy. */
+  key: string | null;
+  /** Where the file is now: the copy, or the original when there is no copy. */
+  path: string;
+  size: number;
+}
+
+// Files attached to a chat, kept beside it (D485; Rust: src-tauri/src/agent/files.rs).
+export const chatFilesIpc = {
+  /** Copies dropped / picked file `index` into the chat (not read into the page). */
+  keep: (chat: string, id: string, index: number): Promise<KeptFile> =>
+    call<KeptFile>("agent_file_keep", { chat, id, index }),
+  /** Keeps bytes the page holds (a pasted file). */
+  put: (chat: string, id: string, name: string, bytes: Uint8Array): Promise<KeptFile> =>
+    call<KeptFile>("agent_file_put", bytes, {
+      headers: {
+        "x-chat": encodeURIComponent(chat),
+        "x-id": encodeURIComponent(id),
+        "x-name": encodeURIComponent(name),
+      },
+    }),
+  /** Where a kept file is, null when it's gone. */
+  path: (chat: string, key: string): Promise<string | null> =>
+    call<string | null>("agent_file_path", { chat, key }),
+  /** Forgets a kept file whose card was removed before sending (`id`: the key's first part). */
+  forget: (chat: string, id: string): Promise<void> =>
+    call<void>("agent_file_forget", { chat, id }),
+  /** A fork's own copies. */
+  copyAll: (from: string, to: string): Promise<void> =>
+    call<void>("agent_files_copy", { from, to }),
+  /** Copies a kept file into the open folder at `dest` (absolute; must not exist). */
+  toProject: (chat: string, key: string, dest: string): Promise<string> =>
+    call<string>("agent_file_to_project", { chat, key, dest }).then((path) => {
+      fsChanges.fire([dest, path]);
+      return path;
+    }),
+  /** Saves a kept file where the user picks (debug builds: `testPath`); null if cancelled. */
+  export: (chat: string, key: string, testPath?: string): Promise<string | null> =>
+    call<string | null>("agent_file_export", { chat, key, testPath: testPath ?? null }),
 };
 
 // The user's own agent skills (D206): `~/<dataFolderName>/skills/<name>` folders. They're read

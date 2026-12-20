@@ -4816,3 +4816,21 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
    line `"workbench.floatingWindow.views": [...]` with the default list in it.
 4. A chat with Claude Code that has a connector of its own (Suno): ask it something that uses
    it. The chat's details show Connectors with that server; hovering says it is the agent's own.
+
+## D485 — Any file in a chat, the Explorer and a folder made again, the writing cursor
+
+1. Drag an mp3 from the desktop onto a chat: a card with its size, and a player under the
+   cards. Play it. Send it with "add this to the project": the agent names where it came from
+   and copies it in.
+2. Delete the mp3 from the desktop, restart the IDE, open the chat: the player still plays, the
+   card opens the media viewer, Download and Add to project still work.
+3. The same with a video, a PDF and a .docx: none is refused; the card opens each in its viewer.
+4. Copy a file in the system's file manager and paste it into the chat: attached.
+5. Attach a sound file that is in the project (Add file to chat): a player; the agent is told
+   it is audio, not sent its bytes.
+6. Remove a card before sending, delete a chat: their copies are gone from
+   `<app data>/agent/files`.
+7. With a folder open in the Explorer, run something that removes and remakes it and then
+   writes files into it (a render's output folder): the files appear without Refresh.
+8. A chat with Claude Code: start a long command in the background and wait. When it reports
+   by itself, the answer's cursor stops blinking a moment after the last word.

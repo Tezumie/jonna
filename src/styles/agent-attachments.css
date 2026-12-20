@@ -212,4 +212,68 @@
   .agent-card-remove:focus-visible {
     opacity: 1;
   }
+  /* A file that isn't text or a picture (D485): what it is, where a text shows its start. */
+  .agent-card-glyph {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    padding-top: var(--space-2);
+    color: var(--fg-subtle);
+  }
+  .agent-card-glyph .icon {
+    width: 24px;
+    height: 24px;
+  }
+  /* Players for attached sound and video (D485): under a sent message's cards, and under the
+     composer's cards before it is sent. As wide as the chat allows, never wider. */
+  .agent-media-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: min(100%, 420px);
+    margin-bottom: var(--space-2);
+  }
+  .agent-attachments-media {
+    padding: 0 2px;
+  }
+  .agent-attachments-media[hidden],
+  .agent-media[hidden] {
+    display: none;
+  }
+  .agent-media {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-raised);
+  }
+  .agent-media-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--fg-default);
+  }
+  .agent-media-player {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  audio.agent-media-player {
+    height: 36px;
+  }
+  video.agent-media-player {
+    max-height: 240px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-sunken);
+  }
+  .agent-media-note {
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+  }
 }

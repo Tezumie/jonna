@@ -1,6 +1,6 @@
 // Attachment cards (D131): images as thumbnails, files and big pastes as a text preview with a
 // type badge and line count. Above the message box (removable) and above sent messages.
-import { badgeOf, previewOf } from "../../../core/agent/attachments";
+import { badgeOf, fileSizeLabel, mediaKind, previewOf } from "../../../core/agent/attachments";
 import { h } from "../../../core/dom/index";
 import { type IconName, icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
@@ -17,6 +17,10 @@ export interface CardData {
   image?: string;
   /** Mentions: their icon. */
   icon?: IconName;
+  /** Bytes, for a file that isn't text (D485): shown where a text shows its lines. */
+  size?: number;
+  /** What a click does when the viewer has nothing to show (a file opens in its own viewer). */
+  run?: () => void;
 }
 
 /**
@@ -98,7 +102,22 @@ export function attachmentCard(
   }
   const isImage = a.kind === "image";
   const lines = a.lines ?? 0;
-  const meta = !isImage && !a.pasted && lines ? `${lines} line${lines === 1 ? "" : "s"}` : "";
+  const meta =
+    !isImage && !a.pasted && lines
+      ? `${lines} line${lines === 1 ? "" : "s"}`
+      : !isImage && a.size !== undefined
+        ? fileSizeLabel(a.size)
+        : "";
+  // A file with no text to preview shows what it is instead (D485).
+  const media = !isImage && !a.preview ? mediaKind(a.name) : null;
+  const glyph: IconName | null =
+    isImage || a.preview || a.size === undefined
+      ? null
+      : media === "audio"
+        ? "file-audio"
+        : media === "video"
+          ? "file-video"
+          : "file";
   const preview = !isImage && a.preview ? previewOf(a.preview, 300) : "";
   const shortName = a.name.split(/[\\/]/).pop() ?? a.name;
   const card = h(
@@ -121,6 +140,7 @@ export function attachmentCard(
       ? h("div", { class: "agent-card-actions" }, download, save, remove)
       : null,
     preview ? h("div", { class: "agent-card-preview" }, preview) : null,
+    glyph ? h("div", { class: "agent-card-glyph" }, icon(glyph)) : null,
     h(
       "div",
       { class: "agent-card-foot" },
@@ -189,7 +209,7 @@ export function openableCards(
     return attachmentCard(
       a,
       onRemove ? () => onRemove(i) : undefined,
-      at >= 0 ? () => open(shown, at) : undefined,
+      at >= 0 ? () => open(shown, at) : a.run,
       onSave ? () => onSave(i) : undefined,
       onDownload ? () => onDownload(i) : undefined,
     );

@@ -731,6 +731,163 @@ pub async fn dropped_read(
     Ok(tauri::ipc::Response::new(std::fs::read(&path)?))
 }
 
+/// Keeps a copy of one of the dropped / picked files with a chat (D485). A file too big to copy
+/// stays where it is, and may be played and opened from there for this run.
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub async fn agent_file_keep(
+    state: State<'_, AppState>,
+    chat: String,
+    id: String,
+    index: usize,
+) -> Result<agent::files::Kept> {
+    let path = state
+        .dropped
+        .lock()
+        .map_err(|_| crate::error::Error::Invalid("lock poisoned".into()))?
+        .get(index)
+        .cloned()
+        .ok_or_else(|| crate::error::Error::Invalid(format!("no dropped file #{index}")))?;
+    let data = state.dirs.data.clone();
+    let source = path.clone();
+    let kept =
+        tokio::task::spawn_blocking(move || agent::files::keep_copy(&data, &chat, &id, &source))
+            .await
+            .map_err(|e| crate::error::Error::Invalid(e.to_string()))??;
+    if kept.key.is_none() {
+        // The user chose this file: it joins the files opened from outside the folder.
+        let _ = state.workspace.allow_file(&path.to_string_lossy());
+    }
+    Ok(kept)
+}
+
+/// Keeps a file the page holds (pasted into the chat) with the chat: the bytes are the raw body,
+/// `x-chat`, `x-id` and `x-name` say whose and what it's called.
+#[tauri::command]
+pub async fn agent_file_put(
+    state: State<'_, AppState>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<agent::files::Kept> {
+    let header = |name: &str| -> Result<String> {
+        request
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(crate::ipc::fs::percent_decode)
+            .transpose()?
+            .ok_or_else(|| crate::error::Error::Invalid(format!("missing {name}")))
+    };
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(crate::error::Error::Invalid(
+            "expected a raw byte body".into(),
+        ));
+    };
+    agent::files::keep_bytes(
+        &state.dirs.data,
+        &header("x-chat")?,
+        &header("x-id")?,
+        &header("x-name")?,
+        bytes,
+    )
+}
+
+/// Where a chat's kept file is, or null when it is gone.
+#[tauri::command]
+pub async fn agent_file_path(
+    state: State<'_, AppState>,
+    chat: String,
+    key: String,
+) -> Result<Option<String>> {
+    Ok(agent::files::path_of(&state.dirs.data, &chat, &key)?
+        .map(|p| p.to_string_lossy().into_owned()))
+}
+
+/// Forgets a kept file whose card was removed before its message was sent.
+#[tauri::command]
+pub async fn agent_file_forget(state: State<'_, AppState>, chat: String, id: String) -> Result<()> {
+    agent::files::forget(&state.dirs.data, &chat, &id)
+}
+
+/// A fork's own copies of the files its chat kept.
+#[tauri::command]
+pub async fn agent_files_copy(state: State<'_, AppState>, from: String, to: String) -> Result<()> {
+    let data = state.dirs.data.clone();
+    tokio::task::spawn_blocking(move || agent::files::copy_all(&data, &from, &to))
+        .await
+        .map_err(|e| crate::error::Error::Invalid(e.to_string()))?
+}
+
+/// Copies a chat's kept file into the open folder, at `dest` (which must not exist).
+#[tauri::command]
+pub async fn agent_file_to_project(
+    state: State<'_, AppState>,
+    chat: String,
+    key: String,
+    dest: String,
+) -> Result<String> {
+    if crate::remote::is_remote_path(&dest) {
+        return Err(crate::ipc::fs::not_in_remote_window(
+            "Adding a kept file to the project",
+        ));
+    }
+    let target = state.workspace.resolve(&dest)?;
+    let data = state.dirs.data.clone();
+    let out = target.clone();
+    tokio::task::spawn_blocking(move || agent::files::copy_out(&data, &chat, &key, &out))
+        .await
+        .map_err(|e| crate::error::Error::Invalid(e.to_string()))??;
+    Ok(target.to_string_lossy().into_owned())
+}
+
+/// Saves a chat's kept file where the user picks in the system dialog (debug builds: `test_path`
+/// for UI tests). The saved path, or None if cancelled.
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub async fn agent_file_export(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    chat: String,
+    key: String,
+    test_path: Option<String>,
+) -> Result<Option<String>> {
+    use tauri_plugin_dialog::DialogExt;
+    let name = key.rsplit('/').next().unwrap_or("file").to_string();
+    let target =
+        match test_path.filter(|_| cfg!(debug_assertions)) {
+            Some(p) => Some(std::path::PathBuf::from(p)),
+            None => {
+                let picked = tauri::async_runtime::spawn_blocking(move || {
+                    app.dialog()
+                        .file()
+                        .set_title("Save attachment")
+                        .set_file_name(name)
+                        .blocking_save_file()
+                })
+                .await
+                .map_err(|e| crate::error::Error::Invalid(e.to_string()))?;
+                match picked {
+                    Some(p) => Some(p.into_path().map_err(|e| {
+                        crate::error::Error::Invalid(format!("not a file path: {e}"))
+                    })?),
+                    None => None,
+                }
+            }
+        };
+    let Some(target) = target else {
+        return Ok(None);
+    };
+    // The dialog asked before replacing a file: the old one makes way.
+    if target.is_file() {
+        std::fs::remove_file(&target)?;
+    }
+    let data = state.dirs.data.clone();
+    let out = target.clone();
+    tokio::task::spawn_blocking(move || agent::files::copy_out(&data, &chat, &key, &out))
+        .await
+        .map_err(|e| crate::error::Error::Invalid(e.to_string()))??;
+    Ok(Some(target.to_string_lossy().into_owned()))
+}
+
 /// A monitor's WebSocket (D328): its frames stream to `on_event` until it closes or
 /// `lifetime_ms` passes. The monitor tool asked the user before this.
 #[tauri::command]

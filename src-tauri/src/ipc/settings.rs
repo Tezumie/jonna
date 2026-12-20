@@ -92,6 +92,14 @@ fn resolve(state: &AppState, path: &str, with_claude: bool) -> Result<PathBuf> {
                         crate::ipc::skills::write_path(state, &requested)
                     }
                 })
+                // Files attached to chats (D485), read: played, opened in a viewer.
+                .or_else(|| {
+                    if with_claude {
+                        crate::agent::files::in_chat_files(&state.dirs.data, &requested)
+                    } else {
+                        None
+                    }
+                })
                 // Claude Code plugins (D358): the IDE's plugins folder, read (its own commands
                 // write there).
                 .or_else(|| {

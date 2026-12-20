@@ -47,6 +47,7 @@ import { loopTickRow, planCard, planCardKey } from "./chatFlowCards";
 import { chatImageGallery, galleryKey, pendingImages } from "./chatImages";
 import { DISCOVERY_CARDS, discoveryCard, discoveryCardState } from "./discoveryCards";
 import { richCard } from "./displayCards";
+import { knownAddress, mediaPlayers, resolveAddress } from "./mediaPlayers";
 import { markMentions } from "./mentionMarks";
 import { recordingCard } from "./recordingCard";
 import { type AttachmentData, attachmentActions, imageSrc } from "./shots";
@@ -540,7 +541,9 @@ function renderUser(item: Extract<Item, { type: "user" }>, host: ItemHost): HTML
     "div",
     { class: "agent-msg agent-user-wrap", "data-key": item.id },
     // Attachments sit above the bubble as their own row of cards (D131).
-    item.attachments?.length ? sentCards(item) : null,
+    item.attachments?.length ? sentCards(item, host) : null,
+    // Sound and video attached to it play here (D485).
+    item.attachments?.length ? mediaPlayers(host.session.id, item.attachments) : null,
     h(
       "div",
       { class: "agent-user" },
@@ -625,27 +628,55 @@ function clampedText(id: string, text: string, session: AgentSession): HTMLEleme
 }
 
 /** A sent message's attachments as cards (images matched to `images` in order). */
-function sentCards(item: Extract<Item, { type: "user" }>): HTMLElement {
+function sentCards(item: Extract<Item, { type: "user" }>, host: ItemHost): HTMLElement {
   let image = 0;
+  const session = host.session.id;
   // Each card opens the viewer on itself, paging through the message's others (D158).
   const list = (item.attachments ?? []).map((a) => {
-    const data = a.kind === "image" ? (item.images ?? item.previews)?.[image++] : undefined;
+    // A picture whose preview is gone (a long chat keeps the newest ones) shows from the file
+    // the chat keeps, once its address is known (D485).
+    const data =
+      a.kind === "image"
+        ? ((item.images ?? item.previews)?.[image++] ??
+          (a.kept
+            ? (knownAddress(session, { name: a.name, kept: a.kept }) ?? undefined)
+            : undefined))
+        : undefined;
+    // A file with nothing to show in the viewer opens in the IDE's own viewer for its kind
+    // (D485): the chat's copy, else where it is.
+    const opens = a.kind === "file" && !a.text && (a.kept || a.path);
     return {
       ...a,
       ...(data && { image: data }),
       ...(a.kind === "mention" && {
         icon: a.widget ? ("app-window" as const) : ("at-sign" as const),
       }),
+      ...(opens && {
+        run: () =>
+          host.run("agent.openAttachment", {
+            session,
+            ...(a.kept && { kept: a.kept }),
+            ...(a.path && { path: a.path }),
+          }),
+      }),
     };
   });
   // Download and "Add to project" on hover (D211), for what was kept: an image (or its saved
-  // preview) or a text.
+  // preview), a text, or the chat's own copy of a file (D485).
   const data = (i: number): AttachmentData | null => {
     const a = list[i];
     if (!a) return null;
-    if (a.kind === "image") return a.image ? { name: a.name, kind: "image", data: a.image } : null;
+    const own = a.kept ? { kept: a.kept, session } : {};
+    if (a.kind === "image")
+      return a.image || a.kept
+        ? { name: a.name, kind: "image", data: a.image ?? "", ...own }
+        : null;
+    if (a.kind === "file" && a.outside)
+      return a.kept ? { name: a.name, kind: "file", data: "", ...own } : null;
     const text = a.text ?? undefined;
-    return text ? { name: a.pasted ? "pasted.txt" : a.name, kind: "text", data: text } : null;
+    return text
+      ? { name: a.pasted ? "pasted.txt" : a.name, kind: "text", data: text, ...own }
+      : null;
   };
   const run = (i: number, how: "save" | "addToProject") => {
     const d = data(i);
@@ -663,6 +694,14 @@ function sentCards(item: Extract<Item, { type: "user" }>): HTMLElement {
   // Cards with nothing kept (an image from before previews) get no buttons.
   cards.forEach((card, i) => {
     if (!can(i)) card.querySelector(".agent-card-actions")?.remove();
+    // A kept picture not shown yet: its thumbnail comes when its address does.
+    const a = list[i];
+    if (a?.kind === "image" && !a.image && a.kept)
+      void resolveAddress(session, { name: a.name, kept: a.kept }).then((url) => {
+        if (!url || card.querySelector(".agent-card-thumb")) return;
+        card.querySelector(".agent-card-gone")?.remove();
+        card.prepend(h("div", { class: "agent-card-thumb" }, h("img", { src: url, alt: "" })));
+      });
   });
   return h("div", { class: "agent-sent-cards" }, ...cards);
 }

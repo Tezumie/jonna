@@ -25,8 +25,9 @@ import { customModes } from "../customModes";
 import { memberInfo } from "../groupChat";
 import { mainAgent } from "../mainAgent";
 import type { AgentSession } from "../session";
-import { addUploads, uploadsFromFiles } from "../uploads";
+import { addUploads, forgetUpload, uploadsFromFiles } from "../uploads";
 import { attachmentCard, openableCards } from "./attachCards";
+import { mediaPlayers } from "./mediaPlayers";
 import { GROUP_PLACEHOLDER, MemberMentions, type MentionItem } from "./memberMentions";
 import { type SlashItem, SlashList } from "./slashList";
 import { type Recording, VoiceRecorder } from "./voice";
@@ -133,6 +134,7 @@ export class Composer implements Disposable {
     // Attachments as cards above the box: uploads (files, images, big pastes) and project files /
     // @-mentions (paths).
     const cards = h("div", { class: "agent-attachments", hidden: true });
+    const media = h("div", { class: "agent-attachments-media", hidden: true });
     this.store.add(
       effect(() => {
         const paths = session.attachments.value;
@@ -144,11 +146,29 @@ export class Composer implements Disposable {
             uploads.map((u) => ({
               kind: u.kind,
               name: u.name,
-              ...(u.kind === "image" ? { image: u.data } : { preview: u.data, text: u.data }),
+              ...(u.kind === "image"
+                ? { image: u.data }
+                : u.kind === "file"
+                  ? {
+                      size: u.size ?? 0,
+                      // Opens in the IDE's viewer for its kind (D485).
+                      run: () =>
+                        host.run("agent.openAttachment", {
+                          session: session.id,
+                          ...(u.kept && { kept: u.kept }),
+                          ...(u.path && { path: u.path }),
+                        }),
+                    }
+                  : { preview: u.data, text: u.data }),
               ...(u.lines && { lines: u.lines }),
               ...(u.pasted && { pasted: true }),
             })),
-            (i) => (session.uploads.value = session.uploads.peek().filter((x) => x !== uploads[i])),
+            (i) => {
+              const gone = uploads[i];
+              session.uploads.value = session.uploads.peek().filter((x) => x !== gone);
+              // Its copy isn't kept for a message that never had it.
+              if (gone) forgetUpload(session, gone);
+            },
             undefined,
             (i) => {
               const u = uploads[i];
@@ -178,6 +198,17 @@ export class Composer implements Disposable {
             );
           }),
         );
+        // Sound and video can be played before they're sent (D485).
+        const players = mediaPlayers(session.id, [
+          ...uploads.map((u) => ({
+            name: u.name,
+            ...(u.kept && { kept: u.kept }),
+            ...(u.path && { path: u.path }),
+          })),
+          ...paths.filter((p) => !p.startsWith("@")).map((p) => ({ name: p, path: p })),
+        ]);
+        media.hidden = !players;
+        media.replaceChildren(...(players ? [players] : []));
         return undefined;
       }),
     );
@@ -309,6 +340,7 @@ export class Composer implements Disposable {
       { class: "agent-composer" },
       missing,
       cards,
+      media,
       box,
       h(
         "div",
@@ -720,7 +752,7 @@ export class Composer implements Disposable {
 
   /** Files pasted or dropped by the webview itself (images, text): cards. */
   async addFiles(files: readonly File[]): Promise<void> {
-    const { uploads, problems } = await uploadsFromFiles(files);
+    const { uploads, problems } = await uploadsFromFiles(files, this.host.session);
     problems.push(...addUploads(this.host.session, uploads));
     if (problems.length) this.host.warn(problems.slice(0, 3).join(" "));
   }

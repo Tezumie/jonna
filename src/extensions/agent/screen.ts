@@ -41,7 +41,7 @@ import { chatFaceElement } from "./view/groupFaces";
 import { chooserContext, showModelPicker } from "./view/modelPicker";
 import { setupPrompt } from "./view/setup";
 import { setupPageDescriptor } from "./view/setupPage";
-import { setAttachmentActions } from "./view/shots";
+import { type AttachmentData, setAttachmentActions } from "./view/shots";
 import { AgentView } from "./view/view";
 
 export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
@@ -347,10 +347,15 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
     },
     attachmentActions() {
       // Download and "Add to project" in the viewer and on sent attachments (D211).
+      // The chat a kept copy belongs to (D485) goes beside the attachment, not in it.
+      const withSession = ({ session, ...attachment }: AttachmentData) => ({
+        attachment,
+        ...(session && { session }),
+      });
       setAttachmentActions({
         save: (attachment) =>
           void services.dispatcher
-            .execute("agent.saveAttachmentAs", { attachment })
+            .execute("agent.saveAttachmentAs", withSession(attachment))
             .catch((err) =>
               services.notifications.show(
                 "error",
@@ -359,7 +364,7 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
             ),
         addToProject: (attachment) =>
           void services.dispatcher
-            .execute("agent.addAttachmentToProject", { attachment })
+            .execute("agent.addAttachmentToProject", withSession(attachment))
             .catch((err) =>
               services.notifications.show(
                 "error",

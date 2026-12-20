@@ -35,7 +35,7 @@ import { agentHost } from "./agentHost";
 import { browserTools } from "./browserTools";
 import { Changeset } from "./changeset";
 import { soloAgentOf } from "./chatAgentModel";
-import { chatAttachmentsTool } from "./chatAttachmentsTool";
+import { chatAttachmentsTool, saveAttachmentTool } from "./chatAttachmentsTool";
 import { ensureChatFolder } from "./chatFolder";
 import { saveImageTool } from "./chatImageTools";
 import { chatWorkspaceOf } from "./chatWorkspace";
@@ -1369,6 +1369,8 @@ export function chatTools(
     ...(small ? [] : turnTools(items)),
     ...(memory.enabled() ? MEMORY_TOOLS : []),
     chatAttachmentsTool(items),
+    // A file the user attached, into the project (D485).
+    saveAttachmentTool(items),
     // Chat images into the project (D381).
     saveImageTool(items),
     // suggest_sandbox_allowance (D350): only while commands run sandboxed.

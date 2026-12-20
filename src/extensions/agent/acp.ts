@@ -109,6 +109,9 @@ interface Terminal {
 }
 
 /** One running external agent bound to one IDE session. */
+/** An agent writing between turns is done once it has said nothing for this long (D485). */
+const QUIET_MS = 2500;
+
 /** How long an agent's own terminal runs before it shows among the chat's background commands. */
 const LISTED_AFTER_MS = 8000;
 
@@ -497,8 +500,28 @@ export class AcpBackend {
     this.session.version.value = this.session.version.peek() + 1;
   }
 
+  /** A turn the user's message started is running (its end settles what it wrote). */
+  private inTurn = false;
+  private quietTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * What the agent writes by itself, between turns (Claude Code going on once a background
+   * command of its finished): no turn's end marks it done, so a pause does. Without this the
+   * answer kept its writing cursor for good (D485).
+   */
+  private settleWhenQuiet(): void {
+    if (this.inTurn) return;
+    clearTimeout(this.quietTimer);
+    this.quietTimer = setTimeout(() => {
+      if (this.inTurn || !this.assistant?.streaming) return;
+      this.assistant.streaming = false;
+      this.bump();
+    }, QUIET_MS);
+  }
+
   private onUpdate(u: SessionUpdate): void {
     const s = this.session;
+    this.settleWhenQuiet();
     if (u.sessionUpdate === "available_commands_update") {
       agentCommands.set(s.id, { agent: this.config.name, commands: parseAvailableCommands(u) });
       this.bump();
@@ -529,6 +552,8 @@ export class AcpBackend {
         };
         s.items.push(this.assistant);
       }
+      // Writing again after a pause between turns.
+      else if (!this.inTurn) this.assistant.streaming = true;
       const content = (u as { content: unknown }).content as
         | { type?: string; data?: unknown; mimeType?: unknown }
         | undefined;
@@ -1133,11 +1158,14 @@ export class AcpBackend {
       return undefined;
     });
     let stop: string;
+    this.inTurn = true;
+    clearTimeout(this.quietTimer);
     try {
       stop = await this.client.prompt(this.acpSession, blocks);
       this.recordTurn();
       this.readQuota();
     } finally {
+      this.inTurn = false;
       settingsSub.dispose();
       autoApplySub.dispose();
       this.watch = null;

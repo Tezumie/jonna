@@ -3,6 +3,8 @@
 
 import {
   countLines,
+  fileSizeLabel,
+  mediaKind,
   previewOf,
   type SentAttachment,
   sentAttachment,
@@ -16,7 +18,7 @@ import { appIpc, dialogIpc, openerIpc } from "../../core/ipc/system";
 import { joinPath, relativePath } from "../../core/paths/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
-import { readText } from "./changeset";
+import { AGENT_READ_MAX_BYTES, looksBinary, readText } from "./changeset";
 import { ensureChatFolder } from "./chatFolder";
 import { expandExtraSlash, extraSendContext } from "./composerExtras";
 import { agentIgnored } from "./ignore";
@@ -30,6 +32,26 @@ import { showThreadTab } from "./threadTabs";
 
 /** Sessions whose folder card is starting its request (a double click starts once). */
 const startingFolder = new Set<string>();
+
+/**
+ * A project file that isn't text: sound or video by its name (not read at all), or one whose
+ * start holds a NUL byte. Null for text, and for a file open in an editor (its buffer is text).
+ */
+async function binaryFile(
+  services: WorkbenchServices,
+  path: string,
+): Promise<{ size: number } | null> {
+  if (services.quickDiff.bufferText(path) !== null) return null;
+  try {
+    const stat = await fsIpc.stat(path);
+    if (mediaKind(path)) return { size: stat.size };
+    // Larger files are left to the text path, which cuts them (as before).
+    if (stat.size > AGENT_READ_MAX_BYTES) return null;
+    return looksBinary(await fsIpc.read(path)) ? { size: stat.size } : null;
+  } catch {
+    return null;
+  }
+}
 
 export function registerSendCommands(
   register: WorkbenchServices["dispatcher"]["register"],
@@ -299,6 +321,19 @@ export function registerSendCommands(
           cards.push({ kind: "file", name: rel });
           continue;
         }
+        // Sound, video and other files that aren't text (D485): named with what they are, never
+        // read as text (a video's bytes as a message), and played from the card.
+        const binary = await binaryFile(services, path);
+        if (binary) {
+          const what = [mediaKind(path) ?? "", fileSizeLabel(binary.size)]
+            .filter(Boolean)
+            .join(", ");
+          context.push(
+            `Attached file ${rel} (${what}). It isn't text, so its content isn't included here; it is in the project at that path.`,
+          );
+          cards.push({ kind: "file", name: rel, path, size: binary.size });
+          continue;
+        }
         const text = await readText(services, path);
         cards.push({
           kind: "file",
@@ -318,7 +353,9 @@ export function registerSendCommands(
           );
       }
       for (const u of uploads) {
-        const c = uploadContext(u);
+        // The IDE's own agent copies a kept file in with save_attachment; another agent has its
+        // own file tools and the paths.
+        const c = uploadContext(u, !target.model.peek()?.startsWith("acp/"));
         if (c) context.push(c);
         cards.push(sentAttachment(u));
       }

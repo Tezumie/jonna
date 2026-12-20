@@ -2,7 +2,7 @@
 // in its saved file, without touching when it was last active. Also agent.showMessage (a thread's
 // "Show it in the conversation").
 import { forkedChat, storedImageIds } from "../../core/agent/forks";
-import { agentStoreIpc } from "../../core/ipc/agent";
+import { agentStoreIpc, chatFilesIpc } from "../../core/ipc/agent";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { s } from "../../core/schema/index";
 import { confirmAction, showDialog } from "../../ui/Dialog";
@@ -191,6 +191,8 @@ export function registerChatCommands(
         const data = await agentStoreIpc.mediaGet(id, image).catch(() => null);
         if (data) await agentStoreIpc.mediaPut(fork, image, data).catch(() => {});
       }
+      // And its own copies of the files attached to it (D485).
+      await chatFilesIpc.copyAll(id, fork).catch(() => {});
       sessions.changed();
       await ctx.execute("agent.openThread", { session: fork });
       // Handed over in the fork: the original keeps its agent.

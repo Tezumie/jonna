@@ -45,6 +45,7 @@ export const ON_DEMAND_TOOLS: ReadonlySet<string> = new Set([
   "generate_image",
   "save_image",
   "chat_attachments",
+  "save_attachment",
   // Suggestions and the IDE's own docs.
   "suggest_skill",
   "suggest_extension",
