@@ -9,6 +9,7 @@ import { needsCompaction } from "../../core/agent/compact";
 import { charsFor, type Item } from "../../core/agent/conversation";
 import { findMentions, isGroupContext, MAIN_MEMBER, newContext } from "../../core/agent/groupChat";
 import { fileLockKey, KeyedLock } from "../../core/agent/keyedLock";
+import { resetOffer } from "../../core/agent/limitReset";
 import {
   affordableOutput,
   ContextOverflowError,
@@ -422,6 +423,25 @@ async function sendTurn(
           actions: ["build"],
         });
         void savePlanDoc(session);
+        void session.save();
+      }
+      // An agent that answers "usage limit reached, resets 3pm" in a few words ended its turn
+      // without an error: the chat offers to go on at that time all the same (D491).
+      const last = session.items.at(-1);
+      const said = last?.type === "assistant" && last.text.length < 400 ? last.text : "";
+      const reset =
+        /usage limit|hit your limit|limit reached|rate limit/i.test(said) && !group
+          ? resetOffer(said, Date.now())
+          : null;
+      if (reset) {
+        session.items.push({
+          type: "notice",
+          id: newId("n"),
+          text: "The agent is at its usage limit.",
+          tone: "info",
+          actions: reset.actions,
+          resetAt: reset.resetAt,
+        });
         void session.save();
       }
     }
@@ -1284,13 +1304,16 @@ ${stop.reason}`);
     const message = err instanceof Error ? err.message : String(err);
     // Stopped (also while waiting to retry a provider error): "Stopped." says it (D161).
     if (!(err instanceof IpcError && err.code === "Cancelled") && !session.cancelled) {
+      // A usage limit that says when it lifts offers to go on then (D491).
+      const reset = resetOffer(message, Date.now());
       session.items.push({
         type: "notice",
         id: newId("n"),
         text: shortError(message),
         detail: `${message}\n\n${choice.provider.name ?? choice.provider.id} · ${choice.model}`,
         tone: "error",
-        actions: ["retry", "continue"],
+        actions: ["retry", "continue", ...(reset?.actions ?? [])],
+        ...(reset && { resetAt: reset.resetAt }),
       });
       session.error.value = message;
     }

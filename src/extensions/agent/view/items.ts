@@ -300,6 +300,13 @@ export function renderItem(item: Item, host: ItemHost, options: RenderOptions = 
               item.actions.includes("retry") ? button("Retry", "agent.retry") : null,
               item.actions.includes("continue") ? button("Continue", "agent.continue") : null,
               item.actions.includes("build") ? button("Build", "agent.build") : null,
+              // A usage limit with a time (D491): go on by itself then.
+              item.actions.includes("whenReset") && item.resetAt && item.resetAt > Date.now()
+                ? button(
+                    `Continue at ${new Date(item.resetAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`,
+                    "agent.continueAtReset",
+                  )
+                : null,
             )
           : null;
       return h(

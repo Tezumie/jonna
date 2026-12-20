@@ -296,6 +296,40 @@
       "timeoutMs": 40000
     },
 
+    // ---- D491: at a usage limit that says when it lifts, the chat offers to go on then ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please hit the parity limit", "wait": true },
+      "expect": { "answer": { "$contains": "Usage limit reached" } },
+      "timeoutMs": 40000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "\"actions\":[\"whenReset\"],\"resetAt\":" } },
+      "timeoutMs": 10000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-notice-actions button", "limit": 5 },
+      "expect": [{ "html": { "$contains": "Continue at " } }],
+      "timeoutMs": 5000
+    },
+    {
+      "run": "agent.continueAtReset",
+      "expect": { "scheduled": true, "schedule": { "prompt": { "$contains": "continue where" } } }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "Continues by itself at" } }
+    },
+    { "run": "agent.continueAtReset", "expect": { "scheduled": false } },
+    {
+      "state": "ide://agent/schedules",
+      "expect": { "schedules": { "$length": 1 } },
+      "save": "made"
+    },
+    { "run": "agent.cancelSchedule", "input": { "id": "${made.schedules.0.id}" } },
+
     // ---- The agent names its session ----
     { "run": "agent.newSession" },
     {

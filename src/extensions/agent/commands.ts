@@ -523,6 +523,43 @@ export function registerAgentCommands(
   });
 
   register({
+    id: "agent.continueAtReset",
+    title: "Continue when the usage limit resets",
+    category: "Agent",
+    description:
+      "For a chat stopped by a usage limit whose message said when it lifts (D491; the notice's `resetAt` in ide://agent/session): schedules the chat to go on by itself a minute after that time (a scheduled message, ide://agent/schedules; it runs while the IDE is open). Returns the schedule, or { scheduled: false, reason } when the chat's last notice names no time still ahead.",
+    input: s.object({ session: sessionInput }),
+    effects: ["write"],
+    run: async ({ session }, ctx) => {
+      const target = sessions.require(session);
+      const notice = target.items.findLast(
+        (it) => it.type === "notice" && it.actions?.includes("whenReset"),
+      );
+      const resetAt = notice?.type === "notice" ? notice.resetAt : undefined;
+      const now = Date.now();
+      if (notice?.type !== "notice" || !resetAt || resetAt <= now)
+        return { scheduled: false, reason: "This chat names no reset time that is still ahead." };
+      // A minute's margin: a clock time is said to the minute, and the provider's clock isn't ours.
+      const minutes = Math.ceil((resetAt - now) / 60_000) + 1;
+      const schedule = await services.dispatcher.execute(
+        "agent.schedule",
+        {
+          session: target.id,
+          when: `in ${minutes} minutes`,
+          prompt: "The usage limit should have reset: continue where you left off.",
+        },
+        ctx.caller,
+      );
+      // Once: the button goes, and the notice says what will happen.
+      notice.actions = notice.actions?.filter((a) => a !== "whenReset");
+      notice.text = `${notice.text} Continues by itself at ${new Date(now + minutes * 60_000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, while the IDE is open.`;
+      target.bump();
+      void target.save();
+      return { scheduled: true, schedule };
+    },
+  });
+
+  register({
     id: "agent.editMessage",
     title: "Edit a message",
     description:

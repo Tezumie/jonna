@@ -418,6 +418,10 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       );
       return done();
     }
+    if (said("parity limit")) {
+      say("Usage limit reached. Your limit will reset in 3 hours.");
+      return done();
+    }
     if (said("parity hooks")) {
       say(`MOCK hooks: ${said("session-start-marker") ? "context received" : "no context"}.`);
       return done();

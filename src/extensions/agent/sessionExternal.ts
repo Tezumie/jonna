@@ -7,6 +7,7 @@ import type { SentAttachment } from "../../core/agent/attachments";
 import { transcript } from "../../core/agent/compact";
 import type { Item } from "../../core/agent/conversation";
 import { CATCH_UP_PREFIX } from "../../core/agent/groupChat";
+import { resetOffer } from "../../core/agent/limitReset";
 import { shortError } from "../../core/agent/loop";
 import { AcpBackend } from "./acp";
 import { type ExternalAgentConfig, externalAgents } from "./acpAgents";
@@ -167,6 +168,7 @@ export async function sendExternal(
       "",
     );
     // Ended after a Stop it didn't answer: "Stopped." says it all (D161).
+    const reset = resetOffer(message, Date.now());
     if (!session.cancelled)
       session.items.push({
         type: "notice",
@@ -174,7 +176,8 @@ export async function sendExternal(
         text: shortError(message),
         detail: `${message}\n\n${name}`,
         tone: "error",
-        actions: ["retry", "continue"],
+        actions: ["retry", "continue", ...(reset?.actions ?? [])],
+        ...(reset && { resetAt: reset.resetAt }),
       });
     if (!session.cancelled) session.error.value = message;
   } finally {

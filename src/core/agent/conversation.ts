@@ -206,7 +206,9 @@ export type Item =
       detail?: string;
       /** Buttons under an error: retry the turn, or continue from where it stopped. */
       /** Buttons under it; keepHere / reloadChat end a two-window conflict (D221). */
-      actions?: ("retry" | "continue" | "build" | "keepHere" | "reloadChat")[];
+      actions?: ("retry" | "continue" | "build" | "whenReset" | "keepHere" | "reloadChat")[];
+      /** When the usage limit that stopped the turn lifts (ms), where the error said (D491). */
+      resetAt?: number;
       /**
        * A side question (/btw, D389) and its answer: shown in the chat, never sent to the model
        * (notices aren't part of the conversation).

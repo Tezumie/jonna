@@ -1317,6 +1317,25 @@ function pkgGScripted(messages, user, last) {
     return results.length === 0
       ? { tool: { name: "list_dir", arguments: { path: "." } } }
       : { text: "PkgG quick report: the folder is there." };
+  // ---- D488: a model for one subagent task (a name no model has; one as a person says it) ----
+  for (const [said, model] of [
+    ["d488 wrong model", "no such model"],
+    ["d488 spoken model", "mock coder"],
+  ])
+    if (user.includes(said))
+      return results.length === 0
+        ? {
+            tool: {
+              name: "delegate",
+              arguments: {
+                agent: "general",
+                description: "D488 model check",
+                task: "pkgg-quick: list the folder.",
+                model,
+              },
+            },
+          }
+        : { text: `D488 result: ${results[0].slice(0, 300)}` };
   // ---- m7-70: a background subagent and a background command ----
   if (user.includes("pkgg start work")) {
     if (last.role !== "tool")

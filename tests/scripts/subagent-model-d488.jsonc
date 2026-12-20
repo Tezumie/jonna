@@ -1,0 +1,38 @@
+// D488: the delegate tool takes a model for one task. A name no model has is refused with the
+// models there are; a name as a person says it ("mock coder") finds its model and the subagent
+// runs on it. Against tests/fixtures/mock-ollama.mjs.
+{
+  "name": "subagent-model-d488",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "agent.newSession" },
+    { "run": "agent.selectModel", "input": { "model": "ollama/mock-coder:1b" } },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please try the d488 wrong model", "wait": true },
+      "expect": {
+        "answer": { "$contains": "matches no single model. Models here: ollama/mock-coder:1b" }
+      },
+      "timeoutMs": 40000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please try the d488 spoken model", "wait": true },
+      "expect": { "answer": { "$contains": "PkgG quick report: the folder is there." } },
+      "timeoutMs": 60000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "items": { "$contains": "\"model\":\"mock coder\"" } }
+    }
+  ]
+}

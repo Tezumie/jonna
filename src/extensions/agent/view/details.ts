@@ -372,7 +372,7 @@ export class ChatDetails implements Disposable {
     const cards: CardContent[] = [];
     cards.push(this.environment(data));
     if (this.connectors.length || data.agentConnectors.length)
-      cards.push(this.connectorsCard(data.agentConnectors));
+      cards.push(this.connectorsCard(data.agentConnectors, data.context?.external === true));
     if (data.context) cards.push(this.context(data.context));
     if (data.changes.files) cards.push(this.changes(data));
     const bg = data.background;
@@ -538,7 +538,7 @@ export class ChatDetails implements Disposable {
   }
 
   /** The agent's MCP servers: the first few, the rest behind "Show more"; a row opens its actions. */
-  private connectorsCard(agentOwn: ChatDetailsData["agentConnectors"]) {
+  private connectorsCard(agentOwn: ChatDetailsData["agentConnectors"], external: boolean) {
     // The agent's own first (an external agent's Suno or GitHub, seen when it uses them), then
     // the IDE's servers.
     const all: (Connector & { agentOwn?: boolean })[] = [
@@ -581,6 +581,9 @@ export class ChatDetails implements Disposable {
                 : c.state === "waiting"
                   ? "waiting for you"
                   : "starts when the agent next needs it"
+        }${
+          // An external agent has its own connectors; the IDE's reach it as IDE commands (D489).
+          external ? " · this chat's agent uses it through the IDE's tools" : ""
         } · Sign in, restart, remove…`,
         "agent.mcpServerActions",
       );
