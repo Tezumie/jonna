@@ -25,6 +25,11 @@ export interface PickPathsOptions {
 export interface ShellWindow {
   /** Flashes the taskbar button (bounces the Dock icon) without taking focus. */
   requestAttention(): Promise<void>;
+  /**
+   * A notification from the system (a toast on Windows); `onClick` runs when it is clicked,
+   * after the window came to the front. False: this system or shell has none.
+   */
+  notify(title: string, body: string, onClick: () => void): Promise<boolean>;
   focus(): Promise<void>;
   minimize(): Promise<void>;
   toggleMaximize(): Promise<void>;
@@ -112,6 +117,7 @@ export function createWindowlessShell(): Shell {
   return {
     window: {
       requestAttention: nothing,
+      notify: () => Promise.resolve(false),
       focus: nothing,
       minimize: nothing,
       toggleMaximize: nothing,

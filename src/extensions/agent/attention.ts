@@ -44,18 +44,18 @@ export function watchAttention(services: WorkbenchServices, session: AgentSessio
     if (!presence.away() || services.settings.peek<boolean>("agent.notifyWhenAway") === false)
       return;
     presence.requestAttention();
+    const show = () =>
+      void services.dispatcher
+        .execute("agent.openSession", { session: session.id })
+        .catch(() => {});
+    // The system's own notification (D490): somebody in another program sees no taskbar flash
+    // worth the name. Also when the chat is on screen here, since the window isn't in front.
+    if (services.settings.peek<boolean>("agent.systemNotifications") !== false)
+      presence.notify(session.title.peek() || "Agent", text, show);
     if (presence.showing(session.id) || spokenFor.has(session.id)) return;
     services.notifications.show(kind, text, {
       title: session.title.peek(),
-      actions: [
-        {
-          label: "Show",
-          run: () =>
-            void services.dispatcher
-              .execute("agent.openSession", { session: session.id })
-              .catch(() => {}),
-        },
-      ],
+      actions: [{ label: "Show", run: show }],
     });
   };
 

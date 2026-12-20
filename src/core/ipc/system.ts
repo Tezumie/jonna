@@ -136,6 +136,9 @@ export const settingsIpc = {
 export const windowIpc = {
   /** Flashes the taskbar button (bounces the Dock icon) without taking focus (D254). */
   requestAttention: (): Promise<void> => currentShell().window.requestAttention(),
+  /** A notification from the system (D490); false where there is none. */
+  notify: (title: string, body: string, onClick: () => void): Promise<boolean> =>
+    currentShell().window.notify(title, body, onClick),
   /** Brings the window to the front with keyboard focus (the OS may refuse a background app). */
   focus: (): Promise<void> => currentShell().window.focus(),
   minimize: (): Promise<void> => currentShell().window.minimize(),

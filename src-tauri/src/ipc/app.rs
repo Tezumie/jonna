@@ -154,6 +154,32 @@ pub fn app_request_attention(window: tauri::WebviewWindow) -> Result<()> {
     Ok(())
 }
 
+/// A notification from the system (D490): a toast on Windows, by this build's app id. `on_click`
+/// hears when the user clicks it; the window then comes to the front, as the click asks for.
+/// `false`: this system has none.
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn app_notify(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    window: tauri::WebviewWindow,
+    title: String,
+    body: String,
+    on_click: tauri::ipc::Channel<()>,
+) -> Result<bool> {
+    // A test run's windows are never in front: no toasts on the screen of whoever runs them.
+    if state.cli.test_script.is_some() {
+        return Ok(false);
+    }
+    let identifier = app.config().identifier.clone();
+    crate::toast::notify(&identifier, &title, &body, move || {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        let _ = on_click.send(());
+    })
+    .map_err(crate::error::Error::Invalid)
+}
+
 #[tauri::command]
 pub async fn test_log(line: String) -> Result<()> {
     use std::io::Write;

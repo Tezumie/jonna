@@ -23,6 +23,11 @@ export interface Presence {
   showing(session: string): boolean;
   /** Asks for the person's attention outside the app (the taskbar button flashes). */
   requestAttention(): void;
+  /**
+   * A notification from the system, for somebody looking at another program (D490); `onClick`
+   * runs when they click it. Nothing happens where the system has none.
+   */
+  notify(title: string, body: string, onClick: () => void): void;
   /** Told when `away` may have changed. */
   onDidChange(listener: () => void): Disposable;
 }
@@ -32,6 +37,7 @@ export const NOBODY: Presence = {
   away: () => true,
   showing: () => false,
   requestAttention: () => {},
+  notify: () => {},
   onDidChange: () => toDisposable(() => {}),
 };
 

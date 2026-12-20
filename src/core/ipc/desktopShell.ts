@@ -9,7 +9,7 @@ import { readImage, readText, writeText } from "@tauri-apps/plugin-clipboard-man
 import { ask, confirm, message, open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { toDisposable } from "../lifecycle/index";
-import { call } from "./invoke";
+import { Channel, call } from "./invoke";
 import type { Shell } from "./shell";
 
 // Window controls for the custom title bar.
@@ -35,6 +35,8 @@ async function beforeNativeDialog(): Promise<void> {
 export const desktopShell: Shell = {
   window: {
     requestAttention: () => call<void>("app_request_attention"),
+    notify: (title, body, onClick) =>
+      call<boolean>("app_notify", { title, body, onClick: new Channel<null>(() => onClick()) }),
     /** Brings the window to the front with keyboard focus (the OS may refuse a background app). */
     focus: () => win().setFocus(),
     minimize: () => win().minimize(),

@@ -25,9 +25,9 @@ import type { DisposableStore } from "../../core/lifecycle/index";
 import { effect } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
+import { mediaReachChanged, NOT_ON_THIS_COMPUTER } from "./mediaReach";
 import type { AgentSession } from "./session";
 import type { SessionManager } from "./sessions";
-import { mediaReachChanged, NOT_ON_THIS_COMPUTER } from "./view/mediaPlayers";
 
 /**
  * An image as base64 PNG, at most 1568 px on its longer side (what vision models use anyway; a

@@ -1,0 +1,313 @@
+// D489: an external agent's chat works as the IDE's own agent's does, against the mock ACP agent
+// started with --parity. Its own /compact and /context reach it (and Compact session does); its
+// plan is the chat's plan, not a notice per update; the context card shows what is known; Plan
+// and Ask put it in its own plan mode; the user's hooks run for its turns; a permission card
+// shows the proposed change and the agent's own answers; a step's picture shows in the chat; what
+// it changes between turns goes under review; it reaches the IDE's connectors and the chat's own
+// tools through the IDE's commands; a screenshot comes back as a picture; it names its session.
+{
+  "name": "acp-parity-d489",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    { "run": "git.init", "expect": { "root": { "$exists": true } } },
+    {
+      "run": "terminal.runCommand",
+      "input": {
+        "command": "git add -A && git -c user.email=t@example.com -c user.name=T commit -qm init && echo committed",
+        "timeoutMs": 20000
+      },
+      "expect": { "output": { "$contains": "committed" } },
+      "timeoutMs": 30000
+    },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Parity agent": {
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/mock-acp.mjs", "--parity"]
+          }
+        }
+      }
+    },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.hooks",
+        "value": {
+          "SessionStart": [
+            { "matcher": "startup", "hooks": [{ "command": "node ../setup/test-hook.mjs" }] }
+          ],
+          "UserPromptSubmit": [{ "hooks": [{ "command": "node ../setup/test-hook.mjs" }] }],
+          "Stop": [{ "hooks": [{ "command": "node ../setup/test-hook.mjs" }] }]
+        }
+      }
+    },
+    {
+      "run": "agent.addMcpServer",
+      "input": {
+        "name": "mock",
+        "command": "node",
+        "args": ["${workspaceFolder}/tools/mock-mcp.mjs"]
+      },
+      "expect": { "added": true }
+    },
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Parity agent" },
+      "expect": { "model": "acp/Parity agent" },
+      "timeoutMs": 20000
+    },
+
+    // ---- The user's hooks run for an external agent's turn ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please run parity hooks", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK hooks: context received" } },
+      "timeoutMs": 40000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "hook-blocks this parity message", "wait": true },
+      "expectError": "A hook stopped this message",
+      "timeoutMs": 20000
+    },
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "cat .hook-log.jsonl", "timeoutMs": 15000 },
+      "expect": { "output": { "$contains": "\"hook_event_name\":\"Stop\"" } },
+      "timeoutMs": 20000
+    },
+
+    // ---- Its own commands reach it; Compact session compacts the agent's context ----
+    {
+      "run": "agent.send",
+      "input": { "message": "/context", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK context report" } },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "/compact", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK compacted its own context." } },
+      "timeoutMs": 20000
+    },
+    { "run": "agent.compact", "input": { "focus": "keep the plan" }, "timeoutMs": 20000 },
+    {
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "items": { "$contains": "(with a focus)" } },
+      "timeoutMs": 20000
+    },
+    { "state": "ide://agent/session", "expect": { "usage": { "tokens": 900, "limit": 200000 } } },
+    {
+      "run": "agent.slash",
+      "input": { "pick": false },
+      "expect": { "commands": { "$contains": "The mock agent's own context report" } }
+    },
+
+    // ---- Its plan is the chat's plan, updated in place ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do the parity plan", "wait": true },
+      "expect": { "answer": { "$contains": "Planned in two updates" } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "plan": [
+          { "text": "Read the code", "status": "done" },
+          { "text": "Change it", "status": "in_progress" },
+          { "text": "Run the tests", "status": "pending" }
+        ],
+        "items": { "$not": { "$contains": "Plan:" } }
+      }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-plan li", "limit": 5 },
+      "expect": { "$length": 3 }
+    },
+
+    // ---- The context card: the messages, and the rest as the agent's own ----
+    {
+      "state": "ide://agent/details",
+      "expect": {
+        "context": {
+          "used": 20000,
+          "limit": 200000,
+          "external": true,
+          "builtIn": { "$length": 0 },
+          "deferred": { "builtIn": 0, "mcp": 0 },
+          "rows": { "$contains": "The agent's own prompt and tools" }
+        }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "state": "ide://agent/details",
+      "expect": { "context": { "rows": { "$not": { "$contains": "Built-in tools" } } } }
+    },
+
+    // ---- Plan and Ask put the agent in its own plan mode; Agent takes it out ----
+    { "run": "agent.setChatMode", "input": { "mode": "plan" } },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please say the parity mode", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK mode: plan." } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "work": "plan", "items": { "$contains": "Plan ready" } }
+    },
+    { "run": "agent.setChatMode", "input": { "mode": "ask" } },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please say the parity mode", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK mode: plan." } },
+      "timeoutMs": 20000
+    },
+    { "run": "agent.setChatMode", "input": { "mode": "agent" } },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please say the parity mode", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK mode: default." } },
+      "timeoutMs": 20000
+    },
+
+    // ---- A permission card with the agent's own answers and its plan ----
+    { "run": "agent.setChatMode", "input": { "mode": "plan" } },
+    { "run": "agent.send", "input": { "message": "Please offer parity choices", "wait": false } },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "permissions": [
+          {
+            "code": { "$contains": "1. Add the endpoint" },
+            "choices": [
+              { "id": "acceptEdits", "label": "Yes, and auto-accept edits", "refuses": false },
+              { "id": "default", "label": "Yes, and manually approve edits", "refuses": false },
+              { "id": "plan", "label": "No, keep planning", "refuses": true }
+            ]
+          }
+        ]
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-permission-actions.is-choices button", "limit": 5 },
+      "expect": { "$length": 3 }
+    },
+    { "run": "agent.respondPermission", "input": { "choice": "nope" }, "expectError": "no choice" },
+    { "run": "agent.respondPermission", "input": { "choice": "default" } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "work": "agent" },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "MOCK choice: default." } }
+    },
+
+    // ---- A permission card shows the change it asks about ----
+    { "run": "agent.send", "input": { "message": "Please ask with a parity diff", "wait": false } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "permissions": [{ "code": { "$contains": "notes.md (line 2)" } }] },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "permissions": [{ "code": { "$contains": "- two" } }] }
+    },
+    { "run": "agent.respondPermission", "input": { "answer": "once" } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "items": { "$contains": "MOCK diff answer: ok." } },
+      "timeoutMs": 20000
+    },
+
+    // ---- A step's picture shows in the chat; its line and raw output are kept ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please send a parity picture", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK picture sent" } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "\"images\":[{\"id\":\"img1\"" } }
+    },
+    { "state": "ide://agent/session", "expect": { "items": { "$contains": "\"line\":3" } } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-images .agent-image-open", "limit": 5 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 10000
+    },
+
+    // ---- Work between turns goes under review ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do the parity later work", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK will go on by itself" } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "pending": { "$contains": "later.txt" } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "items": { "$contains": "MOCK wrote later.txt by itself" } }
+    },
+    { "run": "agent.acceptAll", "timeoutMs": 10000 },
+
+    // ---- The IDE's connectors and the chat's own tools, through the IDE's commands ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please try the parity connectors", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK connectors: told, echo listed, called." } },
+      "timeoutMs": 60000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please try the parity lent tools", "wait": true },
+      "expect": {
+        "answer": { "$contains": "MOCK lent: listed, none attached, edit_file refused." }
+      },
+      "timeoutMs": 40000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please take a parity shot", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK shot: an image, text short." } },
+      "timeoutMs": 40000
+    },
+
+    // ---- The agent names its session ----
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please give this a parity title", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK named its session" } },
+      "timeoutMs": 40000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "title": "Named by the agent" },
+      "timeoutMs": 10000
+    }
+  ]
+}

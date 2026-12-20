@@ -18,6 +18,7 @@ const documentPresence: Presence = {
     !!document.querySelector<HTMLElement>(`.agent-view[data-session="${CSS.escape(session)}"]`)
       ?.offsetParent,
   requestAttention: () => void windowIpc.requestAttention().catch(() => {}),
+  notify: (title, body, onClick) => void windowIpc.notify(title, body, onClick).catch(() => {}),
   onDidChange: (listener) => {
     const tell = () => listener();
     document.addEventListener("visibilitychange", tell);

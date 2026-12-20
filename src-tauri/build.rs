@@ -93,6 +93,7 @@ const COMMANDS: &[&str] = &[
     "app_refresh_path",
     "app_show_cursor",
     "app_request_attention",
+    "app_notify",
     "test_log",
     "app_exit",
     "app_new_window",

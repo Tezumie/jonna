@@ -7,6 +7,7 @@ import { h } from "../../../core/dom/index";
 import { chatFilesIpc } from "../../../core/ipc/agent";
 import { fsIpc } from "../../../core/ipc/fs";
 import { viewersIpc } from "../../../core/ipc/viewers";
+import { NOT_ON_THIS_COMPUTER, onMediaReachChanged } from "../mediaReach";
 
 /** What a player needs of an attachment. */
 export interface PlayableAttachment {
@@ -27,9 +28,6 @@ const addresses = new Map<string, string | null>();
 const live = new Map<HTMLElement, { chat: string; file: PlayableAttachment }>();
 
 const OUT_OF_REACH = "This file isn't in the folder that is open. Open its folder to play it here.";
-/** A file the chat kept a copy of, with no copy here: attached on another computer, or removed. */
-export const NOT_ON_THIS_COMPUTER =
-  "This file isn't on this computer: a chat's attached files stay on the computer they were attached on.";
 const NOT_PLAYABLE =
   "This file can't be played here (its format or codec isn't supported by the system's player).";
 
@@ -58,13 +56,15 @@ function showAddress(el: HTMLElement, url: string | null): void {
  * an address the stream now refused, or stayed without one after its folder was opened, until
  * the IDE was started again.
  */
-export function mediaReachChanged(): void {
+function refreshPlayers(): void {
   for (const [key, url] of addresses) if (url?.startsWith("blob:") !== true) addresses.delete(key);
   for (const [el, { chat, file }] of live) {
     if (!el.isConnected) live.delete(el);
     else void resolveAddress(chat, file).then((url) => showAddress(el, url));
   }
 }
+// One registry of players for the page, so one listener for its life.
+onMediaReachChanged(refreshPlayers);
 
 async function addressOf(chat: string, a: PlayableAttachment): Promise<string | null> {
   const own = a.kept ? await chatFilesIpc.path(chat, a.kept).catch(() => null) : null;

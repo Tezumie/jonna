@@ -60,6 +60,7 @@ mod speech;
 mod store;
 mod sync;
 mod team;
+mod toast;
 #[cfg(feature = "desktop")]
 mod update;
 mod url_scheme;
@@ -467,6 +468,7 @@ macro_rules! all_commands {
                 ipc::app::app_show_cursor,
                 ipc::viewers::viewer_media_url,
                 ipc::app::app_request_attention,
+                ipc::app::app_notify,
                 ipc::app::app_exit,
                 ipc::app::app_new_window,
                 ipc::instances::instances_listen,

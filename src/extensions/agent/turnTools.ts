@@ -338,6 +338,15 @@ export function notifyTool(items: () => readonly Item[]): AgentTool {
           summary: "not sent",
         };
       presence.requestAttention();
+      if (host.services.settings.peek<boolean>("agent.systemNotifications") !== false)
+        presence.notify(
+          "Agent",
+          r.message,
+          () =>
+            void host.services.dispatcher
+              .execute("agent.openSession", { session: host.session })
+              .catch(() => {}),
+        );
       // The chat on screen has the message in it: the flash is enough (D462).
       if (!presence.showing(host.session))
         host.services.notifications.show("info", r.message, {

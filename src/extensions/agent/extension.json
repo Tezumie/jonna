@@ -861,6 +861,14 @@
         "section": "Context and tools",
         "title": "Notify when the agent needs you"
       },
+      "agent.systemNotifications": {
+        "type": "boolean",
+        "default": true,
+        "description": "With Notify when the agent needs you: also show a notification from the system (a Windows toast), which you see while working in another program. Clicking it brings the window to the front and shows the chat. Other systems keep the taskbar or Dock signal and the notification in the window.",
+        "order": 21.045,
+        "section": "Context and tools",
+        "title": "System notification when the agent needs you"
+      },
       "agent.notify.webhook": {
         "type": "object",
         "default": {},

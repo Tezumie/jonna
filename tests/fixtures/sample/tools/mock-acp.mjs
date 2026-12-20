@@ -7,6 +7,11 @@
 // streams a Guardian review before the PowerShell command it reviewed and a denied one, and
 // reports usage (usage_update with a cost, and usage in its answer); "scratch check" writes and
 // reads in its folder through the client and tries a file outside it.
+// D489 (acp-parity-d489.jsonc), with --parity: it has /compact and /context commands of its own,
+// session modes (default, acceptEdits, plan), and "parity …" messages: a plan in two updates, a
+// permission request with its own three answers and a plan, one with a diff, a step that returns
+// a picture, work it does by itself after its turn ended, a name for its session, and calls of
+// the IDE's lent commands (the connectors' tools, the chat's own tools).
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -61,6 +66,12 @@ const commands = (sessionId) =>
         input: { hint: "what to plan" },
       },
       { name: "mock-status", description: "Show the mock agent's status" },
+      ...(parity
+        ? [
+            { name: "compact", description: "Compact the mock agent's own context" },
+            { name: "context", description: "The mock agent's own context report" },
+          ]
+        : []),
     ],
   });
 
@@ -95,6 +106,49 @@ async function mcpCall(server, sessionHeader, body) {
 /** With MOCK_ACP_STDIO_MCP=1 it takes only stdio MCP servers (D223), as many agents do. */
 const stdioOnly = process.env.MOCK_ACP_STDIO_MCP === "1";
 const slowSettings = process.argv.includes("--slow-settings");
+/** D489: commands of its own named like the IDE's, and session modes. */
+const parity = process.argv.includes("--parity");
+let mode = "default";
+const modes = () => ({
+  currentModeId: mode,
+  availableModes: [
+    { id: "default", name: "Manual" },
+    { id: "acceptEdits", name: "Accept edits" },
+    { id: "plan", name: "Plan mode" },
+  ],
+});
+
+/** One of the IDE's commands through its lent MCP server (ide_run_command): the result's parts. */
+async function ideCommand(command, input) {
+  const server = mcpServers.find((s) => s.type === "http");
+  if (!server) return [{ type: "text", text: "no IDE tools" }];
+  const session = {};
+  const call = (body) => mcpCall(server, session, body);
+  await call({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "mock-acp", version: "1" },
+    },
+  });
+  await call({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const r = await call({
+    jsonrpc: "2.0",
+    id: 2,
+    method: "tools/call",
+    params: { name: "ide_run_command", arguments: { command, input } },
+  });
+  return r?.result?.content ?? [{ type: "text", text: JSON.stringify(r?.error ?? r) }];
+}
+const partsText = (parts) =>
+  parts.map((p) => (p.type === "text" ? p.text : `[${p.type} ${p.mimeType ?? ""}]`)).join(" ");
+
+/** A 1x1 PNG. */
+const DOT =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 /** A stdio MCP server started as the session says (command, args, env): one request at a time. */
 function stdioMcp(server) {
@@ -174,6 +228,201 @@ async function readTerminal(mcpRequest) {
 async function prompt(id, { sessionId, prompt: blocks }) {
   // "just answer": no edit, no permission prompt (the model-choice test, D193).
   const said = (word) => (blocks ?? []).some((b) => b.type === "text" && b.text.includes(word));
+  const say = (text) =>
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+  const done = () => send({ id, result: { stopReason: "end_turn" } });
+  // ---- D489: what an external agent does that the IDE has to show and handle ----
+  if (parity) {
+    const typed = (blocks ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
+    const line = (start) => typed.split("\n").some((l) => l.trim().startsWith(start));
+    if (line("/compact")) {
+      update(sessionId, { sessionUpdate: "usage_update", used: 900, size: 200000 });
+      say(`MOCK compacted its own context${line("/compact keep") ? " (with a focus)" : ""}.`);
+      return done();
+    }
+    if (line("/context")) {
+      say("MOCK context report: 900 of 200000 tokens.");
+      return done();
+    }
+    if (said("parity plan")) {
+      const plan = (statuses) =>
+        update(sessionId, {
+          sessionUpdate: "plan",
+          entries: ["Read the code", "Change it", "Run the tests"].map((content, i) => ({
+            content,
+            priority: "medium",
+            status: statuses[i],
+          })),
+        });
+      plan(["in_progress", "pending", "pending"]);
+      await new Promise((r) => setTimeout(r, 150));
+      plan(["completed", "in_progress", "pending"]);
+      update(sessionId, { sessionUpdate: "usage_update", used: 20000, size: 200000 });
+      say("Planned in two updates.");
+      return done();
+    }
+    if (said("parity mode")) {
+      say(`MOCK mode: ${mode}.`);
+      return done();
+    }
+    if (said("parity choices")) {
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "p1",
+        title: "Ready to code?",
+        kind: "switch_mode",
+        status: "pending",
+      });
+      const perm = await request("session/request_permission", {
+        sessionId,
+        toolCall: {
+          toolCallId: "p1",
+          title: "Ready to code?",
+          kind: "switch_mode",
+          rawInput: { plan: "1. Add the endpoint\n2. Test it" },
+        },
+        options: [
+          { optionId: "acceptEdits", name: "Yes, and auto-accept edits", kind: "allow_always" },
+          { optionId: "default", name: "Yes, and manually approve edits", kind: "allow_once" },
+          { optionId: "plan", name: "No, keep planning", kind: "reject_once" },
+        ],
+      });
+      const chosen = perm.outcome?.optionId ?? perm.outcome?.outcome ?? "nothing";
+      if (chosen === "acceptEdits" || chosen === "default") {
+        mode = chosen;
+        update(sessionId, { sessionUpdate: "current_mode_update", currentModeId: mode });
+      }
+      update(sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId: "p1",
+        status: "completed",
+      });
+      say(`MOCK choice: ${chosen}.`);
+      return done();
+    }
+    if (said("parity diff")) {
+      const perm = await request("session/request_permission", {
+        sessionId,
+        toolCall: {
+          toolCallId: "d1",
+          title: "Edit notes.md",
+          kind: "edit",
+          content: [
+            {
+              type: "diff",
+              path: "notes.md",
+              oldText: "one\ntwo\nthree",
+              newText: "one\n2\nthree",
+            },
+          ],
+        },
+        options: [
+          { optionId: "ok", name: "Allow", kind: "allow_once" },
+          { optionId: "no", name: "Reject", kind: "reject_once" },
+        ],
+      });
+      say(`MOCK diff answer: ${perm.outcome?.optionId ?? "nothing"}.`);
+      return done();
+    }
+    if (said("parity picture")) {
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "i1",
+        title: "Take a picture",
+        kind: "other",
+        status: "pending",
+        locations: [{ path: `${process.cwd()}/README.md`, line: 3 }],
+      });
+      update(sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId: "i1",
+        status: "completed",
+        content: [
+          { type: "content", content: { type: "image", data: DOT, mimeType: "image/png" } },
+        ],
+      });
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "i2",
+        title: "Count things",
+        kind: "other",
+        status: "completed",
+        rawOutput: { counted: 42 },
+      });
+      say("MOCK picture sent.");
+      return done();
+    }
+    if (said("parity later")) {
+      say("MOCK will go on by itself.");
+      done();
+      // After its turn: a step that writes a file itself, then a few words.
+      setTimeout(() => {
+        update(sessionId, {
+          sessionUpdate: "tool_call",
+          toolCallId: "l1",
+          title: "Write later.txt",
+          kind: "edit",
+          status: "in_progress",
+          locations: [{ path: `${process.cwd()}/later.txt` }],
+        });
+        setTimeout(() => {
+          writeFileSync(`${process.cwd()}/later.txt`, "written between turns\n");
+          update(sessionId, {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "l1",
+            status: "completed",
+          });
+          say(" MOCK wrote later.txt by itself.");
+        }, 600);
+      }, 500);
+      return;
+    }
+    if (said("parity title")) {
+      update(sessionId, { sessionUpdate: "session_info_update", title: "Named by the agent" });
+      say("MOCK named its session.");
+      return done();
+    }
+    if (said("parity connectors")) {
+      const told = said("agent.mcpTools") ? "told" : "not told";
+      const list = partsText(await ideCommand("agent.mcpTools", { schemas: false }));
+      const has = list.includes('"tool": "echo"')
+        ? "echo listed"
+        : `no echo: ${list.slice(0, 300)}`;
+      const called = partsText(
+        await ideCommand("agent.callMcpTool", {
+          server: "mock",
+          tool: "echo",
+          arguments: { text: "through the ide" },
+        }),
+      );
+      say(
+        `MOCK connectors: ${told}, ${has}, ${called.includes("THROUGH THE IDE") ? "called" : `not called: ${called.slice(0, 300)}`}.`,
+      );
+      return done();
+    }
+    if (said("parity lent")) {
+      const list = partsText(await ideCommand("agent.lentTools", {}));
+      const attachments = partsText(
+        await ideCommand("agent.useTool", { tool: "chat_attachments" }),
+      );
+      const refused = partsText(await ideCommand("agent.useTool", { tool: "edit_file" }));
+      say(
+        `MOCK lent: ${list.includes("chat_attachments") && list.includes("recall") ? "listed" : `not listed: ${list.slice(0, 200)}`}, ${attachments.includes("No attachments") ? "none attached" : attachments.slice(0, 200)}, ${refused.includes("No lent tool") ? "edit_file refused" : `not refused: ${refused.slice(0, 200)}`}.`,
+      );
+      return done();
+    }
+    if (said("parity shot")) {
+      const parts = await ideCommand("workbench.screenshot", { inline: true });
+      say(
+        `MOCK shot: ${parts.some((p) => p.type === "image") ? "an image" : "no image"}, text ${partsText(parts.filter((p) => p.type === "text")).length < 4000 ? "short" : "long"}.`,
+      );
+      return done();
+    }
+    if (said("parity hooks")) {
+      say(`MOCK hooks: ${said("session-start-marker") ? "context received" : "no context"}.`);
+      return done();
+    }
+  }
   // A one-off answer for a feature (D207: a commit message written by an external agent).
   if (said("Answer with the text only")) {
     update(sessionId, {
@@ -643,8 +892,19 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (msg.method === "session/new" || msg.method === "session/load")
     mcpServers = msg.params.mcpServers ?? [];
+  if (msg.method === "session/set_mode") {
+    mode = msg.params.modeId;
+    return send({ id: msg.id, result: {} });
+  }
   if (msg.method === "session/new") {
-    send({ id: msg.id, result: { sessionId: "acp1", configOptions: configOptions() } });
+    send({
+      id: msg.id,
+      result: {
+        sessionId: "acp1",
+        configOptions: configOptions(),
+        ...(parity && { modes: modes() }),
+      },
+    });
     return void setTimeout(() => commands("acp1"), 20);
   }
   if (msg.method === "session/load") {
