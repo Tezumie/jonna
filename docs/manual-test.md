@@ -4891,3 +4891,31 @@ In a chat with Claude Code (and again with Codex where it applies):
    **Continue at …**. Press it: the notice says when it continues, and **Scheduled messages…**
    lists it. At that time the chat goes on.
 2. A limit with no time named has only Retry and Continue.
+
+## D492 — An agent switches the window's folder
+
+1. With a folder open, ask an external agent to make a project folder elsewhere and open it:
+   after the approval the window shows the new folder, the chat is listed under it and the
+   answer finishes. The next message works in the new folder.
+2. The same with unsaved changes in an editor: the save question comes first; Cancel keeps the
+   folder and the agent is told.
+3. With a second chat working in the folder: the new folder opens in a second window instead.
+4. Open a chat that says "Started in …" and ask it to continue in this folder: the banner goes.
+
+## D493 — The user's own browser; side chats and times
+
+1. Ask an agent (the IDE's own, then Claude Code) to "open Chrome and go to example.com": after
+   the approval a Chrome window opens with the IDE's own profile and the agent reads the page.
+   Sign in to a site there, close the window, ask again in another project: still signed in.
+2. In your everyday Chrome open `chrome://inspect/#remote-debugging`, allow remote debugging,
+   and ask the agent to use the Chrome you have open: Chrome asks to allow it; the agent lists
+   your tabs, switches to one, opens and closes a tab of its own.
+3. With the switch off, the same request: the agent says how to turn it on, or offers its own
+   window.
+4. Ask Claude Code to add an MCP server to its own configuration and restart itself
+   (`agent.restartAgent`): the next message reaches it with the server loaded and the chat intact.
+5. Send a message to an external agent: "Working…" shows at once, before its first step.
+6. Under an answer press "Ask in a side chat": a copy opens beside the chat. Under your own
+   message press Fork: a new chat with what came before, your message in its box.
+7. Each message says when: "just now", later "3 minutes ago"; the tooltip has the time.
+8. Send a message while the agent works: Send now and Take back are buttons.

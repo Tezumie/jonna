@@ -3,6 +3,30 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.29
+
+- **Agents can work in your own Chrome, Edge or Brave.** Ask in words ("open Chrome and check
+  my dashboard"). The agent starts the browser with a profile the IDE keeps for it, so a site
+  you sign in to there stays signed in, in every project. Or it uses the window you already
+  have open: turn on remote debugging in it (`chrome://inspect/#remote-debugging`) and allow
+  the connection when the browser asks. It can list, switch, open and close tabs. Nothing is
+  installed and no extension is needed.
+- **An agent that opens another folder switches the window to it,** and its chat goes along,
+  instead of starting a second window and leaving the chat behind. Agents can also tie a chat
+  to the open folder, as **Continue here** does.
+- **Ask in a side chat.** Under an answer, a copy of the chat opens beside it for a question
+  about that answer, so the chat itself stays on its work.
+- **Fork from your own message.** The new chat holds what came before, with your message in
+  the box to change and send.
+- **When each message was written** shows under your messages and after the agent's name
+  ("3 minutes ago"); the tooltip has the exact time.
+- **New connectors without a new chat.** A connector added in the IDE works for Claude Code or
+  Codex at once. For a server added to the agent's own configuration, **Restart this chat's
+  agent** reads it again and keeps the chat.
+- The chat shows **Working…** right after you send, before the agent's first step.
+- **Send now** and **Take back** on a waiting message are buttons; your messages are a little
+  rounder; the status bar's folder has its icon.
+
 ## 0.1.28
 
 External agents, first class.

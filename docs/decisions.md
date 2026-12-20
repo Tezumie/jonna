@@ -85,6 +85,8 @@ unless noted.
 | · External agents work like the IDE's own agent: their commands, plan, modes, permission answers, pictures, work between turns, the IDE's connectors and the chat's tools | D489 |
 | · A notification from the system when a chat needs you | D490 |
 | · At a usage limit that says when it resets, the chat can go on by itself then | D491 |
+| · An agent that opens another folder switches the window to it, and its chat goes along | D492 |
+| · Agents work in the user's own Chrome, Edge or Brave: the open window, tabs, a profile kept across projects; an external agent restarts for its own configuration; side chats, forks from your own messages, when each message was written | D493 |
 
 ## Seeded from PLAN §19
 
@@ -17791,3 +17793,105 @@ A limit with no time named gets no button: nothing is guessed. With a backup mod
 
 **Not seen:** a real limit's wording from each agent today (they change it; a wording this
 doesn't read only loses the button).
+
+## D492 — An agent that opens another folder switches the window, and its chat goes along
+
+The owner asked an external agent to move two projects into one new folder. `agent.openFolder`
+(D470) switched the window only when no folder was open; with one open it started a second
+window and left the chat behind ("the user's open work isn't closed by an agent"). The agent then
+found no way to move its chat (`agent.moveChatHere` was hidden from agents), wrote a note for a
+new chat instead, and the old folder stayed locked by the first window.
+
+- **`agent.openFolder` switches this window** when another folder is open, and the chat moves
+  into the new one. The call still asks the user (it names the folder), unsaved editors are
+  asked about as on any folder switch, and the old folder's terminals and background commands
+  end with it. The turn that asked isn't stopped by its folder closing (`movesWithFolder`); every
+  other chat is, as before, so with another chat at work in the folder it opens a second window
+  instead and says so. `newWindow: true` asks for the second window.
+- **A folder open in another window** comes to the front, as Open folder does; the chat stays
+  (a chat lives in one window) and the agent is told how the user moves it.
+- **For the rest of that turn** an external agent's process still works where it started;
+  requests for files in the folder its chat moved to are allowed (`movedIn`, which was the
+  no-folder case only). Its next message starts it in the new folder, after which nothing
+  holds the old one.
+- **`agent.moveChatHere` is the agents' too**: without `session` it ties the calling chat to the
+  open folder; `moved` says whether anything changed.
+
+**Checked:** `agent-switch-folder-d492` (the mock agent opens a folder from an open one, writes
+there in the same turn, the next message runs there; `agent.moveChatHere` both ways),
+`agent-open-folder-m7-131`, `agent-nofolder-m7-130`, `acp-parity-d489`.
+
+**Not seen:** the real Claude Code doing it, and the second-window paths (a test can't watch
+another window).
+
+## D493 — Agents work in the user's own browser; chat buttons and times
+
+The owner asked whether an agent in the IDE could control Chrome as other harnesses do. Claude
+Code answered that the IDE "has no command for controlling an outside browser" and set up
+Google's DevTools MCP server by hand, which then needed a new chat to load. The IDE has had the
+commands since D341 (`browser.launchExternal`, `browser.connectExternal`, tab "external"); the
+agent never found them, and they fell short of what the owner expected in three ways. All
+without an extension and with nothing installed: the browser on the computer is used as it is.
+
+**The outside browser**
+
+- **Found by agents.** The IDE's MCP instructions, the note external agents get with each
+  message, the IDE's own agent's prompt and `help.agentGuide` all say how to work in a real
+  Chrome, Edge or Brave. The commands' descriptions lead with what a search would ask for
+  ("controls a real Chrome…", "an outside browser").
+- **The window the user has open** (`browser.connectExternal { running: "chrome" }`). Chrome no
+  longer takes a debugging port for its everyday profile from the command line; it has a switch
+  instead (`chrome://inspect/#remote-debugging`), writes its port and socket path to
+  `DevToolsActivePort` in its profile folder and asks the user to allow each connection. Rust
+  reads that one file of the browser's known profile folder (`debug_browser_active_port`;
+  `browsers.rs`), nothing else of the profile. Off, or left behind by a restart: the error says
+  how to turn it on, and offers the other way.
+- **One profile, kept** (`browser.launchExternal`). The profile was the workspace's
+  (`external-browser-profile`), so it needed a folder and every project signed in again. It is
+  the app's now, one per browser (`<app data>/browser-profile/<kind>`): sign in once. The port
+  is the browser's choice (`--remote-debugging-port=0`, read from the profile's port file), so
+  a port already taken (the everyday Chrome's 9222) can't stop it. A window already open with
+  that profile is connected to instead of started twice. `browser.disconnectExternal { close }`
+  closes that window; never the user's everyday browser.
+- **Tabs.** The connection was one page's socket. It is the browser's own socket now, with the
+  tab worked in as a session of it (`Target.attachToTarget`, flat sessions; `CdpClient` carries
+  the session): `browser.externalTabs`, `useExternalTab`, `newExternalTab`, `closeExternalTab`.
+  A tab closed under the agent hands over to another one; none left lets go.
+- **Brave** is found and started as Chrome and Edge are. Other Chromium browsers work through
+  `port` when the user starts them with a debugging port. Firefox and Safari don't speak the
+  protocol.
+
+Approvals are the commands' own: starting or connecting asks in the chat like any command that
+isn't a read, and Chrome asks the user itself for its everyday profile. No setting gates it: it
+calls no model (rule 8) and does nothing until asked.
+
+**New MCP servers without a new chat.** An external agent reads its own configuration when its
+session starts, so a server it adds to itself isn't there until then. Two answers, both told to
+it: a connector added in the IDE (`agent.addMcpServer`) is its at once through
+`agent.callMcpTool` (D489); and `agent.restartAgent` starts its process over for this chat,
+which picks its own session up again (D200), right away when idle or when the turn that asked
+ends.
+
+**The chat**
+
+- **Working, at once.** Between sending and the first thing back (an external agent starting,
+  or thinking before its first step) the chat showed nothing. The work line shows.
+- **Side chat.** Under an answer, "Ask in a side chat": `agent.forkSession { side }`, a copy up
+  to that answer opened beside the chat and titled "… (side chat)", so a question about it
+  doesn't lead the chat off its work.
+- **Fork from your own message.** The fork holds what came before it, and the message is in the
+  fork's box to change and send (an unanswered message would end the fork).
+- **When.** Messages keep when they were sent or finished (`at`); it shows under your message
+  and after the agent's name ("Claude Code · 3 minutes ago"), kept current, the exact time in
+  the tooltip. Messages from before this have none.
+- **Looks.** The queued message's Send now and Take back are the small buttons the chat's other
+  offers use; your message's bubble is rounder; the status bar's folder has its icon.
+
+**Checked:** unit tests (`cdp`: the port file, `/json/version`, targets, sessions; `forks`;
+`rooms`), `browser-external-d493` with a real Chrome (start, find, a second tab, switch, close,
+connect again to the open window, close it), `agent-side-chat-d493`, `agent-fork-m7-122`,
+`agent-send-now-m7-103`.
+
+**Not seen:** the connection to the everyday Chrome going through (the owner's had been
+restarted, so its port file was stale and the IDE said so); Edge and Brave started; a real
+external agent restarted by `agent.restartAgent`.
