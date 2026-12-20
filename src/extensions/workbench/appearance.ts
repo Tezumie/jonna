@@ -370,7 +370,7 @@ export function registerAppearance(sub: DisposableStore, services: WorkbenchServ
         sideBar: settings.get<SideBarColor>("workbench.sideBarColor"),
         tabs: settings.get<TabStyle>("workbench.tabStyle"),
       };
-      setMenuIcons(settings.get<boolean>("workbench.menuIcons") !== false);
+      setMenuIcons(settings.get<boolean>("workbench.menuIcons") === true);
       // Tokens or VS Code color ids (Peacock's bars), the folder's over the user's.
       settings.get("workbench.colorCustomizations");
       const custom = mapColorCustomizations(

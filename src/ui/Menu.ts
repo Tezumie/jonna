@@ -146,7 +146,7 @@ const isElement = (anchor: MenuAnchor): anchor is HTMLElement =>
   typeof (anchor as HTMLElement).getBoundingClientRect === "function";
 
 /** Menus draw their items' icons (the setting workbench.menuIcons, D483). */
-let menuIcons = true;
+let menuIcons = false;
 export function setMenuIcons(on: boolean): void {
   menuIcons = on;
 }
@@ -270,9 +270,8 @@ export function showMenu(
     searchable = false,
   ): Panel {
     const nodes: HTMLElement[] = [];
-    // Without icons the slot is still where a check or a face goes; a list with neither loses
-    // the column.
-    const bare = !menuIcons && !list.some((i) => i.checked !== undefined || i.iconElement);
+    // Without icons the slot stays, empty: it's where a check or a face goes, and every menu
+    // then starts its text at the same place (D495).
     const buttons = list.map((item) => {
       // A face stays a face when checked: the check goes on the right.
       const faceChecked = !!item.checked && !!item.iconElement;
@@ -328,7 +327,7 @@ export function showMenu(
     const element = h(
       "div",
       {
-        class: { menu: true, "has-search": !!search, "is-bare": bare },
+        class: { menu: true, "has-search": !!search },
         role: "menu",
         "aria-label": label,
       },

@@ -495,10 +495,14 @@
     flex: 1;
     background: var(--fg-subtle);
   }
+  /* What the search matched: a soft tint behind the letters. The shadow widens it a little
+     without moving the text. */
   .settings-match {
     color: var(--fg-default);
-    font-weight: 600;
-    background: none;
+    font-weight: inherit;
+    background: var(--accent-subtle);
+    border-radius: var(--radius-xs);
+    box-shadow: 0 0 0 1px var(--accent-subtle);
   }
   .settings-empty {
     padding: var(--space-8);

@@ -286,7 +286,9 @@ export function settingRow(
   const title = h(
     "label",
     { class: "setting-title", for: id },
-    ...highlight(info.title, query),
+    // One box for the words: the title's own gap is between it, the dot and Reset, not between
+    // the pieces a match cuts the text into.
+    h("span", { class: "setting-title-text" }, ...highlight(info.title, query)),
     changedDot,
     reset,
   );

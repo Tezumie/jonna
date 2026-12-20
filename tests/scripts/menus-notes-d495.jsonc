@@ -1,0 +1,42 @@
+// D495: menus without icons keep the icons' column (the Terminal menu has no checks and still
+// leaves the place empty); the release notes have find (markdown.find…, Ctrl/Cmd+F); a settings
+// search marks what it matched without cutting the title apart.
+{
+  "name": "menus-notes-d495",
+  "steps": [
+    { "run": "dev.click", "input": { "selector": ".titlebar-menu-item[data-menu=\"terminal\"]" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu .menu-icon-placeholder", "limit": 1 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu .menu-icon > svg", "limit": 1 },
+      "expect": []
+    },
+    { "run": "workbench.screenshot" },
+    { "wait": 1100 },
+    { "run": "dev.type", "input": { "selector": ".menu", "key": "Escape" } },
+    { "run": "help.showReleaseNotes" },
+    {
+      "run": "markdown.find",
+      "input": { "query": "agent" },
+      "expect": { "open": true, "matches": { "$gte": 2 } },
+      "timeoutMs": 5000
+    },
+    { "run": "markdown.findNext", "expect": { "current": 1 } },
+    { "run": "workbench.screenshot" },
+    { "wait": 1100 },
+    { "run": "markdown.closeFind" },
+    { "run": "settings.open", "input": { "query": "icon theme" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".setting-title-text .settings-match", "limit": 1 },
+      "expect": [{ "html": { "$contains": "settings-match" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot" }
+  ]
+}

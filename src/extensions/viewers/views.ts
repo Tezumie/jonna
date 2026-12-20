@@ -23,7 +23,8 @@ import type {
 import { stateField } from "../../workbench/dock/views";
 import type { WorkbenchServices } from "../../workbench/services";
 import { ImageCanvas, mimeFor, needsDecoding } from "./image";
-import { MarkdownFindBar } from "./previewFindBar";
+import type { MarkdownFindBar } from "./previewFindBar";
+import { ViewFind } from "./viewFind";
 
 const pathOf = (state: Json): string => {
   const p = stateField(state, "path");
@@ -112,8 +113,7 @@ export abstract class FileView implements DockView {
       .catch(() => {});
   }
 
-  private findBarValue: MarkdownFindBar | undefined;
-  private findFocusKeys: ((to?: EventTarget | null) => void) | undefined;
+  private viewFind: ViewFind | undefined;
 
   /**
    * Find in this view (Ctrl/Cmd+F, the markdown.find… commands, D210; any viewer since D472):
@@ -124,48 +124,23 @@ export abstract class FileView implements DockView {
     body: HTMLElement,
     scroller: HTMLElement,
   ): { bar: MarkdownFindBar; anchor: HTMLElement } {
-    const { context, dispatcher } = this.services;
-    const bar = this.store.add(
-      new MarkdownFindBar({
+    const find = this.store.add(
+      new ViewFind(
+        this.services,
+        this.element,
         body,
         scroller,
-        run: (command, input) =>
-          void dispatcher.execute(command, { ...input, path: this.path }).catch(() => {}),
-      }),
+        () => ({ path: this.path }),
+        () => this.prepareFind(),
+      ),
     );
-    this.findBarValue = bar;
-    // `markdownPreviewFocus` (and its find's): the keys Ctrl+F, Enter, Escape… are this view's.
-    const focusKeys = (to: EventTarget | null = document.activeElement) => {
-      const inside = to instanceof Node && this.element.contains(to);
-      context.set("markdownPreviewFocus", inside);
-      context.set("markdownFindVisible", inside && bar.isOpen);
-      context.set("markdownFindInputFocus", inside && bar.holds(to));
-    };
-    this.findFocusKeys = focusKeys;
-    this.store.add(on(this.element, "focusin", (e) => focusKeys(e.target)));
-    // Where focus goes: inside (the bar, the document) keeps the keys, elsewhere drops them.
-    this.store.add(on(this.element, "focusout", (e) => focusKeys(e.relatedTarget)));
-    this.store.add({
-      dispose: () => {
-        if (!this.element.contains(document.activeElement)) return;
-        context.set("markdownPreviewFocus", false);
-        context.set("markdownFindVisible", false);
-        context.set("markdownFindInputFocus", false);
-      },
-    });
-    // A click on what isn't focusable (a table cell, a page) still makes the keys this view's.
-    this.store.add(
-      on(this.element, "mousedown", () => {
-        if (!this.element.contains(document.activeElement))
-          this.element.focus({ preventScroll: true });
-      }),
-    );
-    return { bar, anchor: h("div", { class: "md-find-anchor" }, bar.element) };
+    this.viewFind = find;
+    return { bar: find.bar, anchor: find.anchor };
   }
 
   /** This view's find bar, when it has one. */
   findBar(): MarkdownFindBar | undefined {
-    return this.findBarValue;
+    return this.viewFind?.bar;
   }
 
   /** Called before a search: a view that draws its text lazily (a PDF's pages) draws it all. */
@@ -173,31 +148,21 @@ export abstract class FileView implements DockView {
 
   /** Opens the find bar (or updates its search); `focus` puts the cursor in it. */
   openFind(options: Parameters<MarkdownFindBar["open"]>[0]): void {
-    const bar = this.findBarValue;
-    if (!bar) return;
-    bar.open(options);
-    this.findFocusKeys?.();
-    const ready = this.prepareFind();
-    if (ready) void ready.then(() => !this.store.isDisposed && bar.isOpen && bar.refresh());
+    this.viewFind?.open(options);
   }
 
   /** Closes the find bar; focus goes back to the document when it was in the bar. */
   closeFind(): void {
-    const bar = this.findBarValue;
-    if (!bar) return;
-    const hadFocus = bar.element.contains(document.activeElement);
-    bar.close();
-    if (hadFocus) this.element.focus({ preventScroll: true });
-    this.findFocusKeys?.();
+    this.viewFind?.close();
   }
 
   onShow(): void {
     this.visible = true;
-    this.findBarValue?.refresh();
+    this.viewFind?.bar.refresh();
   }
   onHide(): void {
     this.visible = false;
-    this.findBarValue?.hideHighlights();
+    this.viewFind?.bar.hideHighlights();
   }
   focus(): void {
     this.element.focus();

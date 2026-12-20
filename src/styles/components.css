@@ -665,10 +665,6 @@
   .menu-icon-placeholder {
     width: 16px;
   }
-  /* workbench.menuIcons off, and nothing to check: no icon column. */
-  .menu.is-bare .menu-icon {
-    display: none;
-  }
   .menu-label {
     flex: 1;
     min-width: 0;

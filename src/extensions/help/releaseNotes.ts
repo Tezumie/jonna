@@ -14,12 +14,17 @@ import { s } from "../../core/schema/index";
 import { markdownNodes } from "../../ui/markdown/render";
 import type { DockView, DockViewDescriptor } from "../../workbench/dock/views";
 import type { WorkbenchServices } from "../../workbench/services";
+import type { MarkdownFindBar } from "../viewers/previewFindBar";
+import { type FindableView, ViewFind } from "../viewers/viewFind";
 
 export const releaseNotes = parseReleaseNotes(notesText);
 
-class ReleaseNotesView implements DockView {
+class ReleaseNotesView implements DockView, FindableView {
   readonly element: HTMLElement;
+  /** What a find command's `path` names this page by. */
+  readonly file = "release-notes";
   private readonly store = new DisposableStore();
+  private readonly find: ViewFind;
 
   constructor(services: WorkbenchServices) {
     const run = (id: string) =>
@@ -31,28 +36,40 @@ class ReleaseNotesView implements DockView {
       `You have version ${product.version}.`,
       ...releaseNotes.map((n) => `## ${n.id}${n.title ? ` — ${n.title}` : ""}\n\n${n.body}`),
     ].join("\n\n");
-    this.element = h(
+    const page = h(
       "div",
-      { class: "docs-view release-notes-view", tabindex: "-1" },
-      h(
-        "div",
-        { class: "docs-scroll" },
-        h(
-          "div",
-          { class: "md md-document docs-page" },
-          ...markdownNodes(markdown, {
-            headingShift: 0,
-            softBreaks: "space",
-            openLink: (href) => {
-              if (href.startsWith("command:")) run(href.slice("command:".length));
-              else if (/^https?:\/\//i.test(href)) void openerIpc.openUrl(href).catch(() => {});
-            },
-            copy: (t) =>
-              void services.dispatcher.execute("ui.copyText", { text: t }).catch(() => {}),
-          }),
-        ),
-      ),
+      { class: "md md-document docs-page" },
+      ...markdownNodes(markdown, {
+        headingShift: 0,
+        softBreaks: "space",
+        openLink: (href) => {
+          if (href.startsWith("command:")) run(href.slice("command:".length));
+          else if (/^https?:\/\//i.test(href)) void openerIpc.openUrl(href).catch(() => {});
+        },
+        copy: (t) => void services.dispatcher.execute("ui.copyText", { text: t }).catch(() => {}),
+      }),
     );
+    const scroller = h("div", { class: "docs-scroll" });
+    this.element = h("div", { class: "docs-view release-notes-view", tabindex: "-1" }, scroller);
+    // Find in the notes (Ctrl/Cmd+F, as in the viewers; D495).
+    this.find = this.store.add(new ViewFind(services, this.element, page, scroller));
+    scroller.append(this.find.anchor, page);
+  }
+
+  findBar(): MarkdownFindBar {
+    return this.find.bar;
+  }
+  openFind(options: Parameters<MarkdownFindBar["open"]>[0]): void {
+    this.find.open(options);
+  }
+  closeFind(): void {
+    this.find.close();
+  }
+  onShow(): void {
+    this.find.bar.refresh();
+  }
+  onHide(): void {
+    this.find.bar.hideHighlights();
   }
 
   focus(): void {

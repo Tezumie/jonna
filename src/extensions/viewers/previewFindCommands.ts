@@ -7,7 +7,7 @@ import { s } from "../../core/schema/index";
 import { stateField } from "../../workbench/dock/views";
 import type { WorkbenchServices } from "../../workbench/services";
 import type { MarkdownFindBar } from "./previewFindBar";
-import { FileView } from "./views";
+import { type FindableView, isFindableView } from "./viewFind";
 
 export function registerPreviewFind(
   services: WorkbenchServices,
@@ -19,14 +19,14 @@ export function registerPreviewFind(
   /** The preview a command is for: of `path`, else the active tab when it's a preview. */
   /** A viewer with a find bar (the Markdown preview, a PDF, a table…) and that bar. */
   interface Findable {
-    view: FileView;
+    view: FindableView;
     find: MarkdownFindBar;
     file: string;
   }
   const liveFindable = (tabId: string | undefined): Findable | undefined => {
     const view = tabId ? dock.liveView(tabId) : undefined;
-    const find = view instanceof FileView ? view.findBar() : undefined;
-    return view instanceof FileView && find ? { view, find, file: view.file } : undefined;
+    const find = isFindableView(view) ? view.findBar() : undefined;
+    return isFindableView(view) && find ? { view, find, file: view.file } : undefined;
   };
   /** The view a command is for: of `path`, else the active tab when it has a find bar. */
   const target = (path?: string): Findable => {
@@ -35,9 +35,13 @@ export function registerPreviewFind(
       const full = resolve(path);
       if (active && samePath(active.file, full)) return active;
       for (const tab of dock.tabs()) {
-        if (!samePath(String(stateField(tab.viewState, "path") ?? ""), full)) continue;
         const view = liveFindable(tab.id);
-        if (view) return view;
+        // A file by its path; a page or a chat by the name it gives itself (`chat:<id>`).
+        if (
+          view &&
+          (view.file === path || samePath(String(stateField(tab.viewState, "path") ?? ""), full))
+        )
+          return view;
       }
       throw new Error(`No preview of ${path} is open (viewer.openPreview opens one).`);
     }

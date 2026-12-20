@@ -526,9 +526,9 @@
       },
       "workbench.menuIcons": {
         "type": "boolean",
-        "default": true,
+        "default": false,
         "title": "Icons in menus",
-        "description": "Show an icon beside the items of menus and context menus. Off: text only (a check still shows which item is chosen).",
+        "description": "Show an icon beside the items of menus and context menus. Off: text only, with the icons' place left empty (a check still shows which item is chosen).",
         "order": 3.4
       },
       "workbench.colorTheme": {
