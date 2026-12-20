@@ -532,25 +532,40 @@ servers with their state and tool count.
 
 ### The IDE as an MCP server
 
-The other direction: the IDE can run an MCP server itself, so another agent (Claude Code, say) can
-use the IDE's commands and read its state.
+The other direction: the IDE can run an MCP server itself, so another app on your computer
+(Claude Desktop, Claude Code, Cursor, VS Code, Codex…) can use the IDE's commands and read its
+state.
 
-1. Turn on **MCP: Enabled** (`mcp.enabled`), or run **Start MCP server**. While it runs, the status
-   bar shows **MCP**; click it for the connection info. [Start MCP server](command:mcp.start)
-2. The dialog shows the address (`http://127.0.0.1:<port>/mcp`), a token and a ready-made command.
-   **Copy Claude Code command** puts it on the clipboard. In a terminal, in the project folder:
+1. Run **Connect another app…** (Help menu, or the command palette).
+   [Connect another app](command:mcp.connectApp) If the server is off it asks to turn it on
+   (`mcp.enabled`). While it runs, the status bar shows **MCP**; click it for the same dialog.
+2. Pick the app, press **Copy**, and put the snippet where the dialog says. For Claude Desktop
+   that is **Settings → Developer → Edit Config**:
 
-   ```bash
-   claude mcp add --transport http ide http://127.0.0.1:<port>/mcp --header "Authorization: Bearer <token>"
+   ```json
+   { "mcpServers": { "ide": { "command": "<the IDE's program>", "args": ["--mcp"] } } }
    ```
 
-3. The port and token change whenever the server restarts, so add it again after a restart. The
-   current address and token are also written to `mcp.json` in the app's data folder while the
-   server runs.
+   For Claude Code it is one command in a terminal. Restart the app if it asks for that.
+3. That's all: the snippet stays right. The app starts the IDE's program, and it finds the
+   running IDE by itself, every time.
 
-It listens on `127.0.0.1` only, and requests need the token. Commands that only read run directly;
-anything that writes files, runs programs or touches the network asks you (Allow once, Allow for
-this session, Deny), and destructive commands ask every time. For Claude Code's `/ide` link, see
+How it behaves:
+
+- **Which window:** the one you used last. To tie an app to one project, add `"--folder"` and
+  the folder's path to the arguments.
+- **The IDE is closed:** nothing opens by itself. The app has a tool, `ide_open`, that starts the
+  IDE (on a folder, if it names one) and connects; ask the app to "open the IDE". Claude Desktop
+  on Windows keeps the programs it starts in a sandbox of its own, so there it asks you to open
+  the IDE yourself; opening another folder from it works once a window is open.
+- **Asking first:** commands that only read run directly. Anything that writes files, runs
+  programs or touches the network asks you (Allow once, Allow for this session, Deny). Tick
+  **Don't ask again for** the app to keep that command allowed for it (the setting
+  `mcp.allowedClients`; **Forget allowed apps** clears it). Destructive commands ask every time.
+- It listens on `127.0.0.1` only, and requests need a token that changes with every start. An
+  app that takes a local HTTP address instead finds both at the bottom of the dialog.
+
+For Claude Code's `/ide` link, see
 [Claude Code's /ide](06-agents-channels.md#claude-codes-ide).
 
 ## The agent's settings
@@ -587,7 +602,8 @@ Settings not covered on the other pages:
 | `agent.readOnlyPaths` | git's folder, `.vscode/settings.json`, `.idea` | Paths the agent may read but never write. |
 | `agent.ignoreDefaults` | `true` | Keep secrets away from the agent. |
 | `agent.ignoreFiles` | `[]` | More patterns the agent's tools skip. |
-| `mcp.enabled` | `false` | Run the IDE's own MCP server. |
+| `mcp.enabled` | `false` | Run the IDE's own MCP server, so other apps on this computer can use the IDE. |
+| `mcp.allowedClients` | `{}` | The apps that may run commands without asking: `{ "<app>": ["<command id>"] }`, `"*"` for every command. |
 
 > **Note:** **Reset all** on the Settings page keeps the agent's settings (its models, agents and
 > their choices) unless you check "Also reset the agent's settings".

@@ -3,6 +3,20 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.31
+
+- **Other apps can use the IDE.** Help → **Connect another app…** gives Claude Desktop, Claude
+  Code, Cursor, VS Code, Codex or any MCP client one snippet to paste, and it keeps working:
+  the app finds the running IDE by itself, also after a restart. From there the app can open
+  files, search, run commands in the terminal and read what the IDE shows, in the window you
+  used last (or one folder's, with `--folder`).
+- **Opening projects from the other app:** it can open a folder in a new window, and start the
+  IDE when it's closed. (Claude Desktop on Windows can't start it from closed; open the IDE
+  yourself there.)
+- **Don't ask again:** the question for a command that changes something can remember the
+  answer for that app. Commands that can't be undone still ask every time. **Forget allowed
+  apps** clears the list.
+
 ## 0.1.30
 
 - **Find in an open chat.** Ctrl+F (Cmd+F) with the chat focused marks a word in your messages

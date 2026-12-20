@@ -5,8 +5,8 @@ agent, such as Claude Code, can use the same commands the UI uses (open files, s
 terminal commands, read diagnostics…) and read the IDE's state.
 
 - **Off by default.** Turn it on with the setting **MCP: Enabled** (`mcp.enabled`) or the command
-  **MCP: Start MCP server**. While it runs, the status bar shows **MCP** on the right; click it for
-  the connection info.
+  **MCP: Connect another app…** (also under Help). While it runs, the status bar shows **MCP** on
+  the right; click it for each app's setup.
 - **Local only.** It listens on `127.0.0.1` on a random port, at `http://127.0.0.1:<port>/mcp`
   (Streamable HTTP). Requests must carry `Authorization: Bearer <token>`; the token is new every
   time the server starts. Requests from browser pages on other origins and non-loopback `Host`
@@ -14,8 +14,9 @@ terminal commands, read diagnostics…) and read the IDE's state.
 - **You stay in control.** Calls run as caller `mcp` (with the client's name) under the permission
   policy: commands that only read (and UI-only commands with no effects, like switching the
   theme) run directly; anything that writes files, runs programs or touches the network asks you
-  (*Allow once* / *Allow for this session* / *Deny*); destructive commands (delete, replace in
-  files) ask every time. Commands marked as UI-only (`agent: "hidden"`, e.g. the palette) are not
+  (*Allow once* / *Allow for this session* / *Deny*, and **Don't ask again for <app>**, which
+  keeps the answer in `mcp.allowedClients`); destructive commands (delete, replace in files) ask
+  every time. Commands marked as UI-only (`agent: "hidden"`, e.g. the palette) are not
   offered at all. Every call is in the audit log with its caller.
 - **Start with `help_agentGuide`.** It is among the listed tools: what the IDE offers an agent,
   where its documentation is, and (`{ "topic": "extensions" }`) how to extend the IDE (D419).
@@ -27,6 +28,44 @@ terminal commands, read diagnostics…) and read the IDE's state.
   gets the same server without `mcp.enabled` being on: over HTTP when it takes HTTP servers, else
   through the IDE's own program as a stdio proxy (D211, D223). `agent.externalAgents.ideTools`
   turns this off.
+
+## Connecting another app (D497)
+
+**MCP: Connect another app…** shows a snippet for Claude Desktop, Claude Code, Cursor, VS Code,
+Codex and any other MCP client, with **Copy**. Each holds the same thing: the IDE's own program
+with `--mcp`,
+
+```json
+{ "mcpServers": { "<name>": { "command": "<the IDE's executable>", "args": ["--mcp"] } } }
+```
+
+and that line stays right. The server's port and token change with every start; the program
+started with `--mcp` reads the current ones itself (each window announces its server in
+`<data>/mcp/<pid>.json` while `mcp.enabled` is on) and bridges the app's stdin/stdout to it.
+
+- **Which window.** The one you used last. Add `"--folder", "<path>"` to the arguments to tie an
+  app to the window that has that folder open.
+- **The IDE isn't open.** Nothing starts by itself (apps start their MCP servers when they start).
+  The app gets three tools: `ide_open { folder? }`, which starts the IDE (on a folder when given)
+  and connects, and `ide_find_commands` / `ide_run_command`, which say what's missing until then.
+  A window you open yourself is found within seconds, and the app is told its tools changed.
+  One case can't start it: an app that keeps the programs it starts in a sandbox of its own
+  (Claude Desktop installed as a Windows package) would give the IDE a different data folder, so
+  `ide_open` says to open the IDE yourself. With a window already open it asks that window to
+  open the folder, which works everywhere.
+- **The IDE is open but `mcp.enabled` is off.** The tools answer that, with the command to run.
+- **The IDE restarted.** The next call finds the new address and is sent again.
+- **`ide_open` while connected** with another folder moves the connection to the window with
+  that folder (it comes forward, or a new window opens it).
+- **Don't ask again.** The question the IDE shows for a command that changes something has
+  **Don't ask again for <app>**: that command is kept for that app in the setting
+  `mcp.allowedClients` (`{ "claude-ai": ["editor.format"] }`; `"*"` allows every command). The
+  name is the one the app gives itself. Commands that can't be undone ask every time. **MCP:
+  Forget allowed apps** empties the list.
+- **An app that takes a local HTTP address** finds this window's address and token in the same
+  dialog; they change with every start.
+- `mcp.setupSnippets` returns the command, its arguments and the snippets (for an agent asked to
+  set another app up).
 
 ## What an agent sees
 

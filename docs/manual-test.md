@@ -4952,3 +4952,25 @@ In an installed release with a newer version out:
    the cursor is back in the prompt.
 4. With find open, send a message that will contain the word: the count goes up when the answer
    arrives.
+
+## D497 — Another app uses the IDE over MCP
+
+1. Help → **Connect another app…**: with the server off it asks to turn it on. The dialog has a
+   tab per app; **Copy** on Claude Desktop, paste into its config (Settings → Developer → Edit
+   Config), quit and reopen Claude Desktop. Its tools list shows the IDE's.
+2. In Claude Desktop ask it to open a file of the project in the IDE: it opens. Ask it to run a
+   command in the IDE's terminal: the IDE asks "Allow claude-ai to run …?". Tick **Don't ask
+   again for claude-ai**, Allow once. Ask again: nothing asks. Settings → `mcp.allowedClients`
+   holds the command; **MCP: Forget allowed apps** empties it.
+3. Close the IDE and open it again (new port and token), leave Claude Desktop running, and ask
+   it for something in the IDE: it works without touching the config.
+4. With the IDE open on one folder, ask Claude Desktop to open another folder in the IDE: it
+   calls `ide_open`, a window opens on that folder and the request goes on there. Close every
+   window and ask again: from Claude Code in a terminal (or Cursor) the IDE starts; from Claude
+   Desktop installed as a Windows package the answer says to open the IDE yourself.
+5. Turn `mcp.enabled` off and ask again: the answer says the IDE is open but its MCP server is
+   off, and names the command.
+6. Two windows on two folders: the app talks to the one used last. With `"--folder", "<path>"`
+   added to the arguments it talks to that folder's window only.
+7. Claude Code: the dialog's Claude Code tab, run the command in a terminal, `/mcp` lists the
+   IDE.

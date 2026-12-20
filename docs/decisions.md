@@ -90,6 +90,7 @@ unless noted.
 | · An update download that breaks off starts again; its progress stays on screen | D494 |
 | · Menus without icons by default, the column kept; find in the release notes; the settings search's mark | D495 |
 | · The title bar's logo is a menu; find in an open chat | D496 |
+| · Other apps use the IDE over MCP with one line that stays right: the binary finds the running window; allowed apps are remembered | D497 |
 
 ## Seeded from PLAN §19
 
@@ -17975,3 +17976,83 @@ search across chats (`agent.searchChats`) reads the transcripts and finds those.
 
 **Checked.** `logo-menu-chat-find-d496` (the menu's items, File taking its place, two matches in
 a chat and stepping), with screenshots.
+
+## D497 — Other apps reach the IDE over MCP by themselves
+
+**Why.** The owner turned the MCP server on and asked an agent in another app (Claude's desktop
+app) to use the IDE; it couldn't, and asked what it would take (2026-12-20). The server worked,
+but nothing outside could keep hold of it: the port and token are new with every start, Claude
+Desktop's configuration takes only programs it starts itself (stdio), and the one ready-made
+command was for Claude Code over HTTP and went stale at the next restart.
+
+**What.**
+- **`<the IDE's binary> --mcp`** (`mcp/stdio_connect.rs`) is a stdio MCP server that finds the
+  running IDE. An app's configuration holds that line once. Options: `--folder <dir>` (only the
+  window with that folder), `--user-data-dir <dir>` (a profile of its own).
+- **Windows announce their server.** While the server runs with `mcp.enabled` on, the window
+  writes `<data>/mcp/<pid>.json` (address, token, pid; private to the user like `mcp.json`),
+  through the new command `mcp_announce`. A server that runs only because a chat borrowed it
+  (D211) isn't announced: off stays off for other apps. Announcements nobody listens behind are
+  removed at the next announce. `mcp.json` stays for what reads it, and a window stopping its
+  server no longer removes another window's.
+- **Which window answers.** The proxy matches announcements with the windows' registry (D209):
+  with `--folder`, the window that has it; else the one focused last. The choice holds while
+  that window lives.
+- **A session of the proxy's own.** It answers the app's `initialize` itself and opens its own
+  session at the window with the app's `clientInfo`, so the IDE's question names the app. That
+  makes reconnecting possible: after a restart of the IDE the next call gets 401, 404 or no
+  connection, the proxy looks again, starts a session and sends the call once more.
+- **No window.** Nothing starts unasked: apps start their MCP servers when they start, and an
+  IDE opening with every start of Claude Desktop would be a nuisance. The proxy lists
+  `ide_open { folder? }`, `ide_find_commands` and `ide_run_command`; the last two answer what's
+  missing (not running, or running with the server off and the command that turns it on).
+  `ide_open` starts the IDE the command line's way (a window that has the folder comes forward)
+  and waits up to a minute for its server. It is also added to a window's own tool list, and
+  with another folder it moves the connection to that folder's window. A watcher looks every
+  three seconds for a window that came or went and sends `tools/list_changed`; the two generic
+  tools are there for apps that never list again.
+- **Don't ask again.** The MCP question has a checkbox "Don't ask again for <app>": the command
+  is kept for that app in the user setting `mcp.allowedClients` (`{ app: [command ids] }`, `"*"`
+  for all; `core/mcp/allowedClients.ts`). The policy (`createM2Policy`) takes `mcpRemembered` /
+  `rememberMcp`; destructive commands never use it. `mcp.forgetAllowedApps` empties it.
+- **Connect another app…** (`mcp.connectApp`, Help menu; the status bar's MCP item opens the
+  same dialog): asks before turning the server on, then a tab per app (Claude Desktop, Claude
+  Code, Cursor, VS Code, Codex, Other) with where the snippet goes and Copy
+  (`core/mcp/connectApps.ts`), and this window's address and token for apps that take HTTP.
+  `mcp.setupSnippets` returns the same for agents. `ide://mcp` gains `announced` and
+  `allowedClients`.
+
+- **Starting a window goes through a running one.** `ide_open` first asks a live window
+  (`Request::Window { folder }`, the windows' registry) to start it. A program started by a
+  packaged Windows app (Claude Desktop from its installer package) runs in that app's container
+  and gets the app's private copy of `%APPDATA%`: an IDE started straight from the proxy there
+  would run on a second, half-empty profile (seen on the owner's machine with builds started
+  from Claude's shell). With no window to ask and a package identity
+  (`GetCurrentPackageFullName`), `ide_open` refuses and says to open the IDE by hand. Handing the
+  start to the Windows shell (`explorer.exe <exe>`) was tried and doesn't leave the container.
+  Reading works from inside it: the announcements and the registry are files only the real IDE
+  writes.
+
+- **The switch and the list are the user's.** `mcp.enabled` and `mcp.allowedClients` join the
+  settings no agent, extension or MCP client may change (`AGENT_GUARDED`): an app could
+  otherwise ask once for "Set setting" and allow itself every command.
+
+**Considered.** A fixed port and a token kept across restarts would have served the apps that
+take a local HTTP address, but not Claude Desktop, and two windows can't share a port; the
+dialog still shows the address for those. Starting the IDE whenever the proxy starts: rejected
+as above. Starting the server from the proxy when `mcp.enabled` is off: rejected, the setting is
+the user's word.
+
+**Limits.** The app's name is what the app says it is: "Don't ask again" trusts a name another
+program on the computer could also give itself (it would still need the token, which only the
+user's own programs can read). The window is chosen when the proxy connects, not per call. An
+AppImage is announced by the file's path (`APPIMAGE`), so moving the file breaks the snippet.
+Not tried with the real Claude Desktop, Cursor or Codex here; the test drives the proxy with a
+small MCP client of its own.
+
+**Checked.** Rust: `stdio_connect_tests.rs` (the window order, a window found and its tools with
+`ide_open`, answers with no window, a restarted IDE found again and the call resent, `ide_open`
+starting one). Unit: `connectApps.test.ts`, `allowedClients.test.ts`, the policy's kept answer.
+UI: `mcp-connect-d497` (an outside program finds the window, lists and reads; a profile nobody
+runs; the question with "Don't ask again", kept, not asked again; the dialog, also in a small
+window).
