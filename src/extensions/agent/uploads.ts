@@ -27,7 +27,7 @@ import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
 import type { AgentSession } from "./session";
 import type { SessionManager } from "./sessions";
-import { mediaReachChanged } from "./view/mediaPlayers";
+import { mediaReachChanged, NOT_ON_THIS_COMPUTER } from "./view/mediaPlayers";
 
 /**
  * An image as base64 PNG, at most 1568 px on its longer side (what vision models use anyway; a
@@ -450,6 +450,10 @@ export function registerUploadCommands(
           : null;
         const file = own ?? path;
         if (!file) throw new Error("That file is no longer kept with the chat.");
+        // The chat's copy is gone and so is the original (a chat synced from another computer):
+        // said plainly, instead of an editor's "file not found".
+        if (kept && !own && !(await fsIpc.stat(file).catch(() => null)))
+          throw new Error(NOT_ON_THIS_COMPUTER);
         await ctx.execute("editor.openFile", { path: file });
         return { path: file };
       },

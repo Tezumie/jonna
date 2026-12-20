@@ -27,6 +27,9 @@ const addresses = new Map<string, string | null>();
 const live = new Map<HTMLElement, { chat: string; file: PlayableAttachment }>();
 
 const OUT_OF_REACH = "This file isn't in the folder that is open. Open its folder to play it here.";
+/** A file the chat kept a copy of, with no copy here: attached on another computer, or removed. */
+export const NOT_ON_THIS_COMPUTER =
+  "This file isn't on this computer: a chat's attached files stay on the computer they were attached on.";
 const NOT_PLAYABLE =
   "This file can't be played here (its format or codec isn't supported by the system's player).";
 
@@ -44,7 +47,7 @@ function showAddress(el: HTMLElement, url: string | null): void {
   } else {
     player.removeAttribute("src");
     player.hidden = true;
-    note.textContent = OUT_OF_REACH;
+    note.textContent = live.get(el)?.file.kept ? NOT_ON_THIS_COMPUTER : OUT_OF_REACH;
     note.hidden = false;
   }
 }
