@@ -135,7 +135,13 @@ levels there instead.
 
 Set `agent.fallbackModel` (or `fallbackModel:` in one of your agents' files) and a turn that hits a
 usage limit (a free tier's daily cap, a quota, credits that run out) goes on with that model after
-one retry, and says so. Without it, the turn stops at the limit.
+one retry, and says so. It also takes over when the provider stays unreachable or overloaded
+through three retries. Without it, the turn stops at the limit.
+
+When the limit's message says when it lifts ("resets 3pm", "try again in 2 hours"), the notice
+has **Continue at …**: press it and the chat goes on by itself a minute after that time, as a
+scheduled message (so the IDE has to be open then; one missed while it was closed runs when the
+folder opens). This works for external agents on a subscription too.
 
 ## Talk to the agent
 
@@ -753,6 +759,10 @@ there when you come back. A round where several agents answer counts once, and a
 worktree of its own speaks for itself (its notice has **Review changes** and **Merge**).
 `agent.notifyWhenAway` turns it off.
 
+On Windows a notification from the system shows as well, so you see it while working in another
+program; click it and the IDE comes forward with the chat. `agent.systemNotifications` turns
+that part off.
+
 **On your phone:** run **Send agent notifications to my phone** and give an
 [ntfy](https://ntfy.sh) topic URL, a Discord or Slack incoming webhook, or any https address that
 takes JSON. When the agent sends you a notification while the window isn't in front, it goes
@@ -864,7 +874,7 @@ The agent's settings are under Settings → **Agent**. The ones that matter most
 | `agent.model` | `""` | Model for new chats, as `provider/model`. Empty: the first local model. |
 | `agent.effort` | `default` | Reasoning effort for models that take it. |
 | `agent.thinking` | `auto` | Let reasoning models think before answering. |
-| `agent.fallbackModel` | `""` | A model to go on with at a usage limit. |
+| `agent.fallbackModel` | `""` | A model to go on with at a usage limit, or when the provider stays down. |
 | `agent.cloudContextLength` | `200000` | Most context to use with hosted models. |
 | `agent.autoCompactAt` | `80` | Summarize the older part of a chat when its messages fill this percent of their room (with `agent.autoCompact` on). |
 | `agent.runCommands` | `ask` | Whether the agent asks before running commands (`ask`, `auto`, `full`). |
@@ -881,6 +891,7 @@ The agent's settings are under Settings → **Agent**. The ones that matter most
 | `agent.formatOnFinish` | `false` | Run the formatter on the files the agent changed. |
 | `agent.followEdits` | `false` | Open each file the agent edits at the change, keeping focus in the chat. |
 | `agent.budget.perChat` | `0` | A spending limit per chat, in dollars (0: none). |
+| `agent.systemNotifications` | `true` | With the setting below: also a Windows notification you can click to go to the chat. |
 | `agent.notifyWhenAway` | `true` | The taskbar flash, and a notification when the chat isn't on screen, when the agent finishes or needs you while the window isn't focused. |
 | `agent.outputStyle` | `default` | How the agent talks while it works (`default`, `explanatory`, `learning`, or your own style's name). |
 | `agent.statusLine` | `{}` | A command whose first line of output shows in the status bar (Claude Code's `statusLine`). |

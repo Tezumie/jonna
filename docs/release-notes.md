@@ -3,6 +3,36 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.28
+
+External agents, first class.
+
+- **Claude Code, Codex and other external agents work like the built-in agent.** Their own
+  commands (`/compact`, `/context`, `/review`…) reach them, and **Compact session** compacts
+  the agent's own context. Their plan is one Plan card that updates. Plan and Ask put them in
+  their own read-only mode, and a finished plan has **Build**.
+- **Approval cards show what is asked:** the changed lines, the plan, the command, and the
+  agent's own answers when it has more than allow or reject.
+- **What they do between turns is reviewed.** When an agent goes on by itself after a
+  background command, its changes land under Changed files, and Stop stops it.
+- **They can use the IDE's connectors** and the chat's own tools: attached files, saving one
+  into the project, images, memory, skills, other chats. A screenshot reaches them as a picture.
+- **Your hooks, budget and format-on-save** apply to their turns too.
+- **A Windows notification when a chat needs you.** When a chat finishes or asks something
+  while you are in another program, a system notification shows; click it to go to the chat.
+  `agent.systemNotifications` turns it off.
+- **Continue when the limit resets.** A chat stopped by a usage limit that says when it lifts
+  has **Continue at …**, and goes on by itself then (while the IDE is open).
+- **A model for one subagent task.** Say "use <model> for that" and the agent's subagent runs
+  on it.
+- **The backup model** (`agent.fallbackModel`) now also takes over when a provider stays down,
+  not only at a usage limit.
+- **Remembered across restarts:** folded folders in Chats, the Inbox's board or list, folded
+  sections in Extensions and Source Control.
+- Fixed: a sound or video in a chat didn't play until a restart when its folder was opened
+  after the chat. A file that isn't on this computer now says so.
+- Fixed: a browser tab closed while loading could open its page in a window of its own.
+
 ## 0.1.27
 
 - **The floating window follows the IDE's window.** One you haven't moved stays centered at its

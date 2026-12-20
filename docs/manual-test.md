@@ -4841,3 +4841,53 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
    not maximized, then maximize it: the window is centered, a bit over half as wide.
 2. Restore the IDE down: centered again, inside the window.
 3. Drag the floating window to a corner, then maximize and restore: it stays where you put it.
+
+## D487 — Players, a stray browser window, folded folders
+
+1. Open a chat that has a sound file from the project attached, with no folder open: the
+   player says the file isn't in the folder that is open. Open the folder: the player plays
+   without a restart. Close the folder: the note is back.
+2. Open a slow page in a browser tab and close the tab at once: no window opens by itself.
+3. Fold two folders in the Chats view, quit and start again: they are still folded.
+
+## D488 — A model for one subagent task, the backup model, what survives a restart
+
+1. Ask the agent: "search the repo for TODOs with a subagent, on <a cheap model's name>": the
+   subagent's step runs on that model. With a name no model has, the agent says which there are.
+2. Set `agent.fallbackModel`, then cut the network for the chat's provider and send a message:
+   after three retries the turn goes on with the backup and says the first model isn't answering.
+3. Switch the Inbox to the board, fold a section in Extensions and one in Source Control, quit
+   and start again: all three are as you left them.
+
+## D489 — External agents
+
+In a chat with Claude Code (and again with Codex where it applies):
+
+1. `/compact` and `/context` are answered by the agent itself. **Compact session** in the
+   details panel does the same as `/compact`.
+2. Ask for a task with several steps: one Plan card that updates, no "Plan:" lines in the chat.
+3. Switch to Plan and ask for a plan: the agent writes no file. Its "ready to code?" card shows
+   the plan and its own three answers; pick "auto-accept edits": the chat is in Agent mode.
+4. With Review edits on, ask for an edit: the approval card shows the changed lines.
+5. Ask it to take a screenshot of the IDE (`workbench.screenshot`): it describes what it sees.
+6. Ask it to run a long command in the background and tell you when it's done: what it changes
+   after the command finishes appears under Changed files, and Stop works while it does.
+7. Add a connector in the IDE (not in the agent) and ask the agent to use it: it finds it
+   through the IDE's tools and calls it.
+8. Attach a file from outside the project and say "add this to the project": it does.
+9. The details panel's Context card has Messages, Attachments and "The agent's own prompt and
+   tools"; hover an IDE connector: it says the agent uses it through the IDE's tools.
+
+## D490 — A notification from the system
+
+1. Start a turn that takes a while, switch to another program: when it finishes, a Windows
+   notification shows with the chat's title. Click it: the IDE comes forward with the chat.
+2. The same with a turn that asks for approval.
+3. Turn off `agent.systemNotifications`: only the taskbar flash and the in-window notice.
+
+## D491 — Continue when the limit resets
+
+1. Reach a subscription's limit in Claude Code or Codex ("resets 3pm"): the chat's notice has
+   **Continue at …**. Press it: the notice says when it continues, and **Scheduled messages…**
+   lists it. At that time the chat goes on.
+2. A limit with no time named has only Retry and Continue.

@@ -100,6 +100,15 @@ Keeping the computer awake (D476): `set(on)` / `is_on()`, one switch for the pro
 `SetThreadExecutionState` on a thread of its own; macOS: `caffeinate`; Linux: `systemd-inhibit`.
 Commands: `keep_awake_set`, `keep_awake_get` (desktop build only).
 
+## toast.rs
+
+A notification from the system (D490): `notify(identifier, title, body, on_click)`. Windows: a
+toast through the `windows` crate (`UI_Notifications`), by the app id the taskbar uses
+(`instances::jump_list::app_id`), whose display name it writes under
+`HKCU\Software\Classes\AppUserModelId`; the last few toasts are kept alive so a click reaches
+its handler. Other systems: `Ok(false)`. Command: `app_notify` (desktop build only; never in a
+test run), which brings the window forward on a click and tells the front end through a channel.
+
 ## speech/
 
 Dictation without a key (D384): Whisper on the CPU with candle (pure Rust). `mod.rs`: the

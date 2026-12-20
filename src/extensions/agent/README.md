@@ -1858,3 +1858,40 @@ backend, the services a turn needs, no `document` or `window`), and
   (`chatWindows.ts`), widgets aren't themed (`widgets.ts`), edits aren't followed in an editor
   (`follow.ts`); the idle sweep's timer is the plain one.
 - **The whole thing with no window** is `src/headless` (the brain, the runner, the build).
+
+## External agents like the IDE's own; a system notification; going on at a limit's reset (D487–D491)
+
+- **Its commands are its own** (`agentOwnsSlash` in `acp.ts`): a slash command the agent
+  advertises goes to it; the IDE keeps the ones about its own side (`IDE_KEEPS`). `agent.compact`
+  in an `acp/` chat sends the agent `/compact`; `agent.slash` leaves out built-ins the agent has.
+- **Plan:** plan updates set `session.plan` (`ide://agent/session` `plan`), no notices.
+- **Modes:** `findQuietMode` (`core/acp/modes.ts`) picks the agent's read-only mode for Plan and
+  Ask; leaving it during a turn puts the chat in Agent. A Plan turn ends with Build and the plan
+  document.
+- **Permission cards:** `permissionPreview` and `ownChoices` (`core/acp/display.ts`) give the
+  card its `code` and `choices`; `agent.respondPermission { choice }` sends one back
+  (`ide://agent/session` `permissions[].code`, `.choices`).
+- **Steps:** pictures in a step's content (`media`), terminal output on its step, `args.line`,
+  raw output as detail.
+- **Between turns:** `beginBetween` / `endBetween` in `acp.ts` watch work the agent does after
+  its turn (changes reviewed and checkpointed; `workingBetweenTurns`; Stop cancels it).
+- **The user's settings:** `SessionStart`, `UserPromptSubmit` and `Stop` hooks, the per-chat
+  budget and `formatChanged` run for an external turn (`sessionTurn.ts`).
+- **Context card:** `ContextInput.agentsOwn` (`core/agent/chatDetails.ts`): Messages,
+  Attachments, "The agent's own prompt and tools".
+- **Commands lent to external agents** (discoverable, not in the palette):
+  `agent.mcpTools` (the IDE's connectors and their tools), `agent.callMcpTool { server, tool,
+  arguments }` (with the IDE's approval rules), `agent.lentTools` and `agent.useTool { tool,
+  input }` (`lentTools.ts`: chat_attachments, save_attachment, save_image, generate_image,
+  remember, recall, use_skill, notify, process_output, kill_process, list_chats, message_chat,
+  watch_pr, mcp_status). `ideToolsNote` (`openFolder.ts`) tells the agent about them.
+- **Titles:** `session_info_update` names the chat (`agentNamedChat` in `chatTitle.ts`); with no
+  IDE model the chat's agent is asked.
+- **`delegate`'s `model`** (D488): one task on a named model (`matchSpokenModel`).
+  `agent.fallbackModel` also takes over when a provider stays down.
+- **`agent.systemNotifications`** (D490, on): with `agent.notifyWhenAway`, a notification from
+  the system (`Presence.notify`, `windowIpc.notify`, Rust `app_notify` / `toast.rs`; Windows).
+- **`agent.continueAtReset`** (D491): a notice with `actions: ["whenReset"]` and `resetAt`
+  (`core/agent/limitReset.ts`) offers Continue at that time; the command schedules it.
+- `mediaReach.ts` (D487): told when a folder opens or closes, so the chat's players ask for
+  their files again; `NOT_ON_THIS_COMPUTER`.

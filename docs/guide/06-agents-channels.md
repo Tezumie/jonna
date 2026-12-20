@@ -303,6 +303,9 @@ report. Four come with the IDE:
 | **Review** | Reviews code or a change (read-only); also the automatic review (below). |
 | **General purpose** | A copy of the agent with its tools, for a self-contained task whose steps shouldn't fill the chat. |
 
+For one task you can name the model in your message ("search for it with a subagent, on the
+fast model"): that subagent runs on it, and nothing else changes.
+
 Every agent's page in the agent editor ends with **Subagents**: the built-in ones and yours, each
 with a model (**Same as the chat** by default; a fast one works well for Explore). As in Claude
 Code, a subagent is shared: its model and instructions are the same whichever agent runs it.
@@ -450,7 +453,24 @@ Other ACP agents go in `agent.externalAgents` (`{ "name": { "command": "…", "a
   folder and the next message moves it there.
 - **After a restart** their chats pick up where they left off: when the agent supports it, its own
   session is loaded again; otherwise the IDE sends it a recap with your next message.
-- **Their slash commands** appear in the "/" list while the chat uses the agent.
+- **Their slash commands** appear in the "/" list while the chat uses the agent, and a command
+  the agent has is the agent's: `/compact`, `/context`, `/clear` or `/review` go to it, not to the
+  IDE. **Compact session** in the details panel sends it its own `/compact`.
+- **Their plan** is the chat's Plan card, updated as they work.
+- **Plan and Ask** put the agent in its own read-only mode when it has one (Claude Code's plan
+  mode, Codex's read-only). A plan written in Plan ends with **Build**.
+- **Approval cards** show what is asked (the changed lines, the plan, the command) and the
+  agent's own answers when it offers more than allow and reject.
+- **Between turns.** An agent that goes on by itself after a background command is watched like
+  a turn: what it changes goes under review, and Stop stops it.
+- **Your hooks, budget and formatting** apply: `SessionStart`, `UserPromptSubmit` and `Stop`
+  hooks run, the per-chat budget counts, and changed files are formatted as your settings say.
+- **The IDE's connectors and the chat's tools.** Connectors you set up in the IDE are reachable
+  to the agent through the IDE's tools (`agent.mcpTools`, `agent.callMcpTool`), and so is what
+  the built-in agent has for a chat: its attached files, saving one into the project, images,
+  memory, skills, notifications, other chats (`agent.lentTools`, `agent.useTool`).
+- **Not there yet:** steps inside an agent's own subagents show as plain steps, and its
+  settings beyond model, effort and mode aren't shown.
 - **Guardian.** When Codex has its Guardian review a command, the command's row says so
   ("Guardian: approved · low risk"); open it for the reasoning. A command Guardian stopped shows
   as its own row.

@@ -80,6 +80,11 @@ unless noted.
 | · The floating window after a day's use; a setting put in settings.json; an external agent's own connectors | D484 |
 | · Any file attaches to a chat, kept with it and played in it; the Explorer keeps up with a folder made again; an agent writing between turns | D485 |
 | · A floating window nobody moved follows the IDE's window | D486 |
+| · Chat players follow the open folder; a closed browser tab opens no window; folded chat folders are remembered; a file that isn't on this computer says so | D487 |
+| · A model for one subagent task; the backup model covers a provider that is down; more view choices survive a restart | D488 |
+| · External agents work like the IDE's own agent: their commands, plan, modes, permission answers, pictures, work between turns, the IDE's connectors and the chat's tools | D489 |
+| · A notification from the system when a chat needs you | D490 |
+| · At a usage limit that says when it resets, the chat can go on by itself then | D491 |
 
 ## Seeded from PLAN §19
 
@@ -17618,3 +17623,171 @@ a file, a page and a terminal); it is dark, and shown in both of GitHub's themes
 again: centered at the starting size each time), `floating-window-d483`.
 
 **Not seen:** the real maximize button (scripts set the window's size).
+
+## D487 — Small things a day's use showed: players, a stray browser window, folded folders
+
+Four things the owner ran into.
+
+- **A chat's players after a folder was opened or closed.** A sound or video in a chat plays
+  from an address that only works while its folder is open. The address was learned once and
+  kept, so a chat opened before its folder showed "can't be played" until the IDE was started
+  again, and one kept after Close Folder pointed at a stream that now refused it. Opening or
+  closing a folder now drops what was learned (`mediaReach.ts`) and the players on the page ask
+  again.
+- **A browser tab closed while its page was loading** could still open the page, in a window of
+  its own, a moment after the tab was gone (seen once after File → Close Folder). The tab's
+  load is numbered; a closed tab's number no longer matches, and nothing opens
+  (`extensions/browser/view.ts`).
+- **Folded folders in the Chats view** are remembered across a restart (`chatsFolded`, with the
+  rest of the window's remembered state).
+- **An attached file that isn't on this computer** (a chat synced from another computer, or a
+  kept copy that was removed) says so, in the player's place and when its card is opened,
+  instead of "isn't in the folder that is open".
+
+**Checked:** `chat-files-d485` (extended: the chat opened again after Close Folder and Open
+Folder, the player back by itself).
+
+**Not seen:** the stray browser window again (it happened once; the cause is read from the
+code), a chat synced from another computer.
+
+## D488 — A model for one subagent task, a backup for a provider that is down, more that survives a restart
+
+Two of the owner's to-dos for the agent, and the view state that still reset.
+
+- **A model for one task.** The `delegate` tool takes `model`: "use the cheap one for the
+  search" in a message becomes a subagent on that model, for that task only. The name may be
+  said as a person says it (`matchSpokenModel` in `core/agent/subagents.ts`: the exact key, then
+  the one model whose name has every word); a name that fits none, or several, is refused with
+  the models there are. A subagent's standing model is still its own setting
+  (`agent.setSubagent`) or its file's `model:`.
+- **The backup model covers a provider that is down.** `agent.fallbackModel` took over only at
+  a usage limit. A provider that stays unreachable or overloaded through all three retries now
+  hands the turn to the backup as well, and the note says which it was ("hit a usage limit" or
+  "isn't answering").
+- **More view choices survive a restart:** the Inbox's board or list, the Extensions view's
+  folded sections (both in the window's remembered state, `uiChoice` / `setUiChoice` in
+  `workbench/persistence.ts`) and Source Control's folded sections (with the folder).
+
+**Checked:** unit tests (`subagents` with `matchSpokenModel`, `persistence`),
+`subagent-model-d488` (a name no model has is refused with the list; "mock coder" runs the
+task on its model).
+
+**Not seen:** a provider really down for three retries in the app (the branch is the usage
+limit's, with one more condition), the folds across a real restart (scripts run one session).
+
+## D489 — External agents work like the IDE's own agent
+
+The owner's priority: a chat with Claude Code, Codex or another ACP agent should behave like a
+chat with the IDE's own agent wherever the protocol allows. A survey of the two code paths
+found sixteen differences; T3 Code (MIT, read for ideas, no code taken) was the comparison for
+what a harness over these agents can do. What changed:
+
+- **Its commands are its own.** `/compact`, `/context`, `/clear`, `/review` and the like were
+  caught by the IDE and run on its own agent's machinery, which an external chat doesn't have.
+  A command the agent advertises now goes to the agent (`agentOwnsSlash` in `acp.ts`); the
+  IDE keeps only what is about the IDE's side of the chat (`/model`, `/rename`, `/schedule`…).
+  **Compact session** in the details panel sends the agent its own `/compact`.
+- **Its plan is the chat's plan.** Each plan update wrote a "Plan:" notice into the chat; a
+  long turn left dozens. Updates now set the chat's one plan (the Plan card, `ide://agent/session`
+  `plan`), as the IDE's agent's to-do list does.
+- **Plan and Ask.** With the chat in Plan or Ask, the agent is put in its own read-only mode
+  when it has one (`findQuietMode` in `core/acp/modes.ts`: Claude Code's plan, Codex's
+  read-only), not only told in words. A plan written in Plan mode ends with **Build** and is
+  kept as the chat's plan document. When the agent leaves its plan mode itself (the user chose
+  "yes, and auto-accept edits"), the chat follows.
+- **Permission cards say what is asked.** The card shows the change or the plan the request is
+  about (`permissionPreview` in `core/acp/display.ts`: a diff's changed lines, a plan's text, a
+  command), and when the agent offers answers of its own that aren't plain allow / reject
+  (Claude Code's three after a plan), the card shows those, each sent back as chosen
+  (`agent.respondPermission { choice }`).
+- **Steps show more:** a picture a step returns shows in the chat; a terminal's output stays on
+  its step; the line of a file a step names is where the file opens; raw output is the step's
+  detail when the agent sends no text.
+- **Work between turns.** Claude Code goes on by itself when a background command finishes.
+  Files it changed then were never put under review, and Stop did nothing. That work is now
+  watched like a turn: its changes are reviewed and checkpointed, Stop cancels it, and a
+  message sent meanwhile waits for it.
+- **The user's settings apply:** hooks (`SessionStart`, `UserPromptSubmit`, `Stop`), the
+  per-chat budget, and formatting of what the turn changed.
+- **The context card** shows what is known (the messages, the attachments) and calls the rest
+  what it is, "the agent's own prompt and tools", instead of the IDE's agent's rows.
+- **The IDE's connectors.** An external agent has its own MCP servers; the ones set up in the
+  IDE were out of its reach. Two commands lent to it list and call them (`agent.mcpTools`,
+  `agent.callMcpTool`), with the IDE's approval rules, and its first message says so.
+- **The chat's own tools.** What the IDE's agent has and an outside agent doesn't (the chat's
+  attachments, saving one into the project, images, memory, skills, notify, background
+  processes, other chats, watching a pull request) is lent the same way (`agent.lentTools`,
+  `agent.useTool`; `lentTools.ts`). A picture a lent command returns (a screenshot) reaches the
+  agent as a picture, not as a megabyte of text (`take_images` in `mcp/handler.rs`).
+- **Titles:** an agent that names its session names the chat; with no IDE model set up, the
+  chat's own agent is asked for a title.
+
+Not done, and why:
+
+- **Steps inside its subagents** arrive as flat steps: the protocol doesn't say which belong
+  to which.
+- **The agent's other settings** beyond model, effort and mode aren't shown.
+- **The IDE's rules files** (`AGENTS.md` and the like) aren't sent: these agents read them
+  themselves, and sending them twice costs context.
+- **A kept attachment outside the folder** can't be read through the IDE's file calls (they
+  stay inside the folder and the chat's own folder); the agents read such a path with their own
+  tools, under their own approval.
+- **Their login is never read.** What the IDE shows about an account is what the agent itself
+  reports.
+
+**Checked:** unit tests (`acp/modes`, `acp/display`, `chatDetails`, Rust `mcp::handler`),
+`acp-parity-d489` (63 steps against the mock agent started with `--parity`), and every other
+`acp-*` script plus `mcp-acp-m7-7`.
+
+**Not seen:** Claude Code and Codex themselves (the mock agent speaks the protocol as their
+adapters do, from their source and traces; the owner's first real chats are the test), a real
+plan-mode exit with three answers, a background command finishing in Claude Code.
+
+## D490 — A notification from the system when a chat needs you
+
+A chat that finished or asked something while the window was behind another flashed the
+taskbar button and left a notification inside the window: nothing for somebody looking at
+another program. It now also shows the system's own notification on Windows; clicking it
+brings the window forward and shows the chat. `agent.systemNotifications` (on) turns it off,
+and `agent.notifyWhenAway` still turns off all of it.
+
+**No new dependency.** `tauri-plugin-notification` (MIT / Apache-2.0) was the obvious choice,
+but its Windows toasts have no click, and the click is the point. The `windows` crate the app
+already builds has the toast API behind three more features (`UI_Notifications`,
+`Data_Xml_Dom`, `Foundation`), so `src-tauri/src/toast.rs` calls it directly: about a hundred
+lines, by the app id the taskbar already uses. The id's display name is written under
+`HKCU\Software\Classes\AppUserModelId`, so a build started without the installer's shortcut
+can show toasts too.
+
+macOS and Linux keep the Dock or taskbar signal and the in-window notification: their
+notifications need a signed bundle or a D-Bus call, which nobody here can check yet.
+
+Test runs never show one. Phone notifications (ntfy, Discord, Slack, D282) are unchanged.
+
+**Checked:** Rust unit tests (`toast`: the texts as valid XML, cut on characters), one real
+toast shown by the ignored test `shows_a_toast`, clippy for both builds.
+
+**Not seen:** a click on a toast from the installed app (the handler is the API's own; the
+owner's first finished chat in the background is the test), Focus Assist's handling.
+
+## D491 — At a usage limit that says when it resets, the chat can go on by itself then
+
+Claude Code and Codex on a subscription stop with "limit reached, resets 3pm"; the person then
+has to remember to come back. T3 Code offers to resume at the reset, and it is the right idea.
+
+`limitResetAt` (`core/agent/limitReset.ts`) reads the time from what was said: a clock time
+("reset at 3pm", "resets 3:05 AM"), a span ("try again in 2 hours 13 minutes", "retry after
+120 seconds"), an exact date, or seconds since 1970 after "reset". When a turn ends on a usage
+limit with such a time (an error, or an external agent's short answer saying so), its notice
+has **Continue at 3:01 pm**: one scheduled message a minute after the reset
+(`agent.continueAtReset`, on the schedules that exist since D253). Like every schedule it runs
+while the IDE is open, and one missed while it was closed runs when the folder opens.
+
+A limit with no time named gets no button: nothing is guessed. With a backup model set
+(`agent.fallbackModel`) the IDE's own agent switches at once instead, as before.
+
+**Checked:** unit tests (`limitReset`: the phrasings above, times past or absurd refused),
+`acp-parity-d489` (the button, the schedule, once only).
+
+**Not seen:** a real limit's wording from each agent today (they change it; a wording this
+doesn't read only loses the button).
