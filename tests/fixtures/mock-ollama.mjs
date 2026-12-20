@@ -9,7 +9,7 @@ import { handleSpeech } from "./mock-speech.mjs";
 
 const port = Number(process.argv[2] ?? 11999);
 // The model the mock offers, and its context window: the website's screenshots set these to
-// look like a real local model (website-handoff/screenshots.jsonc).
+// look like a real local model (the site repo's scripts/screenshots).
 const modelName = process.env.MOCK_OLLAMA_MODEL || "mock-coder:1b";
 const contextLength = Number(process.env.MOCK_OLLAMA_CONTEXT) || 8192;
 // With a context set, token counts are estimated from the request (a quarter of its characters)
@@ -1942,7 +1942,7 @@ function d389Scripted(messages, user) {
 }
 
 /**
- * The website's screenshots (website-handoff/screenshots.jsonc): chats that read like real work
+ * The website's screenshots (the site repo's scripts/screenshots): chats that read like real work
  * in its demo project (an invoices API). Triggered by their ordinary wording, so the screenshots
  * show no test phrases. Null: not one of these.
  */
@@ -2032,7 +2032,7 @@ function demoScripted(messages, user) {
         ],
       };
     return {
-      text: "<title>Invoice totals off by a cent</title>\n`lineTotal` rounded with `toFixed(2)`, which rounds the **binary** float: `1.005` is stored as `1.00499…`, so it became `1.00`. Every line was rounded before summing, so bigger orders drifted further. Totals are now added up in whole cents:\n\n```js\nconst toCents = (dollars) => Math.round((dollars + Number.EPSILON) * 100);\n```\n\n- `src/invoices/total.js`: lines and the subtotal in cents, tax applied once at the end.\n- `src/invoices/total.test.js`: half cents on one line and across lines.\n\nAll 9 tests pass.",
+      text: "<title>Invoice totals off by a cent</title>\n`lineTotal` rounded with `toFixed(2)`, which rounds the **binary** float: `1.005` is stored as `1.00499…`, so it became `1.00`. Every line was rounded before summing, so bigger orders drifted further. Totals are now added up in whole cents:\n\n```js\nconst toCents = (dollars) => Math.round((dollars + Number.EPSILON) * 100);\n```\n\n- `src/invoices/total.js`: lines and the subtotal in cents, tax applied once at the end.\n- `src/invoices/total.test.js`: half cents on one line and across lines.\n\nAll 12 tests pass.",
     };
   }
   // #general with @all: the main agent answers, and the built-in team (Plato plans, Gabby talks it
