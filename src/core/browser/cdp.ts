@@ -51,6 +51,61 @@ export function parseTargets(text: string): CdpTarget[] {
   }
 }
 
+/** The browsers the IDE knows how to find and attach to (all speak the same protocol). */
+export const EXTERNAL_BROWSERS = ["chrome", "edge", "brave"] as const;
+export type ExternalBrowserKind = (typeof EXTERNAL_BROWSERS)[number];
+export const browserLabel = (kind: ExternalBrowserKind): string =>
+  kind === "edge" ? "Edge" : kind === "brave" ? "Brave" : "Chrome";
+
+/**
+ * The browser's own socket from its `DevToolsActivePort` file (D493): the port on the first line,
+ * the socket's path on the second. Null when the text isn't that.
+ */
+export function activePortSocket(text: string | null | undefined): string | null {
+  const [first, second] = (text ?? "").split(/\r?\n/).map((l) => l.trim());
+  const port = Number(first);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+  if (!second || !/^\/devtools\/browser\/[\w-]+$/.test(second)) return null;
+  return `ws://127.0.0.1:${port}${second}`;
+}
+
+/** The browser's own socket and name from `/json/version` text; null when it isn't one. */
+export function versionSocket(text: string): { socket: string; browser: string } | null {
+  try {
+    const v = JSON.parse(text) as { webSocketDebuggerUrl?: unknown; Browser?: unknown } | null;
+    const socket = v?.webSocketDebuggerUrl;
+    if (typeof socket !== "string" || !/^ws:\/\//.test(socket)) return null;
+    return { socket, browser: typeof v?.Browser === "string" ? v.Browser : "" };
+  } catch {
+    return null;
+  }
+}
+
+/** Target.getTargets' answer as the targets `pickExternalPage` reads (pages only attach). */
+export function targetsOf(result: unknown): CdpTarget[] {
+  const infos = (result as { targetInfos?: unknown } | null)?.targetInfos;
+  if (!Array.isArray(infos)) return [];
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  return infos
+    .filter((t): t is Record<string, unknown> => !!t && typeof t === "object")
+    .filter((t) => typeof t.targetId === "string")
+    .map((t) => ({
+      id: text(t.targetId),
+      type: text(t.type),
+      url: text(t.url),
+      title: text(t.title),
+      // What marks a target as one to attach to, for pickExternalPage (the id is what's used).
+      webSocketDebuggerUrl: text(t.targetId),
+    }));
+}
+
+/** The ordinary pages among `targets`: what the user would call the browser's tabs. */
+export function externalPages(targets: readonly CdpTarget[]): CdpTarget[] {
+  return targets.filter(
+    (t) => t.type === "page" && !/^(devtools|chrome-extension|edge-extension):/i.test(t.url ?? ""),
+  );
+}
+
 /** Command-line arguments for Chrome or Edge: the port, a separate profile, no first-run pages. */
 export function launchArgs(port: number, profile: string, url?: string): string[] {
   return [
@@ -134,11 +189,16 @@ export class CdpClient {
 
   constructor(
     private readonly send: (text: string) => void,
-    private readonly onEvent: (method: string, params: unknown) => void,
+    private readonly onEvent: (method: string, params: unknown, session?: string) => void,
     private readonly timeoutMs = 15000,
   ) {}
 
-  request<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  /** `session`: the attached target the request is for (flat sessions); none is the browser's. */
+  request<T = unknown>(
+    method: string,
+    params: Record<string, unknown> = {},
+    session?: string,
+  ): Promise<T> {
     if (this.closed) return Promise.reject(new Error(this.closed));
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
@@ -148,7 +208,7 @@ export class CdpClient {
       }, this.timeoutMs);
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
       try {
-        this.send(JSON.stringify({ id, method, params }));
+        this.send(JSON.stringify({ id, method, params, ...(session && { sessionId: session }) }));
       } catch (err) {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -165,6 +225,7 @@ export class CdpClient {
       error?: { message?: unknown };
       method?: unknown;
       params?: unknown;
+      sessionId?: unknown;
     };
     try {
       msg = JSON.parse(text) as typeof msg;
@@ -182,7 +243,12 @@ export class CdpClient {
       else p.resolve(msg.result ?? {});
       return;
     }
-    if (typeof msg.method === "string") this.onEvent(msg.method, msg.params);
+    if (typeof msg.method === "string")
+      this.onEvent(
+        msg.method,
+        msg.params,
+        typeof msg.sessionId === "string" ? msg.sessionId : undefined,
+      );
   }
 
   /** The socket closed: waiting requests fail with `reason`, later ones too. */

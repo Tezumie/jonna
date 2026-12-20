@@ -609,6 +609,37 @@ pub async fn debug_find_browser(kind: String) -> Result<Option<String>> {
     .map_err(|e| crate::error::Error::Exec(e.to_string()))
 }
 
+/// The running browser's debugging port file (D493), as written: null while its remote
+/// debugging is off. `own`: the browser the IDE started with its own profile, not the user's
+/// everyday one.
+#[tauri::command]
+pub async fn debug_browser_active_port(
+    state: State<'_, AppState>,
+    kind: String,
+    own: bool,
+) -> Result<Option<String>> {
+    let data = state.dirs.data.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if own {
+            crate::debug::browsers::active_port_in(&crate::debug::browsers::own_profile(
+                &data, &kind,
+            ))
+        } else {
+            crate::debug::browsers::active_port(&kind)
+        }
+    })
+    .await
+    .map_err(|e| crate::error::Error::Exec(e.to_string()))
+}
+
+/// The folder of the IDE's own browser profile for `kind` (D493).
+#[tauri::command]
+pub async fn debug_browser_own_profile(state: State<'_, AppState>, kind: String) -> Result<String> {
+    Ok(crate::debug::browsers::own_profile(&state.dirs.data, &kind)
+        .to_string_lossy()
+        .into_owned())
+}
+
 /// Keeps the computer awake, or lets it sleep again (D476); returns what it is now.
 #[cfg(feature = "desktop")]
 #[tauri::command]

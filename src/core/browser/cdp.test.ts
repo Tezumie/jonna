@@ -1,17 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  activePortSocket,
   bindingMessage,
   bindingName,
   bridgeCall,
   bridgeInstall,
   CdpClient,
+  externalPages,
   externalUrl,
   launchArgs,
   parsePort,
   parseTargets,
   pickExternalPage,
   pngSize,
+  targetsOf,
+  versionSocket,
 } from "./cdp";
 
 test("D341: the page to work on in /json/list", () => {
@@ -118,4 +122,67 @@ test("D341: protocol requests answer once; events go to the listener; close fail
   client.close("The browser closed.");
   await assert.rejects(third, /browser closed/);
   await assert.rejects(client.request("Page.reload"), /browser closed/);
+});
+
+test("D493: the browser's own socket from its port file and from /json/version", () => {
+  assert.equal(
+    activePortSocket("9222\n/devtools/browser/0a1b-2c3d\n"),
+    "ws://127.0.0.1:9222/devtools/browser/0a1b-2c3d",
+  );
+  assert.equal(
+    activePortSocket("9222\r\n/devtools/browser/abc"),
+    "ws://127.0.0.1:9222/devtools/browser/abc",
+  );
+  // Not a port file: nothing to connect to (never another host or path).
+  assert.equal(activePortSocket(""), null);
+  assert.equal(activePortSocket(null), null);
+  assert.equal(activePortSocket("9222"), null);
+  assert.equal(activePortSocket("99999\n/devtools/browser/abc"), null);
+  assert.equal(activePortSocket("9222\n@evil.example/devtools/browser/abc"), null);
+  assert.deepEqual(
+    versionSocket(
+      '{"Browser":"Chrome/159.0","webSocketDebuggerUrl":"ws://127.0.0.1:9222/devtools/browser/x"}',
+    ),
+    { socket: "ws://127.0.0.1:9222/devtools/browser/x", browser: "Chrome/159.0" },
+  );
+  assert.equal(versionSocket("not json"), null);
+  assert.equal(versionSocket('{"Browser":"x"}'), null);
+});
+
+test("D493: the browser's tabs from Target.getTargets; requests and events carry their session", async () => {
+  const targets = targetsOf({
+    targetInfos: [
+      { targetId: "W", type: "service_worker", url: "https://a.example/sw.js", title: "" },
+      { targetId: "D", type: "page", url: "devtools://devtools/x", title: "DevTools" },
+      { targetId: "N", type: "page", url: "chrome://newtab/", title: "New Tab" },
+      { targetId: "A", type: "page", url: "https://a.example/", title: "A" },
+      { type: "page", url: "https://no-id.example/" },
+      null,
+    ],
+  });
+  assert.deepEqual(
+    externalPages(targets).map((t) => t.id),
+    ["N", "A"],
+  );
+  assert.equal(pickExternalPage(targets)?.id, "A");
+  assert.equal(pickExternalPage(targets, "chrome://newtab")?.id, "N");
+  assert.deepEqual(targetsOf(null), []);
+
+  const sent: string[] = [];
+  const events: string[] = [];
+  const client = new CdpClient(
+    (t) => sent.push(t),
+    (method, _params, session) => events.push(`${session ?? "browser"}:${method}`),
+    1000,
+  );
+  const answer = client.request("Page.enable", {}, "S1");
+  void client.request("Target.getTargets").catch(() => {});
+  assert.equal(JSON.parse(sent[0] ?? "").sessionId, "S1");
+  assert.equal("sessionId" in JSON.parse(sent[1] ?? ""), false);
+  client.handle('{"id":1,"result":{},"sessionId":"S1"}');
+  await answer;
+  client.handle('{"method":"Page.loadEventFired","params":{},"sessionId":"S1"}');
+  client.handle('{"method":"Target.targetDestroyed","params":{"targetId":"A"}}');
+  assert.deepEqual(events, ["S1:Page.loadEventFired", "browser:Target.targetDestroyed"]);
+  client.close("done");
 });

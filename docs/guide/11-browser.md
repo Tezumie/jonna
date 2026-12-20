@@ -175,6 +175,24 @@ storage and session storage at once.
 > **Tip:** To set breakpoints in a page's scripts, debug it in Chrome or Edge from the IDE. See
 > [Debugging](13-debugging.md).
 
+## Your own Chrome, Edge or Brave
+
+An agent can also work in a real browser on your computer, for a site you're signed in to or
+anything the preview can't show. Nothing is installed and no extension is needed; ask it in
+words ("open Chrome and check my dashboard").
+
+- **A window of its own.** The agent starts Chrome, Edge or Brave with a profile the IDE keeps
+  for it. Sign in to a site there once and it stays signed in, in every project. This works
+  without any setup.
+- **The window you have open**, with your everyday sign-ins. Open
+  `chrome://inspect/#remote-debugging` in it and turn on **Allow remote debugging for this
+  browser instance**. The browser then asks you to allow each connection. The switch goes off
+  when the browser restarts.
+
+The agent can list the browser's tabs, switch between them, open one and close one. Starting or
+connecting asks you in the chat first. Other Chromium browsers work when you start them with
+`--remote-debugging-port`; Firefox and Safari aren't supported.
+
 ## Device sizes
 
 Choose **Device size (responsive mode)** in the More menu (or the device button in DevTools) to

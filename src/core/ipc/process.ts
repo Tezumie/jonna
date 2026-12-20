@@ -441,8 +441,17 @@ export const debugSocketIpc = {
    * Where Chrome or Edge is installed (Rust looks: the page's fs access can't see Program
    * Files), or null.
    */
-  findBrowser: (kind: "chrome" | "edge"): Promise<string | null> =>
+  findBrowser: (kind: "chrome" | "edge" | "brave"): Promise<string | null> =>
     call<string | null>("debug_find_browser", { kind }),
+  /**
+   * The running browser's `DevToolsActivePort` file (its port, then its socket's path), or null
+   * while its remote debugging is off (D493).
+   */
+  activePort: (kind: "chrome" | "edge" | "brave", own = false): Promise<string | null> =>
+    call<string | null>("debug_browser_active_port", { kind, own }),
+  /** The folder of the IDE's own browser profile for `kind` (logins kept across projects). */
+  ownProfile: (kind: "chrome" | "edge" | "brave"): Promise<string> =>
+    call<string>("debug_browser_own_profile", { kind }),
   /** The browser pane's debugging port for the next start (WebView2 only; 0: off). */
   setPanePort: (port: number): Promise<void> => call<void>("debug_set_pane_port", { port }),
   /** Every process on this machine, as `ps` or PowerShell printed it (debug/processes.ts). */

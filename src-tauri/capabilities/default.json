@@ -404,6 +404,8 @@
     "allow-debug-autoattach-dispose",
     "allow-debug-list-processes",
     "allow-debug-find-browser",
+    "allow-debug-browser-active-port",
+    "allow-debug-browser-own-profile",
     "allow-debug-set-pane-port",
     "allow-keep-awake-set",
     "allow-keep-awake-get",

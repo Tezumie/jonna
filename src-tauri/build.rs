@@ -375,6 +375,8 @@ const COMMANDS: &[&str] = &[
     "debug_autoattach_dispose",
     "debug_list_processes",
     "debug_find_browser",
+    "debug_browser_active_port",
+    "debug_browser_own_profile",
     "debug_set_pane_port",
     "keep_awake_set",
     "keep_awake_get",

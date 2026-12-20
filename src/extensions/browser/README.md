@@ -88,11 +88,15 @@ rewriting the page's media rules and matchMedia, kept across the tab's reloads).
 input through a DataTransfer with input and change events, or dropped on any other element;
 `core/agent/browserUpload.ts` plans which, tested; at most 10 MB), `browser.locate` (an element's
 center in the screenshot's frame), `browser.screenshot` `ifShown` (never brings a tab forward).
-**The user's own browser** (D341, `external.ts`, protocol half `core/browser/cdp.ts` tested):
-`browser.launchExternal` starts the installed Chrome or Edge with a debugging port and its own
-profile (the workspace's IDE folder, `external-browser-profile`), `browser.connectExternal`
-attaches to one the user started with `--remote-debugging-port`, `browser.disconnectExternal`
-lets go. Over the DevTools protocol (Rust's local-only debug socket, D143) the IDE installs the
+**The user's own browser** (D341, D493; `external.ts`, protocol half `core/browser/cdp.ts` tested):
+`browser.launchExternal` starts the installed Chrome, Edge or Brave with a profile of the IDE's
+own (one per browser in the app's folder, so sign-ins last across projects; the port is the
+browser's choice), or connects to that window when it is open. `browser.connectExternal`
+attaches to the window the user has open (`running`: remote debugging allowed in it, found by
+its `DevToolsActivePort` file, Rust `debug/browsers.rs`) or to one started with
+`--remote-debugging-port` (`port`). `browser.disconnectExternal` lets go (`close`: also closes
+the IDE's own window). The connection is the browser's own socket and the tab worked in a
+session of it: `browser.externalTabs`, `useExternalTab`, `newExternalTab`, `closeExternalTab`. Over the DevTools protocol (Rust's local-only debug socket, D143) the IDE installs the
 same bridge (Rust `browser_bridge_source`), which reports through a protocol binding and is called
 through Runtime.evaluate, so the page commands (snapshot, find, text, click, type, press, select,
 scroll, wait, eval, console, input, upload, locate, navigate, back, forward, reload, screenshot)
@@ -127,7 +131,8 @@ servers: links, redirect, form, new tabs, popup), `tests/scripts/browser-m7-12.j
 new tabs, named tabs, opener.location, popup.document, streamed HTML),
 `tests/scripts/browser-downloads-m7-12.jsonc` (Windows), `downloadsModel.test.ts`,
 `embedGeometry.test.ts`, `tests/scripts/workbench-m6.jsonc`,
-`tests/scripts/browser-agent-m7-58.jsonc` (the agent's input, find, text, eval, batch, dark mode, tabs).
+`tests/scripts/browser-agent-m7-58.jsonc` (the agent's input, find, text, eval, batch, dark mode, tabs),
+`tests/scripts/browser-external-d493.jsonc` (a real Chrome: start, tabs, connect again; Windows).
 
 **Multi-root workspaces** (D251, `address.ts`): a file address shows with its folder's name first
 ("api/index.html", read back the same way); each folder's files are previewed by that folder's own

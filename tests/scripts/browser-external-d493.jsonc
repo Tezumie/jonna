@@ -1,0 +1,78 @@
+// D493: the browser commands on a real Chrome. The IDE starts the installed Chrome with a profile
+// of its own (no folder needed for it, no port given), works in a page of it, opens a second tab,
+// lists and switches tabs, closes one (the other is worked in then), connects again to the window
+// that is already open, and closes it. Needs Chrome installed, so it runs on Windows only.
+{
+  "name": "browser-external-d493",
+  "platforms": ["win32"],
+  "steps": [
+    {
+      "run": "browser.launchExternal",
+      "input": { "url": "http://localhost:11998/agent-lab.html" },
+      "expect": { "tab": "external", "browser": "Chrome", "title": "Agent lab" },
+      "timeoutMs": 40000
+    },
+    {
+      "run": "browser.find",
+      "input": { "query": "drop" },
+      "expect": { "matches": [{ "line": { "$contains": "Drop here" } }] }
+    },
+    {
+      "state": "ide://browser",
+      "expect": [
+        { "tab": "external", "shownIn": { "$contains": "own profile" }, "input": "trusted" }
+      ]
+    },
+    {
+      "run": "browser.newExternalTab",
+      "input": { "url": "http://localhost:11998/" },
+      "expect": { "tab": "external", "url": { "$contains": "localhost:11998" } },
+      "save": "second",
+      "timeoutMs": 20000
+    },
+    { "run": "browser.externalTabs", "expect": { "tabs": { "$length": 2 } } },
+    // Back to the first tab by a part of its address; the commands work there again.
+    {
+      "run": "browser.useExternalTab",
+      "input": { "url": "agent-lab" },
+      "expect": { "title": "Agent lab" },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "browser.text",
+      "input": { "tab": "external" },
+      "expect": { "text": { "$contains": "Drop here" } }
+    },
+    {
+      "run": "browser.screenshot",
+      "input": { "tab": "external" },
+      "expect": { "width": { "$gte": 100 } }
+    },
+    // Closing the tab worked in: the one left is worked in.
+    { "run": "browser.closeExternalTab", "expect": { "closed": true } },
+    {
+      "run": "browser.externalTabs",
+      "expect": { "tabs": [{ "id": "${second.id}", "current": true }] },
+      "timeoutMs": 15000
+    },
+    { "run": "browser.disconnectExternal", "expect": { "disconnected": true } },
+    // The window is still open: launching again connects to it, nothing new starts.
+    {
+      "run": "browser.launchExternal",
+      "expect": { "tab": "external", "url": { "$contains": "localhost:11998" } },
+      "timeoutMs": 30000
+    },
+    { "run": "browser.externalTabs", "expect": { "tabs": { "$length": 1 } } },
+    {
+      "run": "browser.disconnectExternal",
+      "input": { "close": true },
+      "expect": { "disconnected": true, "closed": true }
+    },
+    // Remote debugging of the everyday browser is off in a test: it says how to turn it on.
+    {
+      "run": "browser.connectExternal",
+      "input": { "running": "brave" },
+      "expectError": "remote debugging"
+    }
+  ]
+}

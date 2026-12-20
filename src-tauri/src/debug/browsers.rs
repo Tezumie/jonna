@@ -8,6 +8,17 @@ use std::path::{Path, PathBuf};
 /// The browser's executable, or None. `kind`: "chrome" or "edge" (Chromium counts as Chrome
 /// where Chrome isn't installed, as VS Code's js-debug does on Linux).
 pub fn find(kind: &str) -> Option<PathBuf> {
+    if kind.eq_ignore_ascii_case("brave") {
+        return brave_candidates()
+            .into_iter()
+            .find(|p| p.is_file())
+            .or_else(|| {
+                ["brave", "brave-browser"]
+                    .iter()
+                    .find_map(|n| crate::exec::format::find_program(n))
+                    .filter(|p| is_exe(p))
+            });
+    }
     let edge = kind.eq_ignore_ascii_case("edge");
     candidates(edge)
         .into_iter()
@@ -145,6 +156,119 @@ fn on_path(edge: bool) -> Option<PathBuf> {
         .iter()
         .find_map(|n| crate::exec::format::find_program(n))
         .filter(|p| is_exe(p))
+}
+
+fn env_dirs(names: &[&str]) -> Vec<PathBuf> {
+    names
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(PathBuf::from)
+        .collect()
+}
+
+fn brave_candidates() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        let mut roots = env_dirs(&[
+            "ProgramFiles",
+            "ProgramW6432",
+            "ProgramFiles(x86)",
+            "LOCALAPPDATA",
+        ]);
+        roots.extend(["C:\\Program Files", "C:\\Program Files (x86)"].map(PathBuf::from));
+        roots
+            .into_iter()
+            .map(|r| {
+                r.join("BraveSoftware")
+                    .join("Brave-Browser")
+                    .join("Application")
+                    .join("brave.exe")
+            })
+            .collect()
+    } else if cfg!(target_os = "macos") {
+        vec![PathBuf::from(
+            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        )]
+    } else {
+        [
+            "/usr/bin/brave-browser",
+            "/usr/bin/brave",
+            "/snap/bin/brave",
+        ]
+        .iter()
+        .map(PathBuf::from)
+        .collect()
+    }
+}
+
+/// Where the browser keeps its everyday profile ("chrome", "edge" or "brave"): the folder its
+/// `DevToolsActivePort` file is written to while remote debugging is on.
+fn profile_dirs(kind: &str) -> Vec<PathBuf> {
+    let kind = kind.to_ascii_lowercase();
+    if cfg!(windows) {
+        let rel: &[&str] = match kind.as_str() {
+            "edge" => &["Microsoft", "Edge", "User Data"],
+            "brave" => &["BraveSoftware", "Brave-Browser", "User Data"],
+            _ => &["Google", "Chrome", "User Data"],
+        };
+        env_dirs(&["LOCALAPPDATA"])
+            .into_iter()
+            .map(|r| rel.iter().fold(r, |p, part| p.join(part)))
+            .collect()
+    } else if cfg!(target_os = "macos") {
+        let rel: &[&str] = match kind.as_str() {
+            "edge" => &["Microsoft Edge"],
+            "brave" => &["BraveSoftware", "Brave-Browser"],
+            _ => &["Google", "Chrome"],
+        };
+        env_dirs(&["HOME"])
+            .into_iter()
+            .map(|h| {
+                rel.iter()
+                    .fold(h.join("Library").join("Application Support"), |p, part| {
+                        p.join(part)
+                    })
+            })
+            .collect()
+    } else {
+        let names: &[&str] = match kind.as_str() {
+            "edge" => &["microsoft-edge"],
+            "brave" => &["BraveSoftware/Brave-Browser"],
+            _ => &["google-chrome", "chromium"],
+        };
+        env_dirs(&["HOME"])
+            .into_iter()
+            .flat_map(|h| names.iter().map(move |n| h.join(".config").join(n)))
+            .collect()
+    }
+}
+
+/// The text of the running browser's `DevToolsActivePort` file (its debugging port, then the
+/// path of its socket), or None while remote debugging is off. Only that one small file of the
+/// browser's own profile folder is read.
+pub fn active_port(kind: &str) -> Option<String> {
+    profile_dirs(kind)
+        .into_iter()
+        .find_map(|dir| active_port_in(&dir))
+}
+
+/// The same file of the profile folder `dir` (the IDE's own browser profile).
+pub fn active_port_in(dir: &Path) -> Option<String> {
+    let file = dir.join("DevToolsActivePort");
+    let size = std::fs::metadata(&file).ok()?.len();
+    if size == 0 || size > 1024 {
+        return None;
+    }
+    std::fs::read_to_string(file).ok()
+}
+
+/// The IDE's own profile folder for `kind` (logins kept across projects, D493).
+pub fn own_profile(data: &Path, kind: &str) -> PathBuf {
+    let kind = match kind.to_ascii_lowercase().as_str() {
+        "edge" => "edge",
+        "brave" => "brave",
+        _ => "chrome",
+    };
+    data.join("browser-profile").join(kind)
 }
 
 fn is_exe(path: &Path) -> bool {
