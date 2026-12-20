@@ -4834,3 +4834,10 @@ With an Anthropic key and at least one MCP server whose tools are deferred:
    writes files into it (a render's output folder): the files appear without Refresh.
 8. A chat with Claude Code: start a long command in the background and wait. When it reports
    by itself, the answer's cursor stops blinking a moment after the last word.
+
+## D486 — A floating window nobody moved follows the IDE's window
+
+1. Start the IDE after an update (the release notes open in the floating window) with the IDE
+   not maximized, then maximize it: the window is centered, a bit over half as wide.
+2. Restore the IDE down: centered again, inside the window.
+3. Drag the floating window to a corner, then maximize and restore: it stays where you put it.

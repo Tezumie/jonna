@@ -28,6 +28,8 @@ export class FloatingWindow implements Disposable {
   private box: Box | null = null;
   /** The box as drawn: `box` fitted to the page as it is now. */
   private shown: Box | null = null;
+  /** The user moved or sized it: it stays where they put it. Until then it follows the page. */
+  private chosen = false;
   private maximized = false;
   private content: HTMLElement | null = null;
   private readonly frame: HTMLElement;
@@ -123,6 +125,7 @@ export class FloatingWindow implements Disposable {
     // The next one opens at the starting size and place again, wherever this one was left.
     this.box = null;
     this.shown = null;
+    this.chosen = false;
     this.release();
     this.maximized = false;
     this.element.classList.remove("is-maximized");
@@ -157,8 +160,12 @@ export class FloatingWindow implements Disposable {
     else {
       // The IDE's window minimized (or squeezed for a moment): the page is a sliver. The window
       // keeps where the user put it; fitted to the sliver, it came back tiny in a corner.
-      if (!this.box && (area.w < FLOATING_MIN.w || area.h < FLOATING_MIN.h)) return;
-      this.box ??= defaultFloatingBox(area);
+      const sliver = area.w < FLOATING_MIN.w || area.h < FLOATING_MIN.h;
+      if (!this.box && sliver) return;
+      // Until the user moves or sizes it, it is where a new one opens for the page as it is
+      // now (D486): one opened in a small window and never touched was left small and off
+      // center once the IDE was maximized, and hung over the edge once it was made smaller.
+      if (!this.box || (!this.chosen && !sliver)) this.box = defaultFloatingBox(area);
       // What is drawn fits the page as it is now; `box` stays what the user chose.
       box = clampFloatingBox(this.box, area);
       this.shown = box;
@@ -205,6 +212,7 @@ export class FloatingWindow implements Disposable {
     body.classList.add("is-dragging", "is-moving-floating", mark);
     this.drag.add(
       on(view, "pointermove", (e) => {
+        this.chosen = true;
         this.box = clampFloatingBox(
           next(e.clientX - down.clientX, e.clientY - down.clientY, start),
           this.area(),

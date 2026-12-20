@@ -11,10 +11,7 @@ agent, your own models and your own keys.
 
 [jonna.dev](https://jonna.dev) · [Why Jonna](https://jonna.dev/why) · [Download](https://jonna.dev/download) · [Pricing](https://jonna.dev/pricing)
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/jonna-light.png" />
-  <img src="docs/images/jonna-dark.png" alt="Jonna with a chat open: the list of chats, the agent's answer to a bug report, and panels for the environment, context use, changes and the plan" width="100%" />
-</picture>
+<img src="docs/images/jonna-dark.png" alt="Jonna with a project open: the file explorer, a chat with Claude Code about a song, panels for the environment, connectors, context use and changes, and beside them a Markdown file, a web page and a terminal" width="100%" />
 
 ---
 

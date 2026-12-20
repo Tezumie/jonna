@@ -1,0 +1,32 @@
+// D486: a floating window nobody moved follows the IDE's window: opened in a small window it is
+// at the starting place for the larger one after a maximize, and again for the smaller one.
+{
+  "name": "floating-follow-d486",
+  "steps": [
+    { "run": "dev.setWindowSize", "input": { "width": 900, "height": 600 } },
+    { "wait": 400 },
+    { "run": "settings.open" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating:not([hidden])" },
+      "expect": [
+        { "box": [{ "$lte": 40 }, { "$exists": true }, { "$lte": 900 }, { "$lte": 600 }] }
+      ],
+      "timeoutMs": 5000
+    },
+    { "run": "dev.setWindowSize", "input": { "width": 1400, "height": 900 } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating:not([hidden])" },
+      "expect": [{ "box": [{ "$gte": 230 }, { "$gte": 90 }, 900, { "$gte": 660 }] }],
+      "timeoutMs": 5000
+    },
+    { "run": "dev.setWindowSize", "input": { "width": 900, "height": 600 } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating:not([hidden])" },
+      "expect": [{ "box": [{ "$lte": 40 }, { "$lte": 90 }, { "$lte": 880 }, { "$lte": 600 }] }],
+      "timeoutMs": 5000
+    }
+  ]
+}

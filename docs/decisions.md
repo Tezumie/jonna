@@ -79,6 +79,7 @@ unless noted.
 | · A floating window for pages and any tab; provider rows with one button and a menu; menus without icons | D483 |
 | · The floating window after a day's use; a setting put in settings.json; an external agent's own connectors | D484 |
 | · Any file attaches to a chat, kept with it and played in it; the Explorer keeps up with a folder made again; an agent writing between turns | D485 |
+| · A floating window nobody moved follows the IDE's window | D486 |
 
 ## Seeded from PLAN §19
 
@@ -17596,3 +17597,24 @@ opened, added to the project and saved), `explorer-watch-d485`, `attachments-m7-
 by path), a video's player, the 1 GB limit, the overflow batch in a real window (its handling is
 unit-tested) and the writing cursor with a real agent (no script has an agent that writes
 between turns).
+
+## D486 — A floating window nobody moved follows the IDE's window
+
+The release notes open in the floating window at startup, while the IDE's window is still its
+small first size. The box it opened with was kept (D484 made the user's box something a resize
+never changes), so after a maximize it sat small and left of center, and after a restore down
+it hung over the right edge.
+
+The box is the user's only once they move or size it (`chosen` in `workbench/dock/floating.ts`).
+Until then it is the starting box for the page as it is now, worked out again on every resize:
+centered, a bit over half the width. A window the user placed stays where they put it, fitted
+to the page, as before; the next one opened starts untouched again. A minimized IDE (a page
+that is a sliver) still changes nothing.
+
+The README's picture is a newer one of the owner's (a project with a chat, the details cards,
+a file, a page and a terminal); it is dark, and shown in both of GitHub's themes.
+
+**Checked:** `floating-follow-d486` (opened at 900 by 600, the IDE made 1400 by 900 and small
+again: centered at the starting size each time), `floating-window-d483`.
+
+**Not seen:** the real maximize button (scripts set the window's size).
