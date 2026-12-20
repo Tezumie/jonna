@@ -42,7 +42,7 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
   too, not replaced.
   Commands: `commands.ts` (sessions, modes, slash, mentions), `sendCommands.ts` (`agent.send`,
   `agent.startInFolder`), `openFolder.ts` (`agent.openFolder`: an agent opens a folder and its chat
-  moves in; what external agents are told about the IDE, D470), `reviewCommands.ts` (accept / reject, review diffs, checkpoints),
+  moves in, switching the window when another folder is open, D492; what external agents are told about the IDE, D470), `reviewCommands.ts` (accept / reject, review diffs, checkpoints),
   `modelCommands.ts` (models, providers, keys), `mentionContext.ts` (@-mention context).
 - **Turn** (`sessionTurn.ts` → `core/agent/loop`): system prompt from `context.ts` (AGENTS.md /
   CLAUDE.md + IDE digest), native tool calls or the text protocol, live streaming.
@@ -782,6 +782,12 @@ Usage stays a tab of its own.
   became Fork (D422, below). `agent.handoff {session?, to?, prompt?, send?}` switches the chat's mode (a notice says
   so) and puts the prompt in the box or sends it; in a group chat the agent answers next (it joins
   if it isn't in it).
+- D493: `agent.forkSession { side }` is a side chat ("Ask in a side chat" under an answer: the copy
+  opens beside the chat, titled "… (side chat)"); `item` naming one of the user's own messages
+  forks from before it, with the message in the fork's box (`agent.compose`). Messages keep `at` (sent / turn ended): `spokenAge` under your message and after the
+  agent's name, kept current by the view. `agent.restartAgent` starts an external agent's process
+  over (its own configuration read again; at once when idle, else when the turn ends:
+  `restartExternal`). `agent.moveChatHere` and `agent.openFolder` move chats between folders (D492).
 - Forks (D422, `core/agent/forks.ts`): `agent.forkSession {session?, item?, agent?}` copies the
   saved chat up to and including `item` (all of it without one) into a new chat and opens it
   (`forkedChat`: no pending edits, checkpoints or external agent's session; cut at a message, no

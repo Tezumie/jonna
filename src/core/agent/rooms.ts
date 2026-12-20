@@ -254,6 +254,18 @@ export function relativeAge(time: number, now = Date.now()): string {
   return new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** The same in words, beside an answer (D493): "just now", "3 minutes ago", "yesterday". */
+export function spokenAge(time: number, now = Date.now()): string {
+  const s = Math.max(0, (now - time) / 1000);
+  const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  if (s < 60) return "just now";
+  if (s < 3600) return count(Math.floor(s / 60), "minute");
+  if (s < 86400) return count(Math.floor(s / 3600), "hour");
+  if (s < 2 * 86400) return "yesterday";
+  if (s < 30 * 86400) return count(Math.floor(s / 86400), "day");
+  return new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 /**
  * The sidebar's Recent list (D245): with a folder open, its conversations first, newest first,
  * then other folders'; with none open, everything by time (the old Chats list's order).

@@ -211,6 +211,11 @@ agents you pick.
 - **Who's speaking:** each reply shows its agent's face and name when the speaker changes. In a
   group chat, **@** lists the members first, and the members pill mentions one or opens **Agents
   in this chat…**. The mode pill and Shift+Tab are off: each agent answers in its own mode.
+- **A side chat:** every reply has **Ask in a side chat**. A copy of the chat up to that reply
+  opens beside it, for a question about the reply; the chat itself stays on its work.
+- **Forking from your own message:** **Fork** under a message of yours starts a chat with what
+  came before it and puts the message in the box, to change and send.
+- **When:** each message says when it was written ("3 minutes ago"); hover for the time.
 - **Forking a chat:** every reply has **Fork** among its actions. It starts a new chat from that
   point and leaves this one as it is. Its menu opens at the button: the chat's own agent first,
   then the others, so a fork can go on with another agent. In the Chats list a fork sits under the

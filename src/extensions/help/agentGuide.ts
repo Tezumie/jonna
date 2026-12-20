@@ -38,6 +38,10 @@ Check before you describe them to the user.
 - Terminals: terminal.start for servers and long commands, terminal.readOutput for what the
   user's terminals show.
 - Browser preview and DevTools: browser.open, browser.devtools, browser.console.
+- A real Chrome, Edge or Brave on the user's computer: browser.launchExternal (a window with a
+  profile of the IDE's own, sign-ins kept), or browser.connectExternal { running: "chrome" } for
+  the one they have open; then the browser commands with tab "external", browser.externalTabs for
+  its tabs. Nothing is installed.
 - Git: git.* commands (ide://git).
 - Settings: ide://settings to read, settings.set { key, value } to change one.
 - When the user asks you to use or demo one of the IDE's tools, drive it with its commands

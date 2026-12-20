@@ -344,9 +344,9 @@
     color: var(--status-danger-fg);
   }
   .agent-user {
-    padding: 10px 12px;
+    padding: 10px 14px;
     background: var(--bg-surface-raised);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lifted);
   }
   .agent-user-text {
     line-height: 1.55;
@@ -392,6 +392,37 @@
   }
   .agent-msg-actions .icon-button:hover {
     color: var(--fg-default);
+  }
+  /* When it was written, after who wrote it. */
+  .agent-msg-age::before {
+    content: "·";
+    margin-right: var(--space-2);
+  }
+  .agent-msg-age {
+    flex: none;
+    margin-left: var(--space-2);
+    color: var(--fg-subtle);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  /* In a narrow chat the name gives way (an ellipsis), never a second line. */
+  .agent-msg-model {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .agent-msg-actions > .icon-button,
+  .agent-msg-cost {
+    flex: none;
+  }
+  /* Under your own message it comes first: no dot before it, a gap after. */
+  .agent-msg-actions.is-user .agent-msg-age {
+    margin-left: 0;
+    margin-right: var(--space-2);
+  }
+  .agent-msg-actions.is-user .agent-msg-age::before {
+    content: none;
   }
   .agent-msg-model,
   .agent-msg-cost {

@@ -5,10 +5,18 @@
 const FORK_MARK = " (fork)";
 
 /** The title of a fork of a chat titled `title` (a fork of a fork isn't marked twice). */
-export function forkTitle(title: string | undefined): string {
+export function forkTitle(title: string | undefined, mark: string = FORK_MARK): string {
   const base = title?.trim() || "Chat";
-  return base.endsWith(FORK_MARK) ? base : `${base}${FORK_MARK}`;
+  // A side chat of a fork (or the other way round) carries the newest mark only.
+  const bare = [FORK_MARK, SIDE_MARK].reduce(
+    (t, m) => (t.endsWith(m) ? t.slice(0, -m.length) : t),
+    base,
+  );
+  return `${bare}${mark}`;
 }
+
+/** What a side chat's title ends with (D493): a fork opened beside its chat for a question. */
+export const SIDE_MARK = " (side chat)";
 
 /** The saved items up to and including `item`; null when the chat has no such item. */
 export function itemsUpTo<T extends { id?: unknown }>(
@@ -57,7 +65,14 @@ export function storedImageIds(items: unknown): string[] {
  */
 export function forkedChat(
   saved: Record<string, unknown>,
-  options: { from: string; item?: string; now: number },
+  options: {
+    from: string;
+    item?: string;
+    now: number;
+    side?: boolean;
+    /** Up to the message before `item` (a fork from one of the user's own messages, D493). */
+    before?: boolean;
+  },
 ): Record<string, unknown> | null {
   const {
     changeset: _changeset,
@@ -91,7 +106,10 @@ export function forkedChat(
     ...rest,
     meta: {
       ...meta,
-      title: forkTitle(typeof before.title === "string" ? before.title : undefined),
+      title: forkTitle(
+        typeof before.title === "string" ? before.title : undefined,
+        options.side ? SIDE_MARK : FORK_MARK,
+      ),
       updated: options.now,
       forkOf: options.from,
     },
@@ -101,12 +119,13 @@ export function forkedChat(
   if (options.item !== undefined) {
     kept = itemsUpTo(items, options.item);
     if (!kept) return null;
+    if (options.before) kept = kept.slice(0, -1);
   }
   // Forked while the original works: what is still under way stays with it (the fork would
   // open it as "interrupted when the IDE closed", which it wasn't).
   kept = withoutUnfinishedTail(kept);
   // The whole chat: nothing after it to forget.
-  if (kept.length < items.length) {
+  if (kept.length < items.length || options.before) {
     out.items = kept;
     delete out.plan;
     delete out.attachedRules;

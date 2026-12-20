@@ -12,7 +12,12 @@ import { parseSuggestion } from "../../../core/agent/extensionSuggest";
 import { encodeFace } from "../../../core/agent/faces";
 import { type GroupMember, isGroupContext } from "../../../core/agent/groupChat";
 import { formatCost } from "../../../core/agent/prices";
-import { ROOM_BRIEF_PREFIX, relativeAge, type ThreadRow } from "../../../core/agent/rooms";
+import {
+  ROOM_BRIEF_PREFIX,
+  relativeAge,
+  spokenAge,
+  type ThreadRow,
+} from "../../../core/agent/rooms";
 import { withoutWrapperTags } from "../../../core/agent/title";
 import { TURN_CARD_TOOLS } from "../../../core/agent/turnTools";
 import { h, on } from "../../../core/dom/index";
@@ -405,6 +410,13 @@ export function repliesRow(host: ItemHost, item: string): HTMLElement | null {
 
 // `data-key`: a row updated in place (morph) keeps a button's listener, so a button is only ever
 // reused for the same action (D422: Retry's became Fork's when the row lost its Retry).
+/** "3 minutes ago" beside who wrote an answer; the view keeps it current (`data-at`). */
+function answerAge(at: number): HTMLElement {
+  const el = h("span", { class: "agent-msg-age", "data-at": String(at) }, spokenAge(at));
+  setTooltip(el, new Date(at).toLocaleString());
+  return el;
+}
+
 const actionButton = (glyph: IconName, label: string, run: () => void): HTMLElement => {
   const b = h(
     "button",
@@ -585,7 +597,11 @@ function renderUser(item: Extract<Item, { type: "user" }>, host: ItemHost): HTML
     h(
       "div",
       { class: "agent-msg-actions is-user" },
+      // When it was sent (D493), then the buttons.
+      item.at ? answerAge(item.at) : null,
       actionButton("copy", "Copy message", () => host.copy(item.text)),
+      // A new chat from before this message, with it in the box to change (D493).
+      item.sideTask || item.auto ? null : forkButton(host, item.id),
       host.idle() && !item.sideTask
         ? actionButton("pencil", "Edit message", () =>
             host.run("agent.editMessage", { session: host.session.id, item: item.id }),
@@ -801,12 +817,22 @@ function renderAssistant(
           // row is updated in place (morph), where a button keeps its listener, so one that
           // moved into another's place would do the other's work.
           forkButton(host, item.id),
+          // A question about this answer, beside the chat (D493): the chat itself goes on.
+          actionButton("messages-square", "Ask in a side chat", () =>
+            host.run("agent.forkSession", {
+              session: host.session.id,
+              item: item.id,
+              side: true,
+            }),
+          ),
           answer === "latest" && host.idle() && host.canRetry()
             ? actionButton("refresh-ccw", "Retry", () =>
                 host.run("agent.retry", { session: host.session.id }),
               )
             : null,
           item.model ? h("span", { class: "agent-msg-model" }, item.model) : null,
+          // When it was written, kept current by the view (D493).
+          item.at ? answerAge(item.at) : null,
           item.cost ? h("span", { class: "agent-msg-cost" }, formatCost(item.cost)) : null,
         ),
       );

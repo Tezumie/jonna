@@ -116,6 +116,10 @@ export const devExtension: BuiltinExtension<WorkbenchServices> = {
               position: cs.position,
               scrollTop: Math.round(el.scrollTop),
               html: el.outerHTML.slice(0, html ?? 600),
+              // What a text field holds (its markup doesn't say).
+              ...((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && {
+                value: el.value.slice(0, 2000),
+              }),
             };
           }),
       }),

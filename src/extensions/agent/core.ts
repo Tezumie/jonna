@@ -71,6 +71,7 @@ import { memoryFor } from "./memory";
 import { registerModelChoices } from "./modelChoices";
 import { registerNewChatMenu } from "./newChatMenu";
 import { registerOpenedTracking } from "./opened";
+import { movesWithFolder } from "./openFolder";
 import { registerOutputStyles } from "./outputStyles";
 import { commandDenied, DEFAULT_DENIED_COMMANDS, shellLineAsks } from "./permissions";
 import { registerPhoneNotify } from "./phoneNotify";
@@ -627,6 +628,8 @@ export function activateAgentCore(
     sub.add(
       workspace.onDidClose(() => {
         for (const s of sessions.all()) {
+          // Its own agent is switching the window's folder, and it goes along (D492).
+          if (movesWithFolder(s.id)) continue;
           // The chat says why it stopped, with Continue (in this folder or the next, D161).
           s.stop("the folder was closed");
           void s.save();

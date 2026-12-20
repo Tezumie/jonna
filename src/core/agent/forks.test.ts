@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { forkedChat, forkOrder, forkTitle, itemsUpTo, storedImageIds } from "./forks";
+import { forkedChat, forkOrder, forkTitle, itemsUpTo, SIDE_MARK, storedImageIds } from "./forks";
 
 test("a fork's title is marked once", () => {
   assert.equal(forkTitle("Plan the API"), "Plan the API (fork)");
@@ -135,4 +135,26 @@ test("the images a fork takes along: stored ones, once each", () => {
   ];
   assert.deepEqual(storedImageIds(items), ["m1", "m3"]);
   assert.deepEqual(storedImageIds(undefined), []);
+});
+
+test("D493: a side chat's title, and a fork from one of the user's own messages stops before it", () => {
+  assert.equal(forkTitle("Plan", SIDE_MARK), "Plan (side chat)");
+  assert.equal(forkTitle("Plan (fork)", SIDE_MARK), "Plan (side chat)");
+  assert.equal(forkTitle("Plan (side chat)"), "Plan (fork)");
+  const saved = {
+    meta: { title: "Plan" },
+    items: [
+      { type: "user", id: "u1", text: "one" },
+      { type: "assistant", id: "a1", text: "first", streaming: false },
+      { type: "user", id: "u2", text: "two" },
+      { type: "assistant", id: "a2", text: "second", streaming: false },
+    ],
+  };
+  const fork =
+    forkedChat(saved, { from: "s1", item: "u2", now: 5, before: true, side: true }) ?? {};
+  assert.deepEqual(
+    (fork.items as { id: string }[]).map((i) => i.id),
+    ["u1", "a1"],
+  );
+  assert.equal((fork.meta as { title: string }).title, "Plan (side chat)");
 });

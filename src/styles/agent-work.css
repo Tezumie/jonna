@@ -363,20 +363,22 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--space-3);
+    gap: var(--space-2);
     margin-top: var(--space-2);
     color: var(--fg-subtle);
     font-size: var(--text-sm);
   }
-  .agent-queued-back,
-  .agent-queued-now {
-    padding: 0;
-    color: var(--fg-muted);
-    font-size: var(--text-sm);
-    cursor: pointer;
+  /* The note, then its two buttons (the same small buttons as the chat's other offers). */
+  .agent-queued-note > span {
+    margin-right: var(--space-1);
   }
-  .agent-queued-back:hover,
-  .agent-queued-now:hover:not(:disabled) {
-    color: var(--fg-default);
+  /* Filled, without an outline: quiet beside the bubble above them. */
+  .agent-queued-note .button {
+    border-color: transparent;
+    background: var(--bg-surface-raised);
+  }
+  .agent-queued-note .button:hover:not(:disabled) {
+    border-color: transparent;
+    background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
   }
 }

@@ -494,6 +494,7 @@ async function sendTurn(
       type: "user",
       id: newId("u"),
       text,
+      at: Date.now(),
       turn: session.turn,
       ...(withMode.length && { context: withMode }),
       // Plan or Ask on one of the user's agents shows as that (D249).
@@ -1345,6 +1346,7 @@ ${stop.reason}`);
       if (it.type === "assistant") {
         it.model ??= choice.model;
         it.modelKey ??= choice.key;
+        it.at ??= Date.now();
         // Who wrote it (D231): a group chat's member, or the agent the chat is with.
         if (session.turnSpeaker) it.speaker ??= session.turnSpeaker;
       }

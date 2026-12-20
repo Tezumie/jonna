@@ -313,6 +313,11 @@
         "category": "Agent"
       },
       {
+        "id": "agent.restartAgent",
+        "title": "Restart this chat's agent",
+        "category": "Agent"
+      },
+      {
         "id": "agent.clearChats",
         "title": "Clear chats…",
         "category": "Agent"

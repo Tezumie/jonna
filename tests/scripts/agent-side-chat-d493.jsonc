@@ -1,0 +1,87 @@
+// D493: under an answer, who wrote it and when ("just now"), and "Ask in a side chat": a copy of
+// the chat up to that answer opens beside it, the original stays. Under your own message: when it
+// was sent and Fork, which starts a chat from before that message with it in the box to change.
+// Messages sent while the agent works have real buttons. Against tests/fixtures/mock-ollama.mjs.
+{
+  "name": "agent-side-chat-d493",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "agent.newSession", "save": "a" },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello", "session": "${a.session}" },
+      "expect": { "answer": "Hello from mock." },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello SECONDMARK", "session": "${a.session}", "wait": true },
+      "timeoutMs": 20000
+    },
+    { "wait": 3000 },
+    { "state": "ide://agent/session", "expect": { "status": "idle" }, "timeoutMs": 20000 },
+    { "state": "ide://agent/session", "save": "chat" },
+    // When each was written: under your messages and beside the model's name.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions.is-user .agent-msg-age", "limit": 5 },
+      "expect": [{ "html": { "$contains": "just now" } }, { "html": { "$contains": "just now" } }],
+      "timeoutMs": 10000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions:not(.is-user) .agent-msg-age", "limit": 5 },
+      "expect": { "$length": 2 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions.is-user [data-fork]", "limit": 5 },
+      "expect": { "$length": 2 }
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // A side chat from the first answer: beside the chat, holding the first exchange.
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-msg-actions [aria-label='Ask in a side chat']" }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "title": { "$contains": "(side chat)" },
+        "items": { "$length": 2 },
+        "id": { "$not": "${a.session}" }
+      },
+      "timeoutMs": 15000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // From your second message: what came before it, and the message in the box.
+    {
+      "run": "agent.forkSession",
+      "input": { "session": "${a.session}", "item": "${chat.items.2.id}" },
+      "save": "f"
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${f.session}",
+        "title": { "$contains": "(fork)" },
+        "items": { "$length": 2 }
+      },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": "textarea.agent-input", "limit": 5 },
+      "expect": { "$contains": "\"value\":\"hello SECONDMARK\"" },
+      "timeoutMs": 10000
+    }
+  ]
+}

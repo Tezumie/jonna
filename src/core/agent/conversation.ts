@@ -61,6 +61,8 @@ export type Item =
       type: "user";
       id: string;
       text: string;
+      /** When it was sent (D493), shown under the message. */
+      at?: number;
       context?: string[];
       /**
        * The IDE's state when the message was sent (active editor, problems, git…), kept with the
@@ -127,6 +129,8 @@ export type Item =
       raw?: string;
       /** Which model (or external agent) wrote it, shown under the answer. */
       model?: string;
+      /** When its turn ended (D493): "3 minutes ago" beside who wrote it. */
+      at?: number;
       /** That model's key ("<provider>/<model>", "acp/<agent>"): the chat list's logo (D364). */
       modelKey?: string;
       /**

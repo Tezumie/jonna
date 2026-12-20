@@ -644,6 +644,9 @@ reload. It can also enter a worktree that already exists.
   it now; `/clear` starts a new chat in place of this one.
 - **A chat from another folder** says "Started in …" above the prompt: **Open** *folder* opens
   that folder, **Continue here** ties the chat to the folder you have open.
+  The agent can do either for you: ask it to move the chat here, or to open another folder (the
+  window switches to it and the chat goes along; with another chat at work in the folder, it
+  opens in a second window instead).
 - **A chat started with no folder open** is listed under **No folder** once a folder is open.
   Opened, it offers **Continue here**, which makes it one of this folder's chats (also
   **Continue in this folder** in the list's right-click menu).

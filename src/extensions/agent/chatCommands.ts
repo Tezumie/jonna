@@ -17,6 +17,7 @@ import { updateSavedMeta } from "./sessionStore";
 import type { SessionManager } from "./sessions";
 import { subagentRuns } from "./subagentRuns";
 import { messageReveal } from "./threadTabs";
+import { helperRootOf } from "./toolRoots";
 
 /** What a chat's commands change in its saved meta. */
 interface ChatMeta {
@@ -159,15 +160,16 @@ export function registerChatCommands(
     id: "agent.forkSession",
     title: "Fork chat",
     description:
-      'Starts a new chat from a point in an agent chat (D422): copies the conversation up to and including `item` (the id of a message in ide://agent/session; default: all of it) into a new chat ("… (fork)") and opens it. The original stays as it is and the two go on separately; the Chats list shows the fork under it. `agent` hands the fork to another agent (a name as agent.handoff takes: the name of an agent, `agent`, `plan` or `ask`). Edits waiting for review stay with the original.',
+      "Starts a new chat from a point in an agent chat (D422): copies the conversation up to and including `item` (the id of a message in ide://agent/session; default: all of it; one of the user's own messages: the conversation before it, with that message in the new chat's box to change and send) into a new chat (\"… (fork)\") and opens it. The original stays as it is and the two go on separately; the Chats list shows the fork under it. `agent` hands the fork to another agent (a name as agent.handoff takes: the name of an agent, `agent`, `plan` or `ask`). Edits waiting for review stay with the original. `side`: a side chat (D493), opened beside the original for a question about that answer, so the original isn't led off its work.",
     input: s.object({
       session: sessionInput,
       item: s.string().describe("Fork from this message (default: the whole chat)").optional(),
       agent: s.string().describe("Hand the fork to this agent").optional(),
+      side: s.boolean().describe("Open it beside the chat, as a side chat").optional(),
     }),
     effects: ["write"],
     agent: "hidden",
-    run: async ({ session, item, agent }, ctx) => {
+    run: async ({ session, item, agent, side }, ctx) => {
       const loaded = sessions.find(session);
       const id = loaded?.id ?? session;
       if (!id) throw new Error("No agent session.");
@@ -178,10 +180,22 @@ export function registerChatCommands(
       if (loaded) await loaded.save();
       const text = await agentStoreIpc.load(id);
       if (!text) throw new Error("That chat has nothing to fork yet.");
-      const copy = forkedChat(JSON.parse(text) as Record<string, unknown>, {
+      const saved = JSON.parse(text) as Record<string, unknown>;
+      // From one of the user's own messages (D493): the conversation before it, with the message
+      // in the fork's box to change and send (an unanswered message would end the fork).
+      const from =
+        item !== undefined && Array.isArray(saved.items)
+          ? (saved.items as { id?: unknown; type?: unknown; text?: unknown }[]).find(
+              (i) => i?.id === item,
+            )
+          : undefined;
+      const own = from?.type === "user" && typeof from.text === "string" ? from.text : null;
+      const copy = forkedChat(saved, {
         from: id,
         now: Date.now(),
         ...(item !== undefined && { item }),
+        ...(side && { side }),
+        ...(own !== null && { before: true }),
       });
       if (!copy) throw new Error(`That chat has no message ${item}.`);
       const fork = newId("s");
@@ -194,10 +208,11 @@ export function registerChatCommands(
       // And its own copies of the files attached to it (D485).
       await chatFilesIpc.copyAll(id, fork).catch(() => {});
       sessions.changed();
-      await ctx.execute("agent.openThread", { session: fork });
+      await ctx.execute("agent.openThread", { session: fork, ...(side && { side: true }) });
       // Handed over in the fork: the original keeps its agent.
       if (to) await ctx.execute("agent.handoff", { session: fork, to });
-      return { session: fork, forkOf: id };
+      if (own) await ctx.execute("agent.compose", { session: fork, text: own });
+      return { session: fork, forkOf: id, ...(side && { side: true }) };
     },
   });
 
@@ -318,19 +333,54 @@ export function registerChatCommands(
   });
 
   register({
+    id: "agent.restartAgent",
+    title: "Restart this chat's agent",
+    description:
+      "Starts an external agent's process (Claude Code, Codex…) over for this chat, so it reads its own configuration again: MCP servers added to it, settings, a sign-in. The chat stays, and the agent picks its session up where it can (else it gets the conversation so far). Called by the agent itself, or while it works, it happens when the turn ends: say so and ask the user to send the next message. Not needed for connectors added in the IDE (agent.addMcpServer): those work at once.",
+    input: s.object({ session: sessionInput }),
+    effects: [],
+    run: async ({ session }, ctx) => {
+      const { caller } = ctx;
+      const own = caller.kind === "agent" || caller.kind === "acp" ? caller.session : undefined;
+      const sess = sessions.require(session ?? own);
+      if (!sess.model.peek()?.startsWith("acp/"))
+        throw new Error(
+          "This chat's agent is the IDE's own: there's nothing to restart, and connectors added in the IDE work from its next step.",
+        );
+      if (sess.status.peek() !== "idle") {
+        sess.restartExternal = true;
+        return {
+          restarted: false,
+          note: "It starts over when this turn ends: finish your answer and tell the user their next message reaches the restarted agent.",
+        };
+      }
+      const external = sess.external;
+      sess.external = undefined;
+      await external?.stop().catch(() => {});
+      return { restarted: true };
+    },
+  });
+
+  register({
     id: "agent.moveChatHere",
     title: "Continue chat in this folder",
     description:
-      "Ties an agent chat that was started in another folder, or with no folder open, to the open one: it's listed with this folder's chats and its tools work here.",
+      "Ties an agent chat that was started in another folder, or with no folder open, to the folder open in this window: it's listed with this folder's chats and its tools work here (the chat's \"Continue here\"). Without `session`, the chat calling. To move a chat to a folder that isn't open yet: agent.openFolder.",
     input: s.object({ session: sessionInput }),
     effects: ["write"],
-    agent: "hidden",
     when: "workspaceOpen",
-    run: async ({ session }) => {
-      const sess = sessions.require(session);
+    run: async ({ session }, ctx) => {
+      const { caller } = ctx;
+      // An agent's own chat when it names none (the active one may be another).
+      const own = caller.kind === "agent" || caller.kind === "acp" ? caller.session : undefined;
+      const sess = sessions.require(session ?? own);
+      if (helperRootOf(sess.id))
+        throw new Error("This chat works in its own worktree: it can't move to the open folder.");
+      if (isThisWorkspace(services, sess.folder.peek()))
+        return { folder: sess.folder.peek(), moved: false };
       sess.moveToOpenFolder();
       sessions.changed();
-      return { folder: sess.folder.peek() };
+      return { folder: sess.folder.peek(), moved: true };
     },
   });
 }

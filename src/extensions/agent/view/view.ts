@@ -7,13 +7,13 @@ import type { Item } from "../../../core/agent/conversation";
 import { agentFace as faceOf } from "../../../core/agent/faces";
 import { findMentions } from "../../../core/agent/groupChat";
 import { planBeforeLastMessage } from "../../../core/agent/plan";
-import { relativeAge, threadRoom, threadsByMessage } from "../../../core/agent/rooms";
+import { relativeAge, spokenAge, threadRoom, threadsByMessage } from "../../../core/agent/rooms";
 import { chaptersOf, latestWrapUp } from "../../../core/agent/turnTools";
 import type { Json } from "../../../core/dock/index";
 import { h, morph, on, replaceChildren } from "../../../core/dom/index";
 import { Emitter } from "../../../core/events/index";
 import { dragDropIpc } from "../../../core/ipc/fs";
-import { type Disposable, DisposableStore } from "../../../core/lifecycle/index";
+import { type Disposable, DisposableStore, toDisposable } from "../../../core/lifecycle/index";
 import { effect, type ReadonlySignal } from "../../../core/reactive/index";
 import { agentFace } from "../../../ui/AgentFace";
 import { HoverCards } from "../../../ui/HoverCard";
@@ -335,6 +335,14 @@ export class AgentView implements DockView {
     );
     const changes = h("div", { class: "agent-changes", hidden: true });
     // A loop running in this chat (D332): its pace, next check and Stop.
+    // "3 minutes ago" beside the messages stays true while the chat sits there (D493).
+    const ages = setInterval(() => {
+      for (const el of this.element.querySelectorAll<HTMLElement>(".agent-msg-age[data-at]")) {
+        const text = spokenAge(Number(el.dataset.at));
+        if (el.textContent !== text) el.textContent = text;
+      }
+    }, 30_000);
+    this.store.add(toDisposable(() => clearInterval(ages)));
     const loop = this.store.add(new LoopStrip(session.id, host.run));
     // What the chat has working in the background (D326): a chip under the conversation.
     this.bgChip = this.store.add(new BackgroundChip(session.id, host.run, () => this.schedule()));
@@ -882,6 +890,10 @@ export class AgentView implements DockView {
         this.quietTimer = setTimeout(() => this.schedule(), QUIET_MS - quiet + 50);
       }
     }
+    // Sent, and nothing has come back yet (an external agent starting, or reading the message
+    // before its first step, D493): the work line says the message is being worked on.
+    if (running && !working && tail?.kind === "item" && tail.item.type === "user")
+      working = this.placeholder("Working");
     // A widget drawn while it's written (D355): where its finished card will be.
     const drawing = running ? streamingWidget(items) : null;
     const drawn =
@@ -1092,14 +1104,22 @@ export class AgentView implements DockView {
   private queuedElement(q: QueuedMessage): HTMLElement {
     let el = this.queuedEls.get(q.id);
     if (el) return el;
-    const back = h("button", { class: "agent-queued-back", type: "button" }, "Take back");
+    const back = h(
+      "button",
+      { class: "button button-secondary button-sm agent-queued-back", type: "button" },
+      "Take back",
+    );
     on(back, "click", () =>
       this.itemHost.run("agent.unqueue", { session: this.session.id, id: q.id }),
     );
     // Send now (D363): not for one that waits for another member's round anyway.
     const now =
       this.session.canSendNow() && !this.waitsForOtherMember(q.text)
-        ? h("button", { class: "agent-queued-now", type: "button" }, "Send now")
+        ? h(
+            "button",
+            { class: "button button-secondary button-sm agent-queued-now", type: "button" },
+            "Send now",
+          )
         : null;
     if (now)
       on(now, "click", () => {

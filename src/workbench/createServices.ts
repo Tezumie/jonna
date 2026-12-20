@@ -219,7 +219,9 @@ function registerShellStatus(services: WorkbenchServices): void {
     name: "Folder",
     alignment: "left",
     priority: 100,
-    text: () => (workspace.root.value ? (workspace.name.value ?? "") : "No folder open"),
+    // The folder icon the chat's details show it with.
+    text: () =>
+      `$(folder) ${workspace.root.value ? (workspace.name.value ?? "") : "No folder open"}`,
     // A multi-root workspace lists its folders (D251).
     tooltip: () =>
       workspace.file.value

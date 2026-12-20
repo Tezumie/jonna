@@ -46,7 +46,7 @@
     // Every answer has the button (the old "Hand to another agent…" is gone); its menu opens at it.
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".agent-msg-actions [data-fork]", "limit": 5 },
+      "input": { "selector": ".agent-msg-actions:not(.is-user) [data-fork]", "limit": 5 },
       "expect": { "$length": 2 },
       "timeoutMs": 10000
     },
@@ -58,7 +58,7 @@
     // The turn's upkeep (its title) is done: the chat is idle and stays so.
     { "wait": 3000 },
     { "state": "ide://agent/session", "expect": { "status": "idle" }, "timeoutMs": 20000 },
-    { "run": "dev.click", "input": { "selector": ".agent-msg-actions [data-fork]" } },
+    { "run": "dev.click", "input": { "selector": ".agent-msg-actions:not(.is-user) [data-fork]" } },
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".menu", "limit": 1, "html": 3000 },

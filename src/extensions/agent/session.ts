@@ -679,6 +679,11 @@ export class AgentSession {
   /** The conversation was cut back (retry, edit): the external agent's memory is out of date. */
   /** @internal */ externalStale = false;
   /**
+   * The external agent's process is to start over once the running turn ends (agent.restartAgent,
+   * D493): its own configuration (MCP servers, settings) is read again, the chat is picked up.
+   */
+  /** @internal */ restartExternal = false;
+  /**
    * The last item the external agent's own session has seen (D235): a group member on another
    * model may have spoken since, and the external agent is told what it missed.
    */

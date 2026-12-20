@@ -4,6 +4,7 @@
 // its own session instead: the window stayed empty and the IDE's tools were gone.
 
 import { fsIpc } from "../../core/ipc/fs";
+import { instancesIpc } from "../../core/ipc/instances";
 import { appIpc } from "../../core/ipc/system";
 import { ideServerName } from "../../core/mcp/agentAccess";
 import {
@@ -45,8 +46,15 @@ export function ideToolsNote(connectors: readonly string[] = []): string {
   const lent = connectors.length
     ? ` The user's connectors set up in the IDE (${connectors.slice(0, 12).join(", ")}${connectors.length > 12 ? "…" : ""}) are yours to use through it: agent.mcpTools lists their tools, agent.callMcpTool { server, tool, arguments } calls one.`
     : "";
-  return `You are running inside ${product.nameShort}, an IDE: show the user things there with the tools of its MCP server "${server}" (editor.openFile opens a file, agent.openFolder a folder; ide_find_commands finds more), not with the system's own "open" or start command, which may open another program. Don't change your own session's directory or project to follow the user to a folder: that can leave the IDE's tools behind and changes nothing they see. What should keep running after your turn (a server, a watcher) goes in a terminal the user can see and stop, terminal.start { command }, never a hidden or detached process; to keep the computer awake, system.keepAwake { on }. This chat's own tools are yours through agent.useTool { tool, arguments }: chat_attachments (what the user attached, and where each file is), save_attachment, recall and remember (the IDE's memory), use_skill, notify; agent.lentTools lists them all.${lent}`;
+  return `You are running inside ${product.nameShort}, an IDE: show the user things there with the tools of its MCP server "${server}" (editor.openFile opens a file, agent.openFolder a folder, and this chat moves into it; ide_find_commands finds more), not with the system's own "open" or start command, which may open another program. Don't change your own session's directory or project to follow the user to a folder: that can leave the IDE's tools behind and changes nothing they see. What should keep running after your turn (a server, a watcher) goes in a terminal the user can see and stop, terminal.start { command }, never a hidden or detached process; to keep the computer awake, system.keepAwake { on }. To work in a real Chrome, Edge or Brave on their computer, the IDE does it with nothing to install: browser.launchExternal, or browser.connectExternal { running: "chrome" } for the window they have open, then the browser commands (browser.snapshot, click, type, screenshot…) on tab "external". An MCP server added to your own configuration loads only when your session starts over (agent.restartAgent does that after this turn, keeping the chat); one added to the IDE (agent.addMcpServer) is yours at once through agent.callMcpTool. This chat's own tools are yours through agent.useTool { tool, arguments }: chat_attachments (what the user attached, and where each file is), save_attachment, recall and remember (the IDE's memory), use_skill, notify; agent.lentTools lists them all.${lent}`;
 }
+
+/**
+ * Chats whose own agent is switching the window to another folder right now (D492): the folder
+ * that closes doesn't stop their turn, which is the one doing it.
+ */
+const moving = new Set<string>();
+export const movesWithFolder = (id: string): boolean => moving.has(id);
 
 /** `path` as given by an agent, made a whole local path ("~/x" is in the home folder). */
 async function localFolder(path: string): Promise<string> {
@@ -71,15 +79,21 @@ export function registerOpenFolder(
     id: "agent.openFolder",
     title: "Open a folder for this chat",
     description:
-      "Opens a project folder in this window and moves the chat into it: the file explorer, editor, terminal and git then work on it, and so do your tools. Use it when the user asks to start, open or link a project or folder and no folder is open. `create` makes the folder if it isn't there. When another folder is already open, that one stays and this opens in a new window.",
+      "Opens a project folder in this window and moves the chat into it: the file explorer, editor, terminal and git then work on it, and so do your tools. Use it when the user asks to start, open, switch to or link a project or folder, or to move this chat to another folder. `create` makes the folder if it isn't there. When another folder is open, the window switches to the new one (the user is asked about unsaved editors; the old folder's terminals and background commands end) and the chat goes along; `newWindow: true` leaves the open folder as it is and opens the other in a second window, where this chat doesn't follow.",
     input: s.object({
       path: s.string().describe("The folder's whole path, or ~/… for the home folder"),
       create: s.boolean().describe("Make the folder if it isn't there").optional(),
+      newWindow: s
+        .boolean()
+        .describe(
+          "With another folder open: open this one in a second window and leave the chat where it is",
+        )
+        .optional(),
       session: s.string().describe("The chat (default: the one calling)").optional(),
     }),
     effects: ["write"],
     agent: "core",
-    run: async ({ path, create, session }, ctx) => {
+    run: async ({ path, create, newWindow, session }, ctx) => {
       const { caller } = ctx;
       const target = sessions.require(
         caller.kind === "agent" || caller.kind === "acp" ? caller.session : session,
@@ -99,15 +113,37 @@ export function registerOpenFolder(
         await services.trust.trustCreated(folder);
       }
       if (current && !already) {
-        // The user's open work isn't closed by an agent.
-        await appIpc.newWindow(folder);
-        return {
-          folder,
-          newWindow: true,
-          note: `${current} stays open here, and this chat with it. The folder opened in a new window.`,
-        };
-      }
-      if (!already && !(await workspace.open(folder)))
+        // Open in another window already: that one comes to the front (two windows don't share
+        // a folder), and a chat lives in one window.
+        if (await instancesIpc.focusFolder(folder).catch(() => false))
+          return {
+            folder,
+            newWindow: true,
+            note: `${folder} is open in another window, which is in front now. ${current} stays open here, and this chat with it: the user can open this chat in that window and press "Continue here".`,
+          };
+        // Other chats at work here would be stopped by their folder closing: theirs stays.
+        const busy = sessions
+          .all()
+          .some((s) => s.id !== target.id && s.status.peek() !== "idle" && !s.disposed);
+        if (newWindow || busy) {
+          await appIpc.newWindow(folder);
+          return {
+            folder,
+            newWindow: true,
+            note: `${current} stays open here, and this chat with it${busy && !newWindow ? " (another chat is working in it)" : ""}. The folder opened in a new window.`,
+          };
+        }
+        // The window switches (D492): the closing folder stops every chat's turn but this one's.
+        moving.add(target.id);
+        try {
+          if (!(await workspace.open(folder)))
+            throw new Error(
+              `${folder} wasn't opened: the user kept ${current} open. Pass newWindow: true to open it in a second window.`,
+            );
+        } finally {
+          moving.delete(target.id);
+        }
+      } else if (!already && !(await workspace.open(folder)))
         throw new Error(`${folder} wasn't opened: the user said no.`);
       if (!isThisWorkspace(services, target.folder.peek())) {
         target.moveToOpenFolder();
@@ -116,7 +152,7 @@ export function registerOpenFolder(
       showSession(target.id);
       return {
         folder: workspace.root.peek() ?? folder,
-        note: "Open in the IDE, and this chat works there now. Use whole paths for the rest of this turn; your working directory follows with the user's next message.",
+        note: `Open in the IDE, and this chat works there now. Use whole paths for the rest of this turn; your working directory follows with the user's next message.${current && !already ? ` ${current} is closed here: once your working directory has followed, nothing of the IDE holds it and it can be renamed or deleted.` : ""}`,
       };
     },
   });

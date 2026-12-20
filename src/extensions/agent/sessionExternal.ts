@@ -110,6 +110,7 @@ export async function sendExternal(
       type: "user",
       id: newId("u"),
       text,
+      at: Date.now(),
       turn: session.turn,
       ...(context.length && { context }),
       ...(opts.images?.length && { images: opts.images }),
@@ -189,9 +190,20 @@ export async function sendExternal(
     for (const it of session.items)
       if (it.type === "assistant") {
         it.streaming = false;
-        if (usedKey && session.items.indexOf(it) >= firstNew) it.modelKey ??= usedKey;
+        if (session.items.indexOf(it) >= firstNew) {
+          if (usedKey) it.modelKey ??= usedKey;
+          it.at ??= Date.now();
+        }
       }
     session.externalSeen = session.items[session.items.length - 1] ?? null;
+    if (session.restartExternal) {
+      // Asked for during the turn (agent.restartAgent): the next message starts it anew, and it
+      // picks its own session up again (acpResume stays).
+      session.restartExternal = false;
+      const external = session.external;
+      session.external = undefined;
+      await external?.stop().catch(() => {});
+    }
     if (session.cancelled)
       session.items.push({
         type: "notice",

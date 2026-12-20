@@ -221,7 +221,8 @@ export class AcpBackend {
     const windows = this.services.platform === "windows";
     const folders =
       root &&
-      (this.scratch ? this.movedIn() : samePath(root, this.services.workspace.root.peek() ?? ""))
+      (this.movedIn() ||
+        (!this.scratch && samePath(root, this.services.workspace.root.peek() ?? "")))
         ? this.services.workspace.folderPaths()
         : [];
     const inside = (folder: string) => insideFolder(folder, path, windows);
@@ -233,14 +234,16 @@ export class AcpBackend {
   }
 
   /**
-   * Started with no folder, and its chat moved into one since (agent.openFolder, D470): for the
-   * rest of the turn its process still works in the private folder, but the chat's files are the
-   * open folder's, so requests about them go the way of any other chat's.
+   * Started with no folder, or in another one (D492), and its chat moved into the open folder
+   * since (agent.openFolder, D470): for the rest of the turn its process still works where it
+   * started, but the chat's files are the open folder's, so requests about them go the way of any
+   * other chat's.
    */
   private movedIn(): boolean {
+    const open = this.services.workspace.root.peek();
     return (
-      this.scratch &&
-      !!this.services.workspace.root.peek() &&
+      !!open &&
+      (this.scratch || !this.root || !samePath(this.root, open)) &&
       isThisWorkspace(this.services, this.session.folder.peek())
     );
   }

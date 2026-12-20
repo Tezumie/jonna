@@ -18,6 +18,7 @@ import {
   roomName,
   roomNameProblem,
   shortAge,
+  spokenAge,
   type ThreadRow,
   taskRoomName,
   threadRoom,
@@ -257,4 +258,16 @@ test("a chat's logo is the model that wrote most of its replies, the latest on a
   const keyOf = (m: string) => (m === "Codex" ? "acp/Codex" : undefined);
   assert.equal(mostUsedModel([named], keyOf), "acp/Codex");
   assert.equal(mostUsedModel([{ ...reply("d"), model: "gpt-5" } as Item], keyOf), undefined);
+});
+
+test("D493: an answer's age in words", () => {
+  const now = 1_000_000_000_000;
+  const ago = (s: number) => spokenAge(now - s * 1000, now);
+  assert.equal(ago(5), "just now");
+  assert.equal(ago(60), "1 minute ago");
+  assert.equal(ago(3 * 60 + 20), "3 minutes ago");
+  assert.equal(ago(3600), "1 hour ago");
+  assert.equal(ago(5 * 3600), "5 hours ago");
+  assert.equal(ago(30 * 3600), "yesterday");
+  assert.equal(ago(3 * 86400), "3 days ago");
 });
