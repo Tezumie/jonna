@@ -14,6 +14,7 @@ use crate::fs::resolve_under;
 use crate::store::{atomic_write, simplify};
 
 /// The biggest file a chat keeps a copy of. A larger one is used from where it is.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 pub const MAX_KEEP: u64 = 1 << 30;
 
 /// What a chat kept of one attached file.
@@ -72,6 +73,7 @@ fn shown(path: &Path) -> String {
 
 /// Copies the file at `source` into the chat. One past `MAX_KEEP` isn't copied: its own path
 /// comes back, with no key.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 pub fn keep_copy(data: &Path, chat: &str, id: &str, source: &Path) -> Result<Kept> {
     let meta = fs::metadata(source)?;
     if !meta.is_file() {
