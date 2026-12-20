@@ -22,6 +22,8 @@ import { keepTimesCurrent, refreshTimes } from "../../../ui/relativeTimes";
 import { setTooltip } from "../../../ui/Tooltip";
 import type { DockView, DockViewContext, TabAction } from "../../../workbench/dock/views";
 import { locationLabel } from "../../../workbench/workspace";
+import type { MarkdownFindBar } from "../../viewers/previewFindBar";
+import { type FindableView, ViewFind } from "../../viewers/viewFind";
 import { chatModelKey } from "../chatAgentModel";
 import type { DetailsHost } from "../chatDetails";
 import { customModes } from "../customModes";
@@ -62,6 +64,8 @@ import { WorktreeChip } from "./worktreeChip";
 
 export interface AgentViewHost {
   session(state: Json): AgentSession;
+  /** What the chat's find bar needs (its commands and the keys' context, D496). */
+  findServices: ConstructorParameters<typeof ViewFind>[0];
   /** Speech to text for the composer's voice input (D180). */
   transcribe(recording: Recording): Promise<string>;
   /** Whether a recording can start: false after showing dictation's setup (D384). */
@@ -127,7 +131,7 @@ const REVEAL_WAIT_MS = 5000;
 const REVEAL_HOLD_MS = 1200;
 const REVEAL_FADE_MS = 400;
 
-export class AgentView implements DockView {
+export class AgentView implements DockView, FindableView {
   readonly element: HTMLElement;
   private readonly store = new DisposableStore();
   private readonly changed = this.store.add(new Emitter<void>());
@@ -147,6 +151,9 @@ export class AgentView implements DockView {
   private readonly itemHost: ItemHost;
   private readonly bgChip: BackgroundChip;
   private frame = 0;
+  /** Find in this chat (Ctrl/Cmd+F, the markdown.find… commands, D496). */
+  private find!: ViewFind;
+  private findRefresh: ReturnType<typeof setTimeout> | undefined;
   private stick = true;
   /** Where the reader last scrolled to, and whether the log was hidden since (D370). */
   private readerTop = 0;
@@ -515,6 +522,13 @@ export class AgentView implements DockView {
     );
     // Its "2 min ago" stays current between redraws.
     this.store.add(keepTimesCurrent(this.log, relativeAge));
+    // Find searches the messages (not the prompt box or the cards under them); its bar sits at
+    // the top right of the conversation, above what scrolls.
+    this.find = this.store.add(
+      new ViewFind(host.findServices, this.element, this.column, this.log),
+    );
+    this.find.anchor.classList.add("agent-find-anchor");
+    this.log.before(this.find.anchor);
     // "Show it in the conversation" from a thread: this conversation's message, in view.
     this.store.add(
       effect(() => {
@@ -723,6 +737,7 @@ export class AgentView implements DockView {
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       this.render();
+      this.refreshFindSoon();
     });
   }
 
@@ -1332,10 +1347,39 @@ export class AgentView implements DockView {
     this.host.activated(this.session);
   }
 
+  /** What a find command's `path` names this chat by. */
+  get file(): string {
+    return `chat:${this.session.id}`;
+  }
+  findBar(): MarkdownFindBar {
+    return this.find.bar;
+  }
+  openFind(options: Parameters<MarkdownFindBar["open"]>[0]): void {
+    this.find.open(options);
+  }
+  closeFind(): void {
+    const inBar = this.find.bar.element.contains(document.activeElement);
+    this.find.close();
+    // Back to the prompt, where the cursor was before (the view itself takes no typing).
+    if (inBar) this.composer.focus();
+  }
+  /** The messages were drawn again: an open search counts them again, soon (not per frame). */
+  private refreshFindSoon(): void {
+    if (!this.find.bar.isOpen || this.findRefresh !== undefined) return;
+    this.findRefresh = setTimeout(() => {
+      this.findRefresh = undefined;
+      if (this.find.bar.isOpen && this.log.clientHeight > 0) this.find.bar.refresh();
+    }, 300);
+  }
+
   onShow(): void {
     this.schedule();
     this.markSeen();
     refreshTimes(this.log);
+    this.find.bar.refresh();
+  }
+  onHide(): void {
+    this.find.bar.hideHighlights();
   }
 
   /** Tells the host the conversation is seen, when it's on screen (at most once a second). */
@@ -1359,6 +1403,7 @@ export class AgentView implements DockView {
 
   dispose(): void {
     clearTimeout(this.seenTimer);
+    clearTimeout(this.findRefresh);
     clearTimeout(this.quietTimer);
     clearTimeout(this.longTimer);
     clearTimeout(this.revealTimer);

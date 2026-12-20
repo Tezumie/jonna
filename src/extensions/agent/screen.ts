@@ -168,6 +168,7 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
       fileDropTarget: (element, drop) => services.fileDropTarget(element, drop),
       warn: (message) => services.notifications.show("warning", message),
       details: chatDetails,
+      findServices: services,
       transcribe: (recording) => dictation.transcribe(recording),
       prepareVoice: () => dictation.prepare(),
       missingAgent: (s) => {

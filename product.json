@@ -18,5 +18,7 @@
   "syncBuiltIn": true,
   "extensionsRepo": "",
   "issuesUrl": "https://github.com/Tezumie/jonna/issues",
+  "websiteUrl": "https://jonna.dev",
+  "repositoryUrl": "https://github.com/Tezumie/jonna",
   "updates": { "endpoint": "", "betaEndpoint": "", "pubkey": "" }
 }

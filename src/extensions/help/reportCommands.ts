@@ -219,6 +219,33 @@ export function registerReportCommands(
     }),
   );
 
+  // ---- The product's own pages (the title bar's logo menu, D496) -----------------------------
+  // Registered only when product.json names the page, so a build without one has no item.
+  if (product.websiteUrl)
+    register({
+      id: "help.openWebsite",
+      title: "Open website",
+      description: `Opens the product's website (${product.websiteUrl}) in the system's browser.`,
+      input: s.empty(),
+      effects: ["network"],
+      run: async () => {
+        await openerIpc.openUrl(product.websiteUrl);
+        return { url: product.websiteUrl };
+      },
+    });
+  if (product.repositoryUrl)
+    register({
+      id: "help.openRepository",
+      title: "Open source code repository",
+      description: `Opens the product's source repository (${product.repositoryUrl}) in the system's browser.`,
+      input: s.empty(),
+      effects: ["network"],
+      run: async () => {
+        await openerIpc.openUrl(product.repositoryUrl);
+        return { url: product.repositoryUrl };
+      },
+    });
+
   // ---- Logs --------------------------------------------------------------------------------
   register({
     id: "help.openLogsFolder",

@@ -71,7 +71,16 @@ for (const key of required) {
 // extensionsRepo: the git repository of official extensions (D185). issuesUrl: where Help →
 // Report a problem opens a new issue (a GitHub repository's ".../issues", D204).
 // serverDataFolderName: the remote server's folder in a remote machine's home (D252, read by Rust).
-const optional = ["accountsUrl", "extensionsRepo", "issuesUrl", "serverDataFolderName"];
+// websiteUrl, repositoryUrl: the product's own site and its source, opened from the title
+// bar's logo menu (D496); empty leaves the item out.
+const optional = [
+  "accountsUrl",
+  "extensionsRepo",
+  "issuesUrl",
+  "websiteUrl",
+  "repositoryUrl",
+  "serverDataFolderName",
+];
 if (
   product.updates !== undefined &&
   (typeof product.updates !== "object" ||

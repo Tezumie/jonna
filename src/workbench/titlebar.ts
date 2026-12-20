@@ -11,6 +11,7 @@ import { windowIpc } from "../core/ipc/system";
 import type { Platform } from "../core/keybindings/index";
 import type { LayoutModel } from "../core/layout/index";
 import { type Disposable, DisposableStore, toDisposable } from "../core/lifecycle/index";
+import { product } from "../core/product";
 import { effect, type ReadonlySignal } from "../core/reactive/index";
 import { type IconName, icon } from "../ui/Icon";
 import { logo } from "../ui/Logo";
@@ -34,6 +35,8 @@ export const MENU_BAR: readonly { id: string; label: string }[] = [
   { id: "terminal", label: "Terminal" },
   { id: "help", label: "Help" },
 ];
+/** The logo's own menu (D496): about the product, its updates, its website and source. */
+export const LOGO_MENU = { id: "app", label: product.nameShort } as const;
 
 export interface TitleBarDeps {
   platform: Platform;
@@ -59,7 +62,30 @@ export class TitleBar implements Disposable {
     private readonly deps: TitleBarDeps,
   ) {
     const appMenu = this.iconButton("menu", "Application menu", "ui.showAppMenu", "titlebar-menu");
-    const brand = h("span", { class: "titlebar-logo", "aria-hidden": "true" }, logo(16));
+    // The logo is a menu of its own, before File (D496); it works with the others (hover
+    // switches while one is open, the arrow keys go through it).
+    const brand = h(
+      "button",
+      {
+        class: "titlebar-logo titlebar-menu-item",
+        type: "button",
+        role: "menuitem",
+        "aria-label": LOGO_MENU.label,
+        "data-menu": LOGO_MENU.id,
+      },
+      logo(16),
+    );
+    const logoAnchor = `[data-menu="${LOGO_MENU.id}"]`;
+    this.store.add(
+      on(brand, "click", () => deps.run("ui.showMenu", { menu: LOGO_MENU.id, anchor: logoAnchor })),
+    );
+    this.store.add(
+      on(brand, "pointerenter", () => {
+        const current = host.querySelector(".titlebar-menu-item.is-open");
+        if (current && current !== brand)
+          deps.run("ui.showMenu", { menu: LOGO_MENU.id, anchor: logoAnchor, hover: true });
+      }),
+    );
     const menubar = h(
       "div",
       { class: "titlebar-menubar", role: "menubar" },
@@ -77,7 +103,7 @@ export class TitleBar implements Disposable {
         // While a menu bar menu is open, hovering another title switches to it.
         this.store.add(
           on(item, "pointerenter", () => {
-            const current = menubar.querySelector(".titlebar-menu-item.is-open");
+            const current = host.querySelector(".titlebar-menu-item.is-open");
             if (current && current !== item)
               deps.run("ui.showMenu", { menu: id, anchor: `[data-menu="${id}"]`, hover: true });
           }),

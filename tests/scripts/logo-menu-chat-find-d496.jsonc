@@ -1,0 +1,67 @@
+// D496: the title bar's logo is a menu (about, release notes, updates, the website and the
+// source from product.json), working with the menu bar's others; an open chat has find
+// (markdown.find…, Ctrl/Cmd+F) over its messages. Against tests/fixtures/mock-ollama.mjs.
+{
+  "name": "logo-menu-chat-find-d496",
+  "steps": [
+    { "run": "dev.click", "input": { "selector": ".titlebar-logo[data-menu=\"app\"]" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu .menu-item", "limit": 12, "html": 300 },
+      "expect": { "$contains": "Website" },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu", "limit": 1, "html": 4000 },
+      "expect": { "$contains": "Source code" }
+    },
+    { "run": "workbench.screenshot" },
+    { "wait": 1100 },
+    // The File menu takes its place (one menu open at a time).
+    { "run": "ui.showMenu", "input": { "menu": "file", "anchor": "[data-menu=\"file\"]" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-menu-item.is-open", "limit": 3 },
+      "expect": [{ "html": { "$contains": "data-menu=\"file\"" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "dev.type", "input": { "selector": ".menu", "key": "Escape" } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "agent.newSession", "save": "a" },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello FINDMARK one", "session": "${a.session}" },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello FINDMARK two", "session": "${a.session}" },
+      "timeoutMs": 20000
+    },
+    { "state": "ide://agent/session", "expect": { "status": "idle" }, "timeoutMs": 20000 },
+    { "run": "dev.click", "input": { "selector": ".agent-view .agent-input" } },
+    {
+      "run": "markdown.find",
+      "input": { "query": "findmark" },
+      "expect": { "open": true, "matches": 2, "current": 0 },
+      "timeoutMs": 8000
+    },
+    { "run": "markdown.findNext", "expect": { "current": 1, "text": "FINDMARK" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view .md-find", "limit": 1 },
+      "expect": [{ "display": "flex" }]
+    },
+    { "run": "workbench.screenshot" },
+    { "run": "markdown.closeFind", "expect": { "open": false } }
+  ]
+}

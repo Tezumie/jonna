@@ -76,7 +76,7 @@
     flex: none;
     width: 28px;
     height: var(--size-control-sm);
-    pointer-events: none;
+    padding: 0;
   }
   .titlebar-menu-item {
     height: var(--size-control-sm);

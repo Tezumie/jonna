@@ -46,6 +46,8 @@ key would otherwise build a product without what it was meant to set).
 | `updates.betaEndpoint` | The same for the beta channel (`update.channel`). | No beta channel. |
 | `updates.pubkey` | The public key update files are checked against. Needed with `endpoint`. | No updates. |
 | `issuesUrl` | Where Help → Report a problem opens a new issue (a repository's `…/issues`). | The report is copied or saved instead. |
+| `websiteUrl` | The product's website, opened from the title bar's logo menu. | The item is left out. |
+| `repositoryUrl` | Where the source is (a repository's page), opened from the logo menu. | The item is left out. |
 | `extensionsRepo` | A git repository of official extensions, offered in the Extensions view. | None offered. |
 
 The update keys can also come from the environment when building (`IDE_UPDATE_ENDPOINT`,

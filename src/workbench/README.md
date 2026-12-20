@@ -1,7 +1,7 @@
 # workbench
 
 The shell (DESIGN.md §10): `Workbench` (title bar, activity bar, the fixed left sidebar + sash, the
-dock host, status bar, focus tracking), `TitleBar` (logo, menu bar collapsing into ☰ after the command field
+dock host, status bar, focus tracking), `TitleBar` (the logo with its own menu `app`, D496; menu bar collapsing into ☰ after the command field
 has shrunk, workspace name, command field, sidebar/bottom/right toggles shown on hover, window
 controls), `StatusBar` (items placed in the DOM by priority, fractional ones too, D393; an
 item's `nodes(text)` draws colored text instead of `$(icon)` parsing,

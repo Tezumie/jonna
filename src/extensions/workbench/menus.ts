@@ -7,7 +7,7 @@ import { isWorkspaceFile } from "../../core/workspace/workspaceFile";
 import type { IconName } from "../../ui/Icon";
 import { type MenuAnchor, type MenuItem, showMenu } from "../../ui/Menu";
 import type { WorkbenchServices } from "../../workbench/services";
-import { MENU_BAR } from "../../workbench/titlebar";
+import { LOGO_MENU, MENU_BAR } from "../../workbench/titlebar";
 import { locationLabel } from "../../workbench/workspace";
 
 interface Entry {
@@ -387,6 +387,16 @@ const MENUS: Record<string, Entry[]> = {
     { label: "Check for updates…", command: "update.check", ...sep, icon: "cloud-download" },
     { label: "About", command: "workbench.about", icon: "info" },
   ],
+  // The logo's menu (D496). The website and source items are there when product.json names them.
+  app: [
+    { label: "About", command: "workbench.about", icon: "info" },
+    { label: "Release notes", command: "help.showReleaseNotes", icon: "sparkles" },
+    { label: "Check for updates…", command: "update.check", icon: "cloud-download" },
+    { label: "Website", command: "help.openWebsite", icon: "globe", ...sep },
+    { label: "Source code", command: "help.openRepository", icon: "git-branch" },
+    { label: "Report a problem…", command: "help.reportProblem", icon: "message-circle-question" },
+    { label: "Settings", command: "settings.open", icon: "settings", ...sep },
+  ],
 };
 
 export function registerMenus(sub: DisposableStore, services: WorkbenchServices): void {
@@ -608,11 +618,12 @@ export function registerMenus(sub: DisposableStore, services: WorkbenchServices)
   // it; ←/→ move between menus; clicking the open menu's title closes it.
   let open: { id: string; handle: Disposable; closedAt?: number } | null = null;
   let lastClosed: { id: string; at: number } | null = null;
-  const ids = MENU_BAR.map((m) => m.id);
+  const bar = [LOGO_MENU, ...MENU_BAR];
+  const ids = bar.map((m) => m.id);
   const openMenu = (menu: string, anchor: string | undefined, focusFirst: boolean) => {
     if (open?.id === menu) return;
     open?.handle.dispose();
-    const label = MENU_BAR.find((m) => m.id === menu)?.label ?? menu;
+    const label = bar.find((m) => m.id === menu)?.label ?? menu;
     const title = document.querySelector<HTMLElement>(`[data-menu="${menu}"]`);
     title?.classList.add("is-open");
     const entry: { id: string; handle: Disposable } = { id: menu, handle: { dispose() {} } };
@@ -640,9 +651,10 @@ export function registerMenus(sub: DisposableStore, services: WorkbenchServices)
       id: "ui.showMenu",
       title: "Show menu",
       category: "View",
-      description: "Opens one of the menu bar's menus (file, edit, view, go, git, terminal, help).",
+      description:
+        "Opens one of the menu bar's menus (file, edit, view, go, git, terminal, help; app is the logo's: about, updates, the website and the source).",
       input: s.object({
-        menu: s.enum(MENU_BAR.map((m) => m.id) as [string, ...string[]]),
+        menu: s.enum(ids as [string, ...string[]]),
         anchor: s.string().describe("CSS selector of the element to open below").optional(),
         hover: s.boolean().describe("Only switch if another menu bar menu is open").optional(),
       }),
@@ -673,7 +685,7 @@ export function registerMenus(sub: DisposableStore, services: WorkbenchServices)
       run: () => {
         showMenu(
           anchorFor(".titlebar-menu", ".titlebar-menu"),
-          MENU_BAR.map(({ id, label }) => ({ label, submenu: items(id) })),
+          bar.map(({ id, label }) => ({ label, submenu: items(id) })),
           "Application menu",
         );
       },

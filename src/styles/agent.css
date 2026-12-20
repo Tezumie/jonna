@@ -254,6 +254,11 @@
     max-height: none;
     cursor: zoom-out;
   }
+  /* The find bar's place: over the top right of the conversation, taking no room itself. */
+  .agent-find-anchor {
+    position: relative;
+    flex: none;
+  }
   .agent-log {
     flex: 1;
     min-height: 0;

@@ -782,6 +782,9 @@ Usage stays a tab of its own.
   became Fork (D422, below). `agent.handoff {session?, to?, prompt?, send?}` switches the chat's mode (a notice says
   so) and puts the prompt in the box or sends it; in a group chat the agent answers next (it joins
   if it isn't in it).
+- D496: an open chat has find (`ViewFind` from `viewers/viewFind.ts`; Ctrl/Cmd+F, the
+  `markdown.find…` commands, `path: "chat:<session id>"` for a chat that isn't the active tab). It
+  searches `.agent-column`; an open search is counted again after the chat is drawn again.
 - D493: `agent.forkSession { side }` is a side chat ("Ask in a side chat" under an answer: the copy
   opens beside the chat, titled "… (side chat)"); `item` naming one of the user's own messages
   forks from before it, with the message in the fork's box (`agent.compose`). Messages keep `at` (sent / turn ended): `spokenAge` under your message and after the
