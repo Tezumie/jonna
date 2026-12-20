@@ -79,6 +79,8 @@ export interface GlobalState {
     /** Each chat's own choice (shown or not, folded cards), by session id; checked where read. */
     chats?: Record<string, unknown>;
   };
+  /** The Chats list's sections the user folded (true) or unfolded (false), by folder (D487). */
+  chatsFolded?: Record<string, boolean>;
   /** The built-in team's agent files were written once (D241); deleted ones stay deleted. */
   teamAgentsSeeded?: boolean;
   /** Which team agents were written (D245): one added to the team later is written once too. */
@@ -418,6 +420,15 @@ function sanitizeGlobal(data: Record<string, unknown>): GlobalState {
     ...(typeof data.installationId === "string" &&
       /^[0-9a-f]{32}$/.test(data.installationId) && { installationId: data.installationId }),
     ...(typeof data.lastPreset === "string" && { lastPreset: data.lastPreset }),
+    ...(typeof data.chatsFolded === "object" &&
+      data.chatsFolded !== null &&
+      !Array.isArray(data.chatsFolded) && {
+        chatsFolded: Object.fromEntries(
+          Object.entries(data.chatsFolded as Record<string, unknown>)
+            .filter((e): e is [string, boolean] => typeof e[1] === "boolean")
+            .slice(-400),
+        ),
+      }),
     ...(typeof data.agentDetails === "object" &&
       data.agentDetails !== null && {
         agentDetails: {

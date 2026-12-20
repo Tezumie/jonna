@@ -22,10 +22,12 @@ import { attachIpc, chatFilesIpc, type OutsideFile } from "../../core/ipc/agent"
 import { fsIpc } from "../../core/ipc/fs";
 import { openerIpc } from "../../core/ipc/system";
 import type { DisposableStore } from "../../core/lifecycle/index";
+import { effect } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
 import type { AgentSession } from "./session";
 import type { SessionManager } from "./sessions";
+import { mediaReachChanged } from "./view/mediaPlayers";
 
 /**
  * An image as base64 PNG, at most 1568 px on its longer side (what vision models use anyway; a
@@ -227,6 +229,17 @@ export function registerUploadCommands(
   sessions: SessionManager,
 ): void {
   const { dispatcher, notifications, workspace } = services;
+  // A folder opened or closed: the chats' players ask again where their files are (D487).
+  let first = true;
+  sub.add(
+    effect(() => {
+      workspace.folders.value;
+      workspace.root.value;
+      if (!first) mediaReachChanged();
+      first = false;
+      return undefined;
+    }),
+  );
   const sessionInput = s.string().describe("Session id (default: the active session)").optional();
   const attachmentInput = s.object({
     name: s.string(),

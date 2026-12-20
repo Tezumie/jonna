@@ -59,6 +59,8 @@ export class ChatsView implements ViewInstance {
   /** Folders you folded (true) or unfolded (false), by path, for the window; the rest fold by
    * default once OPEN_CHATS chats show above them. */
   private static folded = new Map<string, boolean>();
+  /** Whether `folded` was read from what the last run saved (D487). */
+  private static restored = false;
   /** The sections drawn last (Collapse all / Expand all). */
   private sections: string[] = [];
   private frame = 0;
@@ -80,6 +82,12 @@ export class ChatsView implements ViewInstance {
     host: HTMLElement,
     private readonly services: WorkbenchServices,
   ) {
+    // Which folders are folded outlives the run (D487): they opened as on a first start again.
+    if (!ChatsView.restored) {
+      ChatsView.restored = true;
+      const saved = services.persistence.globalState().chatsFolded ?? {};
+      for (const [key, folded] of Object.entries(saved)) ChatsView.folded.set(key, folded);
+    }
     this.search = h("input", {
       class: "input ch-search",
       type: "search",
@@ -456,6 +464,7 @@ export class ChatsView implements ViewInstance {
     );
     toggle.addEventListener("click", () => {
       ChatsView.folded.set(key, !folded);
+      this.saveFolded();
       this.render();
     });
     return toggle;
@@ -567,7 +576,14 @@ export class ChatsView implements ViewInstance {
 
   private foldAll(folded: boolean): void {
     for (const key of this.sections) ChatsView.folded.set(key, folded);
+    this.saveFolded();
     this.render();
+  }
+
+  /** Keeps the user's folded and unfolded sections for the next run (the newest 400). */
+  private saveFolded(): void {
+    const entries = [...ChatsView.folded].slice(-400);
+    void this.services.persistence.saveGlobal({ chatsFolded: Object.fromEntries(entries) });
   }
 
   /** Who's in a chat: its agent's face, or a group's faces. */

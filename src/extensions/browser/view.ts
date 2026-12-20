@@ -527,6 +527,7 @@ export class BrowserView implements DockView {
       }
       if (!this.options.popped && this.embedSites() && (await this.showEmbedded(url, token)))
         return;
+      if (token !== this.loadToken) return;
       return this.openWindow(url, address.url, false, token);
     }
     let src: string;
@@ -1182,6 +1183,10 @@ export class BrowserView implements DockView {
   }
 
   dispose(): void {
+    // A page still opening belongs to no tab now (D487): closing the tab while its site was
+    // opening in it read as "can't be shown in the tab", and the site got a window of its own
+    // (Close folder with a site loading left such a window behind).
+    this.loadToken++;
     this.store.dispose();
   }
 }

@@ -219,6 +219,41 @@
     {
       "state": "ide://agent/session",
       "expect": { "items": { "$contains": "Attached file outside-notes.txt (from " } }
+    },
+    // ---- A folder closed and opened again (D487) ----
+    // The project's own file is out of reach with its folder closed: its player says so
+    // instead of failing; the chat's own copy still plays. Opened again, both play.
+    { "state": "ide://agent/session", "save": "chat" },
+    { "run": "workspace.closeFolder", "expect": { "closed": true }, "timeoutMs": 20000 },
+    { "run": "agent.openSession", "input": { "session": "${chat.id}" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-media .agent-media-note:not([hidden])", "limit": 5 },
+      "expect": [{ "html": { "$contains": "isn't in the folder that is open" } }],
+      "timeoutMs": 8000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-media audio.agent-media-player[src]:not([hidden])",
+        "limit": 5
+      },
+      "expect": { "$length": 1 }
+    },
+    { "run": "workspace.openFolder", "input": { "path": "${ws.root}" }, "timeoutMs": 30000 },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-media audio.agent-media-player[src]:not([hidden])",
+        "limit": 5
+      },
+      "expect": { "$length": 2 },
+      "timeoutMs": 8000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-media .agent-media-note:not([hidden])", "limit": 5 },
+      "expect": { "$length": 0 }
     }
   ]
 }

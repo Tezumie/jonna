@@ -23,6 +23,46 @@ export interface PlayableAttachment {
  */
 const addresses = new Map<string, string | null>();
 
+/** The players on the page, to ask again when what is in reach changes. */
+const live = new Map<HTMLElement, { chat: string; file: PlayableAttachment }>();
+
+const OUT_OF_REACH = "This file isn't in the folder that is open. Open its folder to play it here.";
+const NOT_PLAYABLE =
+  "This file can't be played here (its format or codec isn't supported by the system's player).";
+
+/** Shows a player's file, or why it can't play. */
+function showAddress(el: HTMLElement, url: string | null): void {
+  const player = el.querySelector<HTMLMediaElement>(".agent-media-player");
+  const note = el.querySelector<HTMLElement>(".agent-media-note");
+  if (!player || !note) return;
+  if (url) {
+    note.hidden = true;
+    player.hidden = false;
+    if (player.getAttribute("src") !== url) player.setAttribute("src", url);
+    // The same address after a refusal: the element gave up on it, so it is asked again.
+    else if (player.error) player.load();
+  } else {
+    player.removeAttribute("src");
+    player.hidden = true;
+    note.textContent = OUT_OF_REACH;
+    note.hidden = false;
+  }
+}
+
+/**
+ * A folder was opened or closed (D487): a project file's address only works while its folder
+ * is open, so what was learned is dropped and the players on the page ask again. A player kept
+ * an address the stream now refused, or stayed without one after its folder was opened, until
+ * the IDE was started again.
+ */
+export function mediaReachChanged(): void {
+  for (const [key, url] of addresses) if (url?.startsWith("blob:") !== true) addresses.delete(key);
+  for (const [el, { chat, file }] of live) {
+    if (!el.isConnected) live.delete(el);
+    else void resolveAddress(chat, file).then((url) => showAddress(el, url));
+  }
+}
+
 async function addressOf(chat: string, a: PlayableAttachment): Promise<string | null> {
   const own = a.kept ? await chatFilesIpc.path(chat, a.kept).catch(() => null) : null;
   const path = own ?? a.path;
@@ -62,7 +102,6 @@ export function mediaPlayer(chat: string, a: PlayableAttachment): HTMLElement | 
   if (!kind || (!a.kept && !a.path)) return null;
   const key = keyOf(chat, a);
   const known = addresses.get(key);
-  if (known === null) return null;
   const player = h(kind, {
     class: "agent-media-player",
     controls: true,
@@ -82,16 +121,15 @@ export function mediaPlayer(chat: string, a: PlayableAttachment): HTMLElement | 
   player.addEventListener("error", () => {
     // No address yet isn't a failure of the file.
     if (!player.getAttribute("src")) return;
-    note.textContent =
-      "This file can't be played here (its format or codec isn't supported by the system's player).";
+    note.textContent = NOT_PLAYABLE;
     note.hidden = false;
     player.hidden = true;
   });
-  if (known === undefined)
-    void resolveAddress(chat, a).then((url) => {
-      if (url) player.setAttribute("src", url);
-      else el.hidden = true;
-    });
+  // Elements that left the page are let go as new ones come.
+  for (const old of live.keys()) if (!old.isConnected && old !== el) live.delete(old);
+  live.set(el, { chat, file: a });
+  if (known === null) showAddress(el, null);
+  else if (known === undefined) void resolveAddress(chat, a).then((url) => showAddress(el, url));
   return el;
 }
 
