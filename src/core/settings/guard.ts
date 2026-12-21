@@ -26,6 +26,8 @@ const GUARDED_PREFIXES = [
   "agent.webSearch.",
   // Where what is said into the microphone goes.
   "agent.voice.",
+  // Where answers are sent to be spoken, and the program that speaks them.
+  "agent.readAloud.",
   // Other agents started on this computer, and what of the IDE they get.
   "agent.externalAgent",
   // Tasks: which are found and which run by themselves.

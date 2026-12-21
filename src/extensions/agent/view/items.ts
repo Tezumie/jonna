@@ -87,6 +87,10 @@ export interface ItemHost {
   editing: string | null;
   /** Each turn's final answer → its actions: "latest" always shown, "older" on hover. */
   answers: Map<string, "latest" | "older">;
+  /** Whether answers get a Read aloud button (D502). */
+  readAloud(): boolean;
+  /** The id of this chat's answer being read aloud, or null. */
+  reading(): string | null;
   idle(): boolean;
   /** The conversation's last item (only it can be retried or continued). */
   lastItemId(): string | undefined;
@@ -209,7 +213,7 @@ export function signature(item: Item, host: ItemHost, options: RenderOptions = {
   const mode = `${options.step ? "s" : ""}${options.hideThinking ? "h" : ""}${options.thinkingOnly ? "t" : ""}`;
   switch (item.type) {
     case "assistant":
-      return `${mode}|${item.text.length}|${item.thinking.length}|${galleryKey(item.media)}|${item.streaming}|${host.expanded.has(item.id)}|${host.answers.get(item.id) ?? ""}|${host.idle()}|${item.model ?? ""}|${host.canRetry()}|${options.step ? "" : speakerKey(host.session, item)}|${repliesKey(host, item.id)}`;
+      return `${mode}|${item.text.length}|${item.thinking.length}|${galleryKey(item.media)}|${item.streaming}|${host.expanded.has(item.id)}|${host.answers.get(item.id) ?? ""}|${host.idle()}|${item.model ?? ""}|${host.canRetry()}|${options.step ? "" : speakerKey(host.session, item)}|${repliesKey(host, item.id)}|${host.readAloud() ? (host.reading() === item.id ? "r" : "q") : ""}`;
     case "user":
       return `${host.editing === item.id}|${host.idle()}|${repliesKey(host, item.id)}`;
     case "notice":
@@ -825,6 +829,15 @@ function renderAssistant(
               side: true,
             }),
           ),
+          // Read aloud (D502), to the right of the side chat: one button that is Stop while this answer is being read. In the
+          // same place either way, so the row's other buttons keep theirs.
+          host.readAloud()
+            ? host.reading() === item.id
+              ? actionButton("square", "Stop reading", () => host.run("agent.readAloud.stop", {}))
+              : actionButton("volume-2", "Read aloud", () =>
+                  host.run("agent.readAloud", { session: host.session.id, item: item.id }),
+                )
+            : null,
           answer === "latest" && host.idle() && host.canRetry()
             ? actionButton("refresh-ccw", "Retry", () =>
                 host.run("agent.retry", { session: host.session.id }),

@@ -51,6 +51,9 @@ export function pickVoiceProvider<P extends VoiceProvider>(
 /** agent.voice.provider's value for the model on this computer (D384). */
 export const ON_DEVICE = "device";
 
+/** agent.voice.provider's value for a program of the person's own (D502). */
+export const OWN_PROGRAM = "command";
+
 /** The speech models that run on this computer (D384), smallest first. */
 export const LOCAL_SPEECH_MODELS = ["base", "small"] as const;
 
@@ -58,19 +61,23 @@ export const LOCAL_SPEECH_MODELS = ["base", "small"] as const;
 export type VoiceRoute<P> =
   | { kind: "provider"; provider: P; model: string }
   | { kind: "local"; model: string }
+  /** A program of the person's own (D502): it gets the recording as a WAV file. */
+  | { kind: "command"; command: string }
   | { kind: "setup"; model: string };
 
 /**
  * Which engine turns speech into text. `chosen` is agent.voice.provider: "device" always means
  * the model on this computer (a provider may be called "local"); a provider id means that provider (its `pick`); "" is automatic: a
  * downloaded model first (the user chose it: private, no key), then a service with a key.
- * `localModel` is agent.voice.localModel; `installed` the downloaded models.
+ * `localModel` is agent.voice.localModel; `installed` the downloaded models. "command" is the
+ * program in agent.voice.command (D502).
  */
 export function voiceRoute<P>(opts: {
   chosen: string;
   pick: { provider: P; model: string } | null;
   localModel: string;
   installed: readonly string[];
+  command?: string;
 }): VoiceRoute<P> {
   const wanted = (LOCAL_SPEECH_MODELS as readonly string[]).includes(opts.localModel)
     ? opts.localModel
@@ -78,6 +85,10 @@ export function voiceRoute<P>(opts: {
   const local = opts.installed.includes(wanted)
     ? wanted
     : LOCAL_SPEECH_MODELS.find((m) => opts.installed.includes(m));
+  if (opts.chosen === OWN_PROGRAM) {
+    const command = opts.command?.trim();
+    return command ? { kind: "command", command } : { kind: "setup", model: wanted };
+  }
   if (opts.chosen === ON_DEVICE)
     return opts.installed.includes(wanted)
       ? { kind: "local", model: wanted }

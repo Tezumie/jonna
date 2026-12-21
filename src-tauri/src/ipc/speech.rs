@@ -43,6 +43,27 @@ pub fn speech_remove(state: State<'_, AppState>, model: String) -> Result<bool> 
     speech::remove(&state.dirs.data, &model)
 }
 
+/// A recording as a WAV file for a program of the person's own (D502); its path. Body: 16 kHz
+/// mono samples, little-endian f32.
+#[tauri::command]
+pub async fn speech_recording_save(
+    state: State<'_, AppState>,
+    request: Request<'_>,
+) -> Result<String> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(Error::Invalid("expected a raw byte body".into()));
+    };
+    let samples = speech::samples_from(bytes, MAX_SECONDS)?;
+    let path = speech::recording::save(&state.dirs.data, &samples)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Removes a file `speech_recording_save` wrote (nothing else).
+#[tauri::command]
+pub fn speech_recording_remove(state: State<'_, AppState>, path: String) -> bool {
+    speech::recording::remove(&state.dirs.data, std::path::Path::new(&path))
+}
+
 /// Body: 16 kHz mono samples, little-endian f32. Headers: `x-model`, `x-language` (optional).
 #[tauri::command]
 pub async fn speech_transcribe(state: State<'_, AppState>, request: Request<'_>) -> Result<String> {

@@ -732,6 +732,16 @@ and talk; a waveform shows while you speak. **Enter** or ✓ adds the words to y
 - The first time, your system asks to allow the microphone.
 - **Transcribe an audio file** (command palette, or the agent) turns a WAV, MP3, M4A, OGG,
   WebM or FLAC file in the project into text the same way.
+- **A server of your own:** add it as a provider (any server with an OpenAI-compatible
+  `/audio/transcriptions`: a whisper.cpp server, Speaches and others), then name it in
+  `agent.voice.provider` and its model in `agent.voice.model`.
+- **A program of your own:** set `agent.voice.provider` to `command` and
+  `agent.voice.command` to the program. `{file}` becomes the recording (a 16 kHz mono WAV
+  file), and what the program prints is the text.
+- **Words it gets wrong:** `agent.voice.replacements` writes what was heard your way
+  (`{ "jason": "JSON" }`), with any engine; `agent.voice.prompt` tells a speech service which
+  names and words to expect.
+- You can ask the agent to set any of this up: it knows the settings and can try the result.
 
 | Setting | Default | Description |
 |---|---|---|
@@ -741,6 +751,37 @@ and talk; a waveform shows while you speak. **Enter** or ✓ adds the words to y
 | `agent.voice.model` | `""` | The speech model. Empty: whisper-large-v3-turbo on Groq, gpt-4o-mini-transcribe on OpenAI. |
 | `agent.voice.language` | `""` | The language you speak (`en`, `de`). Empty: detected each time. |
 | `agent.voice.submitWords` | `["submit"]` | Words that send the message when you end with them. |
+| `agent.voice.command` | `""` | With the provider `command`: your program. `{file}` is the recording; its output is the text. |
+| `agent.voice.prompt` | `""` | Names and words to expect, for a speech service. |
+| `agent.voice.replacements` | `{}` | What was heard → how it is written, whole words, any engine. |
+
+## Read aloud
+
+Every answer has a speaker under it, beside Copy. Press it and the answer is read to you; the
+button is **Stop** meanwhile. Code blocks are named, not read, and links are said by their text.
+
+- **This computer's voices** are used unless you choose otherwise: nothing to download, and
+  nothing leaves your computer. `agent.readAloud.voice` picks one by its name or a part of it
+  (the command **List this computer's voices** shows them); the system's settings are where
+  more voices are added.
+- **A speech service or a model on your computer:** name a provider in
+  `agent.readAloud.provider`. Any server with an OpenAI-compatible `/audio/speech` works:
+  OpenAI with its key, or one you run yourself (Kokoro, Piper and others behind such an
+  endpoint), added as a provider. Set its model and voice below; OpenAI needs neither.
+- **A program of your own:** set the provider to `command` and `agent.readAloud.command` to a
+  program that takes the text on its standard input and plays it. **Stop** ends it.
+- You can ask the agent to set a voice up for you, or to read something aloud.
+
+| Setting | Default | Description |
+|---|---|---|
+| `agent.readAloud.enabled` | `true` | Show the speaker under answers. |
+| `agent.readAloud.provider` | `""` | What speaks. Empty or `system`: this computer's voices. A provider's id: its `/audio/speech`. `command`: your program. |
+| `agent.readAloud.voice` | `""` | The voice: a system voice's name (or a part), or the service's voice. |
+| `agent.readAloud.model` | `""` | The service's text-to-speech model. Empty: gpt-4o-mini-tts on OpenAI. |
+| `agent.readAloud.speed` | `1` | How fast it reads, 0.5 to 3. |
+| `agent.readAloud.volume` | `1` | How loud, 0 to 1. |
+| `agent.readAloud.instructions` | `""` | How to say it, for models that take directions. |
+| `agent.readAloud.command` | `""` | With the provider `command`: the program that speaks. |
 
 ## Commit messages and other AI features
 

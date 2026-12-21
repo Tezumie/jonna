@@ -582,6 +582,7 @@ Settings → **Agent** groups the agent's settings in sections. [Open settings](
 | Applying changes | Checks after edits, the test command, formatting, reloading previews, opening dev servers. |
 | Integrations | MCP servers, external agents, worktrees. |
 | Voice | Voice input. |
+| Read aloud | The speaker under answers: the voice, a speech service or your own program. |
 
 Settings not covered on the other pages:
 

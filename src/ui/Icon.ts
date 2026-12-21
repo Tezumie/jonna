@@ -25,6 +25,7 @@ export type IconName =
   | "cpu"
   | "sparkles"
   | "mic"
+  | "volume-2"
   | "puzzle"
   | "arrow-up-right"
   | "corner-down-left"

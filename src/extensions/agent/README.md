@@ -466,7 +466,21 @@ Charts and diagrams are ```mermaid in the answer and math is `$…$`, drawn by t
   16 kHz in the page, `toSamples`; the setup dialog on the mic's first click; commands
   `agent.voice.setup`, `downloadModel`, `cancelDownload`, `removeModel`, `transcribeFile`; state
   `ide://agent/voice`), Rust `speech/` (Whisper on the CPU) and `ai_transcribe`
-  (`ai/transcribe.rs`). Settings: `agent.voice.*`.
+  (`ai/transcribe.rs`). Settings: `agent.voice.*`. Since D502 also `agent.voice.provider`
+  `"command"` (`agent.voice.command`: the recording saved as a WAV by `speechIpc.recordingSave`,
+  `{file}` in the command, its output the text), `agent.voice.prompt` (a service's hint) and
+  `agent.voice.replacements` (`applyReplacements`, any engine).
+- Read aloud (D502): `readAloud.ts`, with `core/agent/speak.ts` (tested: `speakRoute`,
+  `speechText` — an answer without its Markdown, code blocks named — and `speechChunks`). The
+  speaker in an answer's row (`view/items.ts`; Stop while that answer is read:
+  `ItemHost.readAloud` / `reading`, redrawn from the `reading` signal). Three ways to speak:
+  the page's `speechSynthesis` (this computer's voices; the default), `ai_speak` (a provider's
+  `/audio/speech`; pieces of 900 characters, the next fetched while one plays) and
+  `execIpc.run` (a program that gets the text on stdin; Stop cancels it). Commands
+  `agent.readAloud` (`text`, or a chat's answer; returns once speaking started),
+  `agent.readAloud.stop`, `agent.readAloud.voices`; state `ide://agent/readAloud`; settings
+  `agent.readAloud.*` (guarded, user scope). What an agent needs to set either up:
+  `help.agentGuide { "topic": "voice" }`.
 
 Agent ergonomics (D191):
 - `core/agent/toolText.ts` shapes tool results: text as text, the beginning of documents with an `offset` to read on, "did you mean", ranked compact `find_commands`, and errors with a code and a hint.

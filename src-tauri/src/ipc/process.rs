@@ -329,11 +329,17 @@ pub async fn exec_run(
     tauri::async_runtime::spawn_blocking(move || {
         let sink = on_output.clone();
         // Only variables of the agent's hooks (CLAUDE_PROJECT_DIR, D227) and a headless
-        // helper's worktree port block (PORT, WORKTREE_*, as its window would have) come this way.
+        // helper's worktree port block (PORT, WORKTREE_*, as its window would have) come this
+        // way, and what a speech program of the person's own is told (SPEECH_*, D502).
         let vars: Vec<(String, String)> = env
             .unwrap_or_default()
             .into_iter()
-            .filter(|(k, _)| k.starts_with("CLAUDE_") || k.starts_with("WORKTREE_") || k == "PORT")
+            .filter(|(k, _)| {
+                k.starts_with("CLAUDE_")
+                    || k.starts_with("WORKTREE_")
+                    || k.starts_with("SPEECH_")
+                    || k == "PORT"
+            })
             .collect();
         let send = move |chunk| {
             let _ = sink.send(chunk);

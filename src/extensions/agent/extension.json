@@ -1444,7 +1444,7 @@
         "type": "string",
         "default": "",
         "scope": "user",
-        "description": "What turns speech into text. Empty: the speech model on this computer if it's downloaded, else Groq if it has a key, else OpenAI. \"device\": always this computer's model. Or a provider id (an OpenAI-compatible /audio/transcriptions endpoint).",
+        "description": "What turns speech into text. Empty: the speech model on this computer if it's downloaded, else Groq if it has a key, else OpenAI. \"device\": always this computer's model. A provider id: that provider's OpenAI-compatible /audio/transcriptions endpoint (a Whisper server on this computer works: add it as a provider and name its model below). \"command\": a program of your own (Program for speech to text).",
         "order": 47,
         "section": "Voice",
         "title": "Speech provider"
@@ -1492,6 +1492,108 @@
         "order": 50,
         "section": "Voice",
         "title": "Words that send"
+      },
+      "agent.voice.command": {
+        "type": "string",
+        "default": "",
+        "scope": "user",
+        "description": "With Speech provider set to \"command\": a program of your own that turns a recording into text. {file} is replaced by the recording's path (a 16 kHz mono WAV file, removed afterwards; without {file} the path is added at the end), and what the program prints is the text. For example: whisper-cli -m ggml-large-v3.bin -nt -np -f {file}. It runs in your shell (PowerShell on Windows) with SPEECH_LANGUAGE and SPEECH_FILE set, for up to five minutes.",
+        "order": 50.1,
+        "section": "Voice",
+        "title": "Program for speech to text"
+      },
+      "agent.voice.prompt": {
+        "type": "string",
+        "default": "",
+        "scope": "user",
+        "description": "Names and words to expect, for a speech service (its prompt): \"Tauri, WebView2, kubectl\". The model on this computer doesn't take one: use Replacements there.",
+        "order": 50.2,
+        "section": "Voice",
+        "title": "Words to expect"
+      },
+      "agent.voice.replacements": {
+        "type": "object",
+        "default": {},
+        "scope": "user",
+        "description": "What was heard, as it should be written: { \"jason\": \"JSON\", \"new line\": \"\\n\", \"my email\": \"me@example.com\" }. Whole words, case ignored, with any engine.",
+        "order": 50.3,
+        "section": "Voice",
+        "title": "Replacements"
+      },
+      "agent.readAloud.enabled": {
+        "type": "boolean",
+        "default": true,
+        "description": "Show a speaker under the agent's answers: press it and the answer is read aloud (code blocks are named, not read). It uses this computer's own voices unless a speech service or a program is chosen below.",
+        "order": 51,
+        "section": "Read aloud",
+        "title": "Read aloud"
+      },
+      "agent.readAloud.provider": {
+        "type": "string",
+        "default": "",
+        "scope": "user",
+        "description": "What speaks. Empty or \"system\": this computer's own voices (nothing to download, nothing sent anywhere). A provider id: that provider's OpenAI-compatible /audio/speech endpoint, with the model and voice below (OpenAI needs neither; a text-to-speech server on this computer, such as Kokoro or Piper behind such an endpoint, works too: add it as a provider). \"command\": a program of your own (Program that speaks).",
+        "order": 51.1,
+        "section": "Read aloud",
+        "title": "Voice provider"
+      },
+      "agent.readAloud.voice": {
+        "type": "string",
+        "default": "",
+        "scope": "user",
+        "description": "The voice. With this computer's voices: a name or a part of one (\"Zira\", \"Samantha\"; the command List this computer's voices shows them), empty for the system's default. With a service: one of its voices (\"alloy\", \"af_heart\").",
+        "order": 51.2,
+        "section": "Read aloud",
+        "title": "Voice"
+      },
+      "agent.readAloud.model": {
+        "type": "string",
+        "default": "",
+        "scope": "user",
+        "description": "The speech service's text-to-speech model. Empty: gpt-4o-mini-tts on OpenAI. Required for another provider.",
+        "order": 51.3,
+        "section": "Read aloud",
+        "title": "Voice model"
+      },
+      "agent.readAloud.speed": {
+        "type": "number",
+        "default": 1,
+        "minimum": 0.5,
+        "maximum": 3,
+        "scope": "user",
+        "description": "How fast it reads: 1 is the voice's own pace.",
+        "order": 51.4,
+        "section": "Read aloud",
+        "title": "Reading speed"
+      },
+      "agent.readAloud.volume": {
+        "type": "number",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 1,
+        "scope": "user",
+        "description": "How loud it reads, from 0 to 1 (of the system's volume).",
+        "order": 51.5,
+        "section": "Read aloud",
+        "title": "Reading volume"
+      },
+      "agent.readAloud.instructions": {
+        "type": "string",
+        "default": "",
+        "scope": "user",
+        "description": "How to say it, for services whose model takes directions: \"calm and warm, a little slower at headings\". Others ignore it.",
+        "order": 51.6,
+        "section": "Read aloud",
+        "title": "Manner of speaking"
+      },
+      "agent.readAloud.command": {
+        "type": "string",
+        "default": "",
+        "scope": "user",
+        "description": "With Voice provider set to \"command\": a program of your own that speaks. It gets the text on its standard input (plain, without Markdown) and plays the sound itself; Stop ends it. For example: piper --model en_US-amy-medium.onnx --output-raw | aplay -r 22050 -f S16_LE -t raw. It runs in your shell (PowerShell on Windows) with SPEECH_VOICE, SPEECH_SPEED and SPEECH_VOLUME set.",
+        "order": 51.7,
+        "section": "Read aloud",
+        "title": "Program that speaks"
       },
       "agent.rules.disabled": {
         "type": "array",

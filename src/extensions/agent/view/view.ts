@@ -70,6 +70,8 @@ export interface AgentViewHost {
   transcribe(recording: Recording): Promise<string>;
   /** Whether a recording can start: false after showing dictation's setup (D384). */
   prepareVoice(): Promise<boolean>;
+  /** The answer being read aloud (`<session>:<item>`), or null (D502). */
+  readonly reading: ReadonlySignal<string | null>;
   /** The chat's external agent when its program isn't installed (reactive, D190), else null. */
   missingAgent(
     session: AgentSession,
@@ -187,6 +189,12 @@ export class AgentView implements DockView, FindableView {
         return session.editing.peek();
       },
       answers: new Map(),
+      // Read aloud (D502): the speaker under answers, and which one is being read.
+      readAloud: () => host.setting("agent.readAloud.enabled") !== false,
+      reading: () => {
+        const key = host.reading.peek();
+        return key?.startsWith(`${session.id}:`) ? key.slice(session.id.length + 1) : null;
+      },
       idle: () => session.status.peek() === "idle",
       lastItemId: () => session.items[session.items.length - 1]?.id,
       canRetry: () => {
@@ -253,6 +261,15 @@ export class AgentView implements DockView, FindableView {
         h("span", null),
         h("span", null),
       ),
+    );
+    // The speaker under an answer turns into Stop while it is read (D502).
+    this.store.add(
+      effect(() => {
+        host.reading.value;
+        host.setting("agent.readAloud.enabled");
+        this.schedule();
+        return undefined;
+      }),
     );
     this.store.add(
       effect(() => {

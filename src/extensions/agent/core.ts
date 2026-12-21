@@ -79,6 +79,7 @@ import { registerPlugins } from "./plugins";
 import { registerPluginsPage } from "./pluginsPage";
 import { registerProcessCommands } from "./processCommands";
 import { ProviderRegistry } from "./providers";
+import { type ReadAloud, registerReadAloud } from "./readAloud";
 import { registerRepoMap } from "./repoMap";
 import { registerRiskyGuard } from "./riskyGuard";
 import { registerRooms } from "./roomService";
@@ -138,6 +139,7 @@ export interface AgentCoreParts {
   acpRegistry: ReturnType<typeof registerAcpRegistry>;
   chatDetails: ReturnType<typeof registerChatDetails>;
   dictation: ReturnType<typeof registerDictation>;
+  readAloud: ReadAloud;
 }
 
 /**
@@ -193,6 +195,8 @@ export function activateAgentCore(
     const chatDetails = registerChatDetails(sub, services, sessions, providers);
     // Dictation (D180, D384): this computer's speech model or a service with a key.
     const dictation = registerDictation(sub, services, providers);
+    // Read aloud (D502): an answer spoken by this computer's voices, a service or a program.
+    const readAloud = registerReadAloud(sub, services, providers, sessions);
     // Slash commands that act on a chat: /undo, /btw, /context… (D389).
     registerSlashBuiltins(sub, services, providers, sessions);
     // The repository map each chat starts with (D174).
@@ -215,6 +219,7 @@ export function activateAgentCore(
         acpRegistry,
         chatDetails,
         dictation,
+        readAloud,
       }) ?? null;
     screen?.modelFaces();
     registerCustomize(sub, services);

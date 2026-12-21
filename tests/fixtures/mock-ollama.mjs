@@ -2996,7 +2996,7 @@ const server = createServer((req, res) => {
     // Image models (D381): mock-images.mjs.
     if (await handleImages(req, res, body)) return;
     // Dictation's speech model (D384): mock-speech.mjs.
-    if (handleSpeech(req, res)) return;
+    if (handleSpeech(req, res, body)) return;
     // A small documentation site for @docs (D204): robots.txt keeps out /docs-site/private.
     const docsPages = {
       "/robots.txt": `User-agent: *\nDisallow: /docs-site/private\nSitemap: http://127.0.0.1:${port}/docs-site2/sitemap.xml\n`,

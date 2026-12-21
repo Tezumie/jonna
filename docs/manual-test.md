@@ -5037,3 +5037,22 @@ In an installed release with a newer version out:
 3. Windows: start the IDE from a terminal inside a packaged app (one whose `%APPDATA%` is its
    own copy). A message says it was started from inside another app and how to start it; no
    window opens. With `--user-data-dir <folder>` it starts as usual.
+
+## D502 — Read aloud and dictation's choices
+
+1. Ask the agent anything. Under its answer, beside Copy, press the speaker: the answer is read
+   with the computer's voice, code blocks are skipped ("code block"), and the button is Stop;
+   press it and the reading ends.
+2. Run **List this computer's voices**, put a part of another voice's name in
+   **Settings → Agent → Read aloud → Voice**, and press the speaker again: that voice reads.
+   Change **Reading speed** to 1.5: it reads faster.
+3. With an OpenAI key set: set **Voice provider** to `openai` and press the speaker: the
+   service's voice reads, the next part without a gap. Stop works mid-sentence.
+4. Set **Voice provider** to `command` and **Program that speaks** to a program that speaks
+   its standard input (PowerShell: a script using System.Speech; macOS: `say`): it reads; Stop
+   ends the program.
+5. Ask the agent: "set read aloud to a slower voice and read me your last answer". It reads
+   the voice guide, asks before changing the settings, and reads.
+6. Dictation: set `agent.voice.replacements` to `{ "jason": "JSON" }`, dictate "jason": the
+   box gets JSON.
+7. Turn **Read aloud** off: the speakers are gone.

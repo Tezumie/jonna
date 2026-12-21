@@ -1,0 +1,53 @@
+// D502: read aloud with this computer's own voices (Windows: its speech voices are always
+// there). Silent here (volume 0): the voices are listed, one is picked by a part of its name,
+// and a short text is read to its end.
+{
+  "name": "read-aloud-system-d502",
+  "platforms": ["win32"],
+  "steps": [
+    { "run": "settings.set", "input": { "key": "agent.readAloud.volume", "value": 0 } },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.speed", "value": 3 } },
+    {
+      "run": "agent.readAloud.voices",
+      "expect": { "chosen": "", "voices": [{ "name": { "$exists": true }, "offline": true }] },
+      "save": "found",
+      "print": true,
+      "timeoutMs": 10000
+    },
+    {
+      "state": "ide://agent/readAloud",
+      "expect": { "route": { "kind": "system", "voice": "default" }, "volume": 0, "speed": 3 }
+    },
+    {
+      "run": "agent.readAloud",
+      "input": { "text": "Done." },
+      "expect": { "engine": { "$contains": "this computer (" }, "characters": 5 },
+      "print": true,
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/readAloud",
+      "expect": { "reading": null, "last": { "error": { "$exists": false } } },
+      "timeoutMs": 15000
+    },
+    // A voice by its name.
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.readAloud.voice", "value": "${found.voices.0.name}" }
+    },
+    {
+      "run": "agent.readAloud",
+      "input": { "text": "# A heading\n\n```\ncode\n```" },
+      "expect": { "engine": "this computer (${found.voices.0.name})" },
+      "timeoutMs": 20000
+    },
+    { "run": "agent.readAloud.stop" },
+    { "state": "ide://agent/readAloud", "expect": { "reading": null } },
+    // Only code: nothing to say.
+    {
+      "run": "agent.readAloud",
+      "input": { "text": "   " },
+      "expectError": "nothing to read aloud"
+    }
+  ]
+}

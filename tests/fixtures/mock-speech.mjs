@@ -78,8 +78,65 @@ function synthetic(nState) {
 
 let model = null;
 
+/** A quiet tone as a WAV file (8 kHz, mono, 16 bit) of `seconds`. */
+function tone(seconds) {
+  const rate = 8000;
+  const samples = Math.round(rate * seconds);
+  const out = Buffer.alloc(44 + samples * 2);
+  out.write("RIFF", 0);
+  out.writeUInt32LE(36 + samples * 2, 4);
+  out.write("WAVEfmt ", 8);
+  out.writeUInt32LE(16, 16);
+  out.writeUInt16LE(1, 20);
+  out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(rate, 24);
+  out.writeUInt32LE(rate * 2, 28);
+  out.writeUInt16LE(2, 32);
+  out.writeUInt16LE(16, 34);
+  out.write("data", 36);
+  out.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++)
+    out.writeInt16LE(Math.round(Math.sin((i * 2 * Math.PI * 220) / rate) * 300), 44 + i * 2);
+  return out;
+}
+
+/** What the speech service was last asked (D502): GET /speech/last. */
+const asked = { speech: [], transcription: null };
+
+/**
+ * A speech service (D502, read-aloud-d502): POST /speech/v1/audio/speech answers with a tone
+ * (thirty seconds, or a fifth of one when the text says "quick"; an error for the voice
+ * "broken"), POST /speech/v1/audio/transcriptions with the model and the hint it was sent.
+ */
+function speechService(req, res, body) {
+  const json = (status, value) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(value));
+    return true;
+  };
+  if (req.url === "/speech/last") return json(200, asked);
+  if (req.url === "/speech/v1/audio/speech") {
+    const request = JSON.parse(body);
+    asked.speech.push(request);
+    if (request.voice === "broken")
+      return json(400, { error: { message: "no such voice: broken" } });
+    const wav = tone(/quick/.test(request.input) ? 0.2 : 30);
+    res.writeHead(200, { "content-type": "audio/wav", "content-length": wav.length });
+    res.end(wav);
+    return true;
+  }
+  if (req.url === "/speech/v1/audio/transcriptions") {
+    const field = (name) => new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`).exec(body)?.[1] ?? "";
+    asked.transcription = { model: field("model"), prompt: field("prompt") };
+    return json(200, { text: `jason said ${field("model")} with ${field("prompt") || "no hint"}` });
+  }
+  return false;
+}
+
 /** Serves the synthetic model; true when the request was one of these. */
-export function handleSpeech(req, res) {
+export function handleSpeech(req, res, body = "") {
+  if (req.url?.startsWith("/speech/") && req.url !== "/speech/model.bin")
+    return speechService(req, res, body);
   if (req.url !== "/speech/model.bin") return false;
   model ??= synthetic(8);
   res.writeHead(200, {

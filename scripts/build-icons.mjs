@@ -34,7 +34,7 @@ export const ICONS = [
   "file-input", "folder-search", "locate", "scissors", "clipboard-paste", "clipboard-copy", "link", "copy-plus", "arrow-right-to-line", "check-check", "folder-x", "save", "save-all", "file-output", "redo-2", "wand-sparkles", "text-cursor-input", "palette", "archive", "eye-off", "download", "upload",
   "archive-restore", "text-select", "file-search", "hammer", "scroll-text", "message-square-code",
   "lightbulb", "file-symlink",
-  "cpu", "circle-dashed", "sparkles", "puzzle", "arrow-up-right", "mic",
+  "cpu", "circle-dashed", "sparkles", "puzzle", "arrow-up-right", "mic", "volume-2",
   "users", "list-checks", "rows-3", "server", "file-down", "layers", "text-wrap",
   "messages-square", "kanban", "list-todo", "list",
   "text-search", "message-square", "message-square-plus", "user-pen", "badge-check",

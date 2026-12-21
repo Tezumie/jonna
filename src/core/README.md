@@ -70,7 +70,7 @@ DOM-free agent machinery, tested with fakes (`agent.test.ts`, `loop.test.ts`):
   from a file's header, the new-agent templates, the candidate faces.
 - `applyCode.ts` (code block Apply, D122), `attachments.ts` (D131), `projectFolder.ts` (a new
   project's folder, D121), `webText.ts` (a web page as text, D130), `voice.ts` (voice input's
-  choices, D180; `voiceRoute`, where a recording goes, D384), `webSearch.ts` (web search providers, the tool's text, `@web search`, D200; domains and
+  choices, D180; `voiceRoute`, where a recording goes, D384), `speak.ts` (read aloud, D502: `speakRoute`, `speechText`, `speechChunks`; dictation's `commandWithFile` and `applyReplacements`), `webSearch.ts` (web search providers, the tool's text, `@web search`, D200; domains and
   extended mode, D320), `webQuestion.ts` (web_fetch with a question: parts, answers, D321),
   `toolSearch.ts` (deferred tools and tool_search: queries, ranking, what a chat loaded, D319).
 - `workspaceFolders.ts` (D251): the agent's sandbox across a multi-root workspace's folders

@@ -6,6 +6,7 @@
 pub mod decode;
 pub mod ggml;
 pub mod model;
+pub mod recording;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};

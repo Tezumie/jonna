@@ -109,7 +109,7 @@ export const helpExtension: BuiltinExtension<WorkbenchServices> = {
         title: "Guide for agents",
         category: "Help",
         description:
-          'Read this first when you work in this IDE as an agent: it is not VS Code. Without input: how to reach the IDE (commands, ide:// state), which commands drive the debugger, tests, terminals, browser and git, and where its documentation is. { "topic": "extensions" }: how to add a feature to the IDE itself — which extension format to choose, how to load, check, install and update one, and where its log is.',
+          'Read this first when you work in this IDE as an agent: it is not VS Code. Without input: how to reach the IDE (commands, ide:// state), which commands drive the debugger, tests, terminals, browser and git, and where its documentation is. { "topic": "extensions" }: how to add a feature to the IDE itself — which extension format to choose, how to load, check, install and update one, and where its log is. { "topic": "voice" }: how to set up dictation and read aloud for the user — this computer\'s voices and models, a speech service, a server on their computer or a program of their own.',
         input: s.object({
           topic: s.enum(AGENT_GUIDE_TOPICS).describe("A part of the guide").optional(),
         }),

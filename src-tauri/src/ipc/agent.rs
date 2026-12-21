@@ -146,6 +146,7 @@ pub async fn ai_transcribe(
     audio: String,
     mime: String,
     language: Option<String>,
+    prompt: Option<String>,
 ) -> Result<String> {
     let key = key(&state, &provider)?;
     let bytes = crate::ai::transcribe::decode_base64(&audio)?;
@@ -157,8 +158,53 @@ pub async fn ai_transcribe(
         &bytes,
         &mime,
         language.as_deref(),
+        prompt.as_deref(),
     )
     .await
+}
+
+/// The audio of a spoken text, for the page to play.
+#[derive(serde::Serialize)]
+pub struct Spoken {
+    /// Base64.
+    audio: String,
+    mime: &'static str,
+}
+
+/// Text to speech for reading answers aloud (D502): the provider's OpenAI-compatible
+/// `/audio/speech`, with its key (which stays here).
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn ai_speak(
+    state: State<'_, AppState>,
+    provider: Provider,
+    model: String,
+    voice: String,
+    text: String,
+    format: Option<String>,
+    speed: Option<f64>,
+    instructions: Option<String>,
+) -> Result<Spoken> {
+    use base64::Engine;
+    let key = key(&state, &provider)?;
+    let (bytes, mime) = crate::ai::speak::speak(
+        &state.ai.client(),
+        &provider.base_url,
+        key,
+        &text,
+        &crate::ai::speak::Options {
+            model: &model,
+            voice: &voice,
+            format: format.as_deref(),
+            speed,
+            instructions: instructions.as_deref(),
+        },
+    )
+    .await?;
+    Ok(Spoken {
+        audio: base64::engine::general_purpose::STANDARD.encode(bytes),
+        mime,
+    })
 }
 
 /// Embeddings for the codebase index (D227): the provider's `/embeddings`, with its key.

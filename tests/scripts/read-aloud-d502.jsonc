@@ -1,0 +1,254 @@
+// D502: read aloud and dictation's wider choices. An answer has a speaker under it; pressed, the
+// answer is said without its Markdown, by a speech service here (the mock's /audio/speech: a
+// quiet tone) and by a program of the person's own, and the button is Stop meanwhile. Dictation
+// goes to a service with its hint, and to a program that gets the recording as a WAV file;
+// replacements apply to both. This computer's own voices are read-aloud-system-d502's.
+{
+  "name": "read-aloud-d502",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "workspace.setTrust", "input": { "trusted": true }, "expect": { "state": "trusted" } },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.providers",
+        "value": [
+          {
+            "id": "voices",
+            "name": "Voices",
+            "kind": "openai",
+            "baseUrl": "http://127.0.0.1:11999/speech/v1"
+          }
+        ]
+      }
+    },
+    // Nothing chosen: this computer's voices, and nothing being read.
+    {
+      "state": "ide://agent/readAloud",
+      "expect": {
+        "enabled": true,
+        "route": { "kind": "system", "voice": "default" },
+        "speed": 1,
+        "volume": 1,
+        "reading": null
+      },
+      "print": true
+    },
+    { "run": "layout.focusAgent" },
+    {
+      "run": "agent.send",
+      "input": { "message": "cli e2e: markdown", "wait": true },
+      "expect": { "answer": { "$contains": "Title" } },
+      "timeoutMs": 60000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Read aloud\"]", "limit": 5 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+
+    // ---- A speech service: what is missing is said, then it speaks ----
+    { "run": "settings.set", "input": { "key": "agent.readAloud.provider", "value": "voices" } },
+    {
+      "state": "ide://agent/readAloud",
+      "expect": { "route": { "kind": "setup", "why": { "$contains": "agent.readAloud.model" } } }
+    },
+    { "run": "agent.readAloud", "input": {}, "expectError": "isn't set up" },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.model", "value": "mock-tts" } },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.voice", "value": "amy" } },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.speed", "value": 1.5 } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.readAloud.instructions", "value": "calm" }
+    },
+    {
+      "state": "ide://agent/readAloud",
+      "expect": {
+        "route": { "kind": "provider", "provider": "voices", "model": "mock-tts", "voice": "amy" },
+        "speed": 1.5
+      }
+    },
+    { "run": "dev.click", "input": { "selector": ".agent-msg-actions [data-key=\"Read aloud\"]" } },
+    {
+      "state": "ide://agent/readAloud",
+      "expect": { "reading": { "session": { "$exists": true }, "item": { "$exists": true } } },
+      "timeoutMs": 8000,
+      "print": true
+    },
+    // The same button is Stop while this answer is read.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Stop reading\"]", "limit": 5 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Read aloud\"]", "limit": 5 },
+      "expect": { "$length": 0 }
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // What the service was sent: the words without their Markdown, the model, voice and manner.
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "node ../setup/speech-stub.mjs asked", "timeoutMs": 20000 },
+      "expect": { "output": { "$contains": "said: Title. Some bold and code. one. two." } },
+      "print": true,
+      "timeoutMs": 30000
+    },
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "node ../setup/speech-stub.mjs asked", "timeoutMs": 20000 },
+      "expect": { "output": { "$contains": "with: mock-tts amy mp3" } },
+      "timeoutMs": 30000
+    },
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "node ../setup/speech-stub.mjs asked", "timeoutMs": 20000 },
+      "expect": { "output": { "$contains": "how: 1.5 calm" } },
+      "timeoutMs": 30000
+    },
+    { "run": "dev.click", "input": { "selector": ".agent-msg-actions [data-key=\"Stop reading\"]" } },
+    { "state": "ide://agent/readAloud", "expect": { "reading": null }, "timeoutMs": 5000 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Read aloud\"]", "limit": 5 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    // Text of its own, read to its end: nothing is being read afterwards, and nothing failed.
+    {
+      "run": "agent.readAloud",
+      "input": { "text": "A quick one." },
+      "expect": { "engine": { "$contains": "mock-tts" }, "characters": 12 },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/readAloud",
+      "expect": {
+        "reading": null,
+        "last": { "engine": { "$contains": "Voices" }, "error": { "$exists": false } }
+      },
+      "timeoutMs": 8000,
+      "print": true
+    },
+    // The service's own error reaches the person.
+    { "run": "settings.set", "input": { "key": "agent.readAloud.voice", "value": "broken" } },
+    {
+      "run": "agent.readAloud",
+      "input": { "text": "A quick one." },
+      "expectError": "no such voice: broken",
+      "timeoutMs": 20000
+    },
+    { "state": "ide://agent/readAloud", "expect": { "reading": null } },
+
+    // ---- A program of one's own: the text on its standard input, Stop ends it ----
+    { "run": "settings.set", "input": { "key": "agent.readAloud.voice", "value": "amy" } },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.provider", "value": "command" } },
+    { "state": "ide://agent/readAloud", "expect": { "route": { "kind": "setup" } } },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.readAloud.command",
+        "value": "node ../setup/speech-stub.mjs say slow"
+      }
+    },
+    { "state": "ide://agent/readAloud", "expect": { "route": { "kind": "command" } } },
+    {
+      "run": "agent.readAloud",
+      "input": {},
+      "expect": { "engine": "your program", "item": { "$exists": true } },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "node ../setup/speech-stub.mjs show", "timeoutMs": 20000 },
+      "expect": { "output": { "$contains": "speed=1.5 voice=amy" } },
+      "print": true,
+      "timeoutMs": 30000
+    },
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "node ../setup/speech-stub.mjs show", "timeoutMs": 20000 },
+      "expect": { "output": { "$contains": "Some bold and code." } },
+      "timeoutMs": 30000
+    },
+    // Still "speaking" (the stand-in waits a minute): Stop ends the program.
+    {
+      "state": "ide://agent/readAloud",
+      "expect": { "reading": { "item": { "$exists": true } } }
+    },
+    { "run": "agent.readAloud.stop", "expect": { "stopped": true }, "timeoutMs": 10000 },
+    { "state": "ide://agent/readAloud", "expect": { "reading": null } },
+    { "run": "agent.readAloud.stop", "expect": { "stopped": false } },
+
+    // ---- Off: no speaker, and the command says why ----
+    { "run": "settings.set", "input": { "key": "agent.readAloud.enabled", "value": false } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Read aloud\"]", "limit": 5 },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    { "run": "agent.readAloud", "input": {}, "expectError": "Read aloud is off" },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.enabled", "value": true } },
+
+    // ---- Dictation: a service with a hint, a program of one's own, replacements for both ----
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "node ../setup/tone-wav.mjs tone.wav 2", "timeoutMs": 20000 },
+      "expect": { "output": { "$contains": "wrote tone.wav" } },
+      "timeoutMs": 30000
+    },
+    { "run": "settings.set", "input": { "key": "agent.voice.provider", "value": "voices" } },
+    { "run": "settings.set", "input": { "key": "agent.voice.model", "value": "mock-stt" } },
+    { "run": "settings.set", "input": { "key": "agent.voice.prompt", "value": "Tauri, WebView2" } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.voice.replacements", "value": { "jason": "JSON" } }
+    },
+    {
+      "state": "ide://agent/voice",
+      "expect": { "route": { "kind": "provider", "provider": "voices", "model": "mock-stt" } }
+    },
+    {
+      "run": "agent.voice.transcribeFile",
+      "input": { "path": "tone.wav" },
+      "expect": {
+        "engine": "Voices (mock-stt)",
+        "text": "JSON said mock-stt with Tauri, WebView2"
+      },
+      "print": true,
+      "timeoutMs": 30000
+    },
+    { "run": "settings.set", "input": { "key": "agent.voice.provider", "value": "command" } },
+    { "state": "ide://agent/voice", "expect": { "route": { "kind": "setup" } } },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.voice.command",
+        "value": "node ../setup/speech-stub.mjs hear {file}"
+      }
+    },
+    { "state": "ide://agent/voice", "expect": { "route": { "kind": "command" } } },
+    // Two seconds at 16 kHz, 16 bit, mono, after a WAV header.
+    {
+      "run": "agent.voice.transcribeFile",
+      "input": { "path": "tone.wav" },
+      "expect": { "engine": "your program", "text": "JSON heard RIFF of 64044 bytes" },
+      "print": true,
+      "timeoutMs": 30000
+    },
+
+    // ---- What an agent reads before it sets either up ----
+    {
+      "run": "help.agentGuide",
+      "input": { "topic": "voice" },
+      "expect": { "markdown": { "$contains": "agent.readAloud.provider" } }
+    }
+  ]
+}

@@ -123,7 +123,9 @@ decoding with Whisper's suppressed tokens, the no-speech check, a silence gate a
 Commands in `ipc/speech.rs`: `speech_status`, `speech_install` (a progress Channel; a local
 `url` + `sha256` in test builds), `speech_cancel`, `speech_remove`, `speech_transcribe` (a raw
 body of 16 kHz f32 samples, headers `x-model`, `x-language`). Dev builds compile candle and its
-matrix crates optimized (Cargo.toml) so the UI tests transcribe in seconds.
+matrix crates optimized (Cargo.toml) so the UI tests transcribe in seconds. `recording.rs`
+(D502): a recording as a 16-bit WAV in `<data>/speech/recordings/` for a program of the
+person's own (`speech_recording_save`, `speech_recording_remove`: only that folder's files).
 
 ## acp_agents/
 
@@ -189,7 +191,10 @@ it also sends the arguments so far (`arguments`, partial JSON) at most every 150
 report carries the call's `id`, so the chat draws the widget as it streams.
 
 `transcribe.rs`: speech to text for the agent's voice input over an OpenAI-compatible
-`/audio/transcriptions` (`ai_transcribe`, D180).
+`/audio/transcriptions` (`ai_transcribe`, D180; `prompt`, a hint of words to expect, D502).
+`speak.rs`: text to speech for reading answers aloud over an OpenAI-compatible `/audio/speech`
+(`ai_speak`, D502): model, voice, format, speed and manner; the audio goes back base64-encoded
+with its type.
 
 D223: model reply streams (`anthropic.rs`, `openai.rs`, `ollama.rs`) go through `next_chunk`: five
 minutes without a byte ends the reply with a "timed out" error (which the agent retries).

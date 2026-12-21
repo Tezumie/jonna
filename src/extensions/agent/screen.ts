@@ -45,7 +45,17 @@ import { type AttachmentData, setAttachmentActions } from "./view/shots";
 import { AgentView } from "./view/view";
 
 export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
-  const { services, sub, providers, sessions, setup, acpRegistry, chatDetails, dictation } = parts;
+  const {
+    services,
+    sub,
+    providers,
+    sessions,
+    setup,
+    acpRegistry,
+    chatDetails,
+    dictation,
+    readAloud,
+  } = parts;
   const { dock, dispatcher, notifications, workspace } = services;
   /** A model's logo (its key; "" the default model): its agent's or its provider's. */
   const markForModel = (model: string): HTMLElement | null => {
@@ -171,6 +181,7 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
       findServices: services,
       transcribe: (recording) => dictation.transcribe(recording),
       prepareVoice: () => dictation.prepare(),
+      reading: readAloud.reading,
       missingAgent: (s) => {
         const model = s.model.value;
         if (!model?.startsWith("acp/")) return null;

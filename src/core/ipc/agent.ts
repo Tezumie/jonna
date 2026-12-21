@@ -216,6 +216,8 @@ export const aiIpc = {
     audio: string,
     mime: string,
     language?: string,
+    /** Names and words to expect (the service's `prompt`, D502). */
+    prompt?: string,
   ): Promise<string> =>
     call<string>("ai_transcribe", {
       provider,
@@ -223,7 +225,24 @@ export const aiIpc = {
       audio,
       mime,
       ...(language && { language }),
+      ...(prompt && { prompt }),
     }),
+  /**
+   * Text to speech (D502): the provider's OpenAI-compatible `/audio/speech`. The audio comes
+   * back base64-encoded with its type, to play in the page.
+   */
+  speak: (
+    provider: ProviderRef,
+    request: {
+      model: string;
+      voice: string;
+      text: string;
+      format?: string;
+      speed?: number;
+      instructions?: string;
+    },
+  ): Promise<{ audio: string; mime: string }> =>
+    call<{ audio: string; mime: string }>("ai_speak", { provider, ...request }),
   listModels: (provider: ProviderRef): Promise<ModelInfo[]> =>
     call<ModelInfo[]>("ai_list_models", { provider }),
   modelDetails: (provider: ProviderRef, model: string): Promise<ModelDetails> =>

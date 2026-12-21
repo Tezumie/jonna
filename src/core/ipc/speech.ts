@@ -33,6 +33,15 @@ export const speechIpc = {
     }),
   cancel: (model: string): Promise<boolean> => call<boolean>("speech_cancel", { model }),
   remove: (model: string): Promise<boolean> => call<boolean>("speech_remove", { model }),
+  /** A recording as a WAV file for a program of the person's own (D502); its path. */
+  recordingSave: (samples: Float32Array): Promise<string> =>
+    call<string>(
+      "speech_recording_save",
+      new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength),
+    ),
+  /** Removes a file `recordingSave` wrote. */
+  recordingRemove: (path: string): Promise<boolean> =>
+    call<boolean>("speech_recording_remove", { path }),
   /** 16 kHz mono samples → text. `language`: "en", "de"…; empty, the one it hears. */
   transcribe: (model: string, samples: Float32Array, language = ""): Promise<string> =>
     call<string>(

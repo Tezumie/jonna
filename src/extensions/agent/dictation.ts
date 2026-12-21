@@ -5,15 +5,18 @@
 // (60 MB), to add a key, or (on Windows) Win+H. Commands: agent.voice.setup,
 // agent.voice.downloadModel, agent.voice.cancelDownload, agent.voice.removeModel,
 // agent.voice.transcribeFile. State: ide://agent/voice.
+import { applyReplacements, commandWithFile } from "../../core/agent/speak";
 import {
   LOCAL_SPEECH_MODELS,
   ON_DEVICE,
+  OWN_PROGRAM,
   pickVoiceProvider,
   type VoiceRoute,
   voiceRoute,
 } from "../../core/agent/voice";
-import { aiIpc } from "../../core/ipc/agent";
+import { aiIpc, scratchIpc } from "../../core/ipc/agent";
 import { fsIpc } from "../../core/ipc/fs";
+import { execIpc } from "../../core/ipc/process";
 import { type SpeechModelStatus, speechIpc } from "../../core/ipc/speech";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { s } from "../../core/schema/index";
@@ -116,7 +119,7 @@ export function registerDictation(
         : keyedProviders.ids;
     const all = providers.providers();
     const pick =
-      named === ON_DEVICE
+      named === ON_DEVICE || named === OWN_PROGRAM
         ? null
         : pickVoiceProvider(
             named ? all : all.filter((p) => keyed.has(p.id)),
@@ -129,8 +132,45 @@ export function registerDictation(
       pick,
       localModel: localModel(),
       installed: list.filter((m) => m.installed).map((m) => m.id),
+      command: settings.peek<string>("agent.voice.command") ?? "",
     });
   };
+
+  /**
+   * Speech to text by a program of the person's own (D502): the recording as a WAV file (16 kHz,
+   * mono) whose path replaces {file} in the command; what the program prints is the text.
+   */
+  let commandSeq = 0;
+  const byProgram = async (audio: Blob, command: string): Promise<string> => {
+    const file = await speechIpc.recordingSave(await toSamples(audio));
+    let output = "";
+    try {
+      const result = await execIpc.run(
+        `dictation-${++commandSeq}`,
+        commandWithFile(command, file, services.platform === "windows"),
+        {
+          // With no folder open, a folder of the IDE's own: a program needs somewhere to run.
+          cwd: services.workspace.root.peek() ?? (await scratchIpc.dir("speech")),
+          timeoutMs: 5 * 60_000,
+          env: { SPEECH_LANGUAGE: language(), SPEECH_FILE: file },
+        },
+        (chunk) => {
+          if (output.length < 200_000) output += chunk;
+        },
+      );
+      if (result.exitCode !== 0)
+        throw new Error(
+          `${result.timedOut ? "it took too long" : `it ended with code ${result.exitCode}`}${output.trim() ? `: ${output.trim().slice(-400)}` : ""}`,
+        );
+      return output.replace(/\s+/g, " ").trim();
+    } finally {
+      void speechIpc.recordingRemove(file).catch(() => {});
+    }
+  };
+
+  /** What was heard, as it is written (agent.voice.replacements, D502). */
+  const written = (heard: string) =>
+    applyReplacements(heard, settings.peek<unknown>("agent.voice.replacements"));
 
   const language = () => settings.peek<string>("agent.voice.language") ?? "";
 
@@ -144,11 +184,20 @@ export function registerDictation(
       throw new Error(
         "Dictation isn't set up: download a speech model (Set up dictation…) or add a Groq or OpenAI key.",
       );
+    if (r.kind === "command") {
+      try {
+        return { text: written(await byProgram(audio, r.command)), engine: "your program" };
+      } catch (err) {
+        throw new Error(
+          `Speech to text with your program failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
     if (r.kind === "local") {
       const samples = await toSamples(audio);
       try {
         const text = await speechIpc.transcribe(r.model, samples, language());
-        return { text, engine: `this computer (${r.model})` };
+        return { text: written(text), engine: `this computer (${r.model})` };
       } catch (err) {
         throw new Error(
           `Speech to text on this computer failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -162,8 +211,9 @@ export function registerDictation(
         await blobToBase64(audio),
         mime,
         language() || undefined,
+        settings.peek<string>("agent.voice.prompt")?.trim() || undefined,
       );
-      return { text, engine: `${r.provider.name} (${r.model})` };
+      return { text: written(text), engine: `${r.provider.name} (${r.model})` };
     } catch (err) {
       throw new Error(
         `Speech to text (${r.provider.name}, ${r.model}) failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -343,7 +393,9 @@ export function registerDictation(
           route:
             r.kind === "provider"
               ? { kind: r.kind, provider: r.provider.id, model: r.model }
-              : { kind: r.kind, model: r.model },
+              : r.kind === "command"
+                ? { kind: r.kind }
+                : { kind: r.kind, model: r.model },
           language: language() || "auto",
           models: (await refresh()).map((m) => ({
             ...m,

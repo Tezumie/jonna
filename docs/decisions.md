@@ -95,6 +95,7 @@ unless noted.
 | · Storage: what the IDE keeps on this computer, clearing it; Ctrl+F in views with a search field | D499 |
 | · The changed-files card: bars, letters, an inset hover, Undo | D500 |
 | · Sync never deletes its state over keys that look lost, finds its way back from keys still held; no window inside another app's container | D501 |
+| · Read aloud under answers (system voices, a service, a program); dictation's own program, hint and replacements | D502 |
 
 ## Seeded from PLAN §19
 
@@ -18248,3 +18249,56 @@ the owner's computer, in the state described above, came back as the same device
 status check of a dev build (state, trusted list and caches made again). The check's answer
 inside a container was confirmed from such a shell (true there). Not tried: the message box
 itself, since that needs the IDE started from inside the container.
+
+## D502 — Read aloud, and dictation's wider choices
+
+**Asked.** A read-aloud button on the agent's answers, by default with the computer's built-in
+voice, configurable to models or whatever the person wants; dictation as configurable; and an
+agent able to set either up when asked.
+
+**Decided.**
+
+- **A speaker in each answer's row** (beside Copy), Stop while that answer is read. One
+  reading at a time: a new one, a change of its settings or Stop ends the one before.
+- **What is said** (`core/agent/speak.ts`): the answer without its Markdown. Code blocks are
+  named ("code block"), not read; links by their text, bare addresses as "link"; headings and
+  list items end as sentences; tables by their cells.
+- **Three ways to speak**, chosen by `agent.readAloud.provider`:
+  - *This computer's voices* (the default): the web view's `speechSynthesis`. Nothing is
+    downloaded and nothing leaves the computer, so the button works on a fresh install
+    (Windows, macOS). Where the web view has no voices (WebKitGTK usually), the button says so
+    and names the other two.
+  - *A provider's `/audio/speech`* (`ai_speak`, `ai/speak.rs`): OpenAI's form, which the local
+    servers for Kokoro, Piper and others offer too, so "a model on my computer" is a provider
+    with a base URL, as it is for dictation. Model and voice are required except for OpenAI
+    (gpt-4o-mini-tts, alloy). No list of other services' models is kept: they change.
+  - *A program of the person's own* (`agent.readAloud.command`): the text on its standard
+    input, the sound its own business; Stop cancels it. This covers anything else.
+- **No voice model is bundled or downloaded by the IDE.** Dictation's Whisper runs on candle
+  because one small model covers every language. Speech has no such single small model with a
+  pure-Rust runtime the IDE already carries; another runtime would be a new dependency of
+  tens of megabytes. The system's voices are the no-setup default instead, and better voices
+  come through a server or a program. No new dependency.
+- **Rule 8.** `agent.readAloud.enabled` defaults to true: the default calls no model (the
+  system's voice), it runs only when pressed, and the owner asked for the button. A model is
+  only ever called after the person (or their agent, with the usual approval for settings)
+  named a provider. The settings are guarded (`settings/guard.ts`) and user scope: a project
+  can't point speech at a server or a program.
+- **Dictation** gets the same reach: `agent.voice.provider` `"command"` with
+  `agent.voice.command` (the recording as a 16 kHz mono WAV, `speech/recording.rs`; `{file}`
+  in the command; its output is the text), `agent.voice.prompt` (a service's hint; the model
+  on this computer takes none) and `agent.voice.replacements` (heard → written, whole words,
+  any engine).
+- **For agents:** `agent.readAloud` (also reads `text`), `agent.readAloud.stop`,
+  `agent.readAloud.voices`, `ide://agent/readAloud`, and `help.agentGuide { "topic": "voice" }`
+  with every setting, how a local server is added as a provider, and what to check afterwards.
+  `agent.readAloud` declares `network` and `exec`: it may call a service or run the person's
+  program.
+- **Not built:** reading every answer by itself when it is done; reading while the answer is
+  still being written; a hint for the model on this computer.
+
+**Checked.** Unit: `speak.test.ts` (route, text, pieces, command line, replacements),
+`ai::speak`, `ai::transcribe` (the hint), `speech::recording`, the agent guide. In the app:
+`read-aloud-d502` (the button, a service, a program, Stop, off, dictation through a service
+with a hint and through a program) and `read-aloud-system-d502` (Windows: the voices listed,
+one picked, a text read to its end, silently).

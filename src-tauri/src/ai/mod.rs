@@ -16,6 +16,7 @@ mod ollama;
 mod openai;
 pub mod search;
 pub mod secrets;
+pub mod speak;
 pub mod transcribe;
 pub mod web;
 

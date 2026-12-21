@@ -47,13 +47,15 @@ pub fn decode_base64(text: &str) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// The multipart form: the audio file, the model, and optionally the language.
+/// The multipart form: the audio file, the model, and optionally the language and a hint
+/// (`prompt`: names and words to expect, D502).
 pub fn multipart(
     boundary: &str,
     audio: &[u8],
     mime: &str,
     model: &str,
     language: Option<&str>,
+    prompt: Option<&str>,
 ) -> Vec<u8> {
     let ext = match mime.split(';').next().unwrap_or("") {
         "audio/webm" => "webm",
@@ -77,6 +79,15 @@ pub fn multipart(
     if let Some(lang) = language.filter(|l| !l.is_empty()) {
         field(&mut body, "language", lang);
     }
+    // One line, no line breaks: the field's value ends at the next line.
+    if let Some(hint) = prompt.map(str::trim).filter(|p| !p.is_empty()) {
+        let hint: String = hint
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(1000)
+            .collect();
+        field(&mut body, "prompt", &hint);
+    }
     body.extend_from_slice(
         format!(
             "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.{ext}\"\r\nContent-Type: {}\r\n\r\n",
@@ -90,6 +101,7 @@ pub fn multipart(
 }
 
 /// Sends the audio for transcription; the recognized text.
+#[allow(clippy::too_many_arguments)]
 pub async fn transcribe(
     client: &reqwest::Client,
     base: &str,
@@ -98,6 +110,7 @@ pub async fn transcribe(
     audio: &[u8],
     mime: &str,
     language: Option<&str>,
+    prompt: Option<&str>,
 ) -> Result<String> {
     if audio.is_empty() {
         return Err(Error::Invalid("no audio was recorded".into()));
@@ -115,7 +128,7 @@ pub async fn transcribe(
     {
         boundary.push('x');
     }
-    let body = multipart(&boundary, audio, mime, model, language);
+    let body = multipart(&boundary, audio, mime, model, language, prompt);
     let mut request = client
         .post(endpoint(base))
         .header(
@@ -163,8 +176,11 @@ mod tests {
             "audio/webm;codecs=opus",
             "whisper-1",
             Some("en"),
+            Some("Tauri,\nWebView2"),
         );
         let text = String::from_utf8_lossy(&body);
+        // The hint is one line.
+        assert!(text.contains("name=\"prompt\"\r\n\r\nTauri, WebView2\r\n"));
         assert!(text.contains("name=\"model\"\r\n\r\nwhisper-1\r\n"));
         assert!(text.contains("name=\"language\"\r\n\r\nen\r\n"));
         assert!(text.contains(

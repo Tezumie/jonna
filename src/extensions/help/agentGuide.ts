@@ -4,7 +4,7 @@
 // the IDE as VS Code. `help.agentGuide` returns these texts; the MCP server's instructions point
 // at it. DOM-free and tested. No product name: "the IDE".
 
-export const AGENT_GUIDE_TOPICS = ["extensions"] as const;
+export const AGENT_GUIDE_TOPICS = ["extensions", "voice"] as const;
 export type AgentGuideTopic = (typeof AGENT_GUIDE_TOPICS)[number];
 
 export interface AgentGuideFacts {
@@ -54,7 +54,63 @@ Check before you describe them to the user.
 
 ## Extending the IDE
 To add a feature to the IDE itself (a command, view, panel, theme, file viewer; users may say
-mod or plugin), build an extension. Read help.agentGuide { "topic": "extensions" } first.`;
+mod or plugin), build an extension. Read help.agentGuide { "topic": "extensions" } first.
+
+## Voice
+Dictation (the microphone in the message box) and Read aloud (the speaker under answers) can use
+this computer, a speech service, a server the user runs, or any program. To set either up or
+change its model or voice for the user, read help.agentGuide { "topic": "voice" } first.`;
+}
+
+function voice(): string {
+  return `# Setting up dictation and read aloud (for agents)
+
+Both are set with settings (settings.set { key, value }, user scope; ide://settings lists every
+key with its description). Changing them asks the user, as any setting does. Check your work
+with the state paths and the test commands below, then tell the user what you set.
+
+## Read aloud (text to speech)
+State: ide://agent/readAloud (what would speak now, or what is missing; what is being read).
+Try it: agent.readAloud { "text": "Hello." }; agent.readAloud.stop.
+- agent.readAloud.enabled: the speaker button under answers (on by default).
+- agent.readAloud.provider chooses what speaks:
+  - "" or "system": the computer's own voices. Nothing to install. agent.readAloud.voices lists
+    them; put a name or a part of one in agent.readAloud.voice.
+  - a provider id from agent.providers: that server's OpenAI-compatible POST /audio/speech.
+    Set agent.readAloud.model and agent.readAloud.voice (OpenAI has defaults for both). This is
+    how a model on the user's computer is used: start a server that offers /v1/audio/speech
+    (Kokoro-FastAPI, openedai-speech, a Piper or other server with that endpoint), add
+    { "id", "name", "kind": "openai", "baseUrl": "http://127.0.0.1:<port>/v1" } to
+    agent.providers, and name its model and voice. A service that needs a key: ask the user to
+    run "Set model provider API key…"; never ask them to paste a key into the chat.
+  - "command": the program in agent.readAloud.command. It gets the text on standard input
+    (plain text) and must play the sound itself; Stop ends it. It runs in the user's shell
+    (PowerShell on Windows) with SPEECH_VOICE, SPEECH_SPEED and SPEECH_VOLUME set. Use this for
+    anything without such an endpoint: a script you write that calls a model and plays the
+    result is fine. Keep such a script outside the project unless the user wants it there.
+- agent.readAloud.speed (0.5 to 3), agent.readAloud.volume (0 to 1),
+  agent.readAloud.instructions (manner of speaking, for models that take directions).
+
+## Dictation (speech to text)
+State: ide://agent/voice (where a recording goes now, the downloadable models).
+Try it: agent.voice.transcribeFile { "path": "<an audio file in the workspace>" }.
+- agent.voice.provider chooses what listens:
+  - "": this computer's downloaded model if there is one, else Groq, else OpenAI (with a key).
+  - "device": the built-in Whisper model. agent.voice.downloadModel { "model": "base" | "small" }
+    downloads it; agent.voice.localModel picks which one is used.
+  - a provider id: that server's OpenAI-compatible POST /audio/transcriptions, with
+    agent.voice.model (a whisper.cpp server, faster-whisper-server, Speaches, a hosted service).
+  - "command": the program in agent.voice.command. {file} is replaced by the recording (a 16 kHz
+    mono WAV file); what the program prints is the text.
+- agent.voice.language (a code such as "en"; empty: detected), agent.voice.prompt (names and
+  words to expect; services only), agent.voice.replacements ({ "heard": "written" }, any engine),
+  agent.voice.submitWords (said last, they send the message).
+
+## Rules
+- Installing a program or downloading a model is the user's decision: say what it is, its size
+  and where it comes from before you do it, and prefer what they named.
+- A program you put in agent.readAloud.command or agent.voice.command runs with the user's
+  rights every time the feature is used: keep it to what the feature needs.`;
 }
 
 function extensions({ workspaceFolder }: AgentGuideFacts): string {
@@ -116,5 +172,6 @@ like VS Code.
 
 /** The guide's text: the overview, or one topic. */
 export function agentGuide(topic: AgentGuideTopic | undefined, facts: AgentGuideFacts): string {
+  if (topic === "voice") return voice();
   return topic === "extensions" ? extensions(facts) : overview(facts);
 }
