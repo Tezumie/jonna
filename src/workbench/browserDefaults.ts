@@ -60,6 +60,22 @@ export const BROWSER_ACCELERATORS: ReadonlySet<string> = new Set([
   "browserforward",
 ]);
 
+/**
+ * Runs the commands of a link's right-click menu (D511). Set once at start: the menu is the
+ * window's own, made before any service exists, and its entries are commands like every other.
+ */
+let runCommand: ((command: string, input: unknown) => void) | null = null;
+export function setLinkMenuCommands(run: (command: string, input: unknown) => void): void {
+  runCommand = run;
+}
+
+/** A web address a rendered link points to (Markdown keeps it in `data-key`), or null. */
+export function linkAddress(el: Element | null): string | null {
+  const link = el?.closest("a.md-link, a[href]");
+  const href = link?.getAttribute("data-key") ?? link?.getAttribute("href") ?? "";
+  return /^https?:\/\//i.test(href) ? href : null;
+}
+
 export function suppressBrowserDefaults(target: Window = window): Disposable {
   const store = new DisposableStore();
   // Where the pointer last went down: a click on a page that takes no focus (text, a card)
@@ -113,6 +129,9 @@ function textMenu(win: Window, el: Element | null, x: number, y: number): void {
   const area = el.closest(TEXT_AREAS);
   const selection = win.getSelection();
   const text = selection && !selection.isCollapsed ? selection.toString() : "";
+  // A web link under the pointer (D511): where to open it, and its address.
+  const url = area && runCommand ? linkAddress(el) : null;
+  const run = runCommand;
   if (!area && !text) return;
   const agent = el.closest(".agent-view");
   const box = agent?.querySelector<HTMLTextAreaElement | HTMLInputElement>(".agent-input");
@@ -120,6 +139,7 @@ function textMenu(win: Window, el: Element | null, x: number, y: number): void {
     {
       label: "Copy",
       icon: "copy",
+      separatorBefore: !!url,
       keybinding: /Mac/.test(navigator.platform) ? "Cmd+C" : "Ctrl+C",
       disabled: !text,
       run: () => void clipboardIpc.writeText(text).catch(() => {}),
@@ -143,6 +163,24 @@ function textMenu(win: Window, el: Element | null, x: number, y: number): void {
           box.dispatchEvent(new Event("input", { bubbles: true }));
         }),
     });
+  if (url && run)
+    items.unshift(
+      {
+        label: "Open in the built-in browser",
+        icon: "globe",
+        run: () => run("browser.open", { url, toSide: true }),
+      },
+      {
+        label: "Open in your browser",
+        icon: "external-link",
+        run: () => run("ui.openLink", { url }),
+      },
+      {
+        label: "Copy link",
+        icon: "link",
+        run: () => run("ui.copyText", { text: url }),
+      },
+    );
   if (area)
     items.push({
       label: "Select all",

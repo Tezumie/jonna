@@ -1,6 +1,7 @@
 // The agent on a screen: its chat views, the model logos, the providers page, the status bar
 // item and the window's own listeners. core.ts calls these steps at the points of its activation
 // where the window has always done them; a run with no window has none of this.
+
 import { dmAgent } from "../../core/agent/rooms";
 import type { Json } from "../../core/dock/index";
 import { on } from "../../core/dom/index";
@@ -37,6 +38,7 @@ import type { AgentSession } from "./session";
 import { isEmptyThreadState, ROOM_VIEW } from "./threadTabs";
 import { markSeen } from "./unread";
 import { agentMark, providerMark, setRegistryIcons } from "./view/brandMark";
+import { createCodeColors } from "./view/codeColors";
 import { chatFaceElement } from "./view/groupFaces";
 import { chooserContext, showModelPicker } from "./view/modelPicker";
 import { setupPrompt } from "./view/setup";
@@ -57,6 +59,8 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
     readAloud,
   } = parts;
   const { dock, dispatcher, notifications, workspace } = services;
+  // Code blocks in answers, colored as the editor would (D510); one for every chat's view.
+  const codeColors = sub.add(createCodeColors(services));
   /** A model's logo (its key; "" the default model): its agent's or its provider's. */
   const markForModel = (model: string): HTMLElement | null => {
     // The default: an external agent when new chats start on one (`acp/…` isn't in the
@@ -183,6 +187,7 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
       prepareVoice: () => dictation.prepare(),
       reading: readAloud.reading,
       readingPreparing: readAloud.preparing,
+      codeColors,
       missingAgent: (s) => {
         const model = s.model.value;
         if (!model?.startsWith("acp/")) return null;

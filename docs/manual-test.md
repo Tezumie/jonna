@@ -5105,3 +5105,17 @@ In an installed release with a newer version out:
    changed-files card.
 2. Open a step that printed JSON: keys, strings, numbers and true / false are colored, in
    the theme's colors (switch theme to see), with a gap under the row. Plain output is plain.
+
+## D510 — Colored code blocks
+
+1. Ask for code in a few languages: once the answer is finished its blocks are colored as
+   the editor colors those languages. A block without a language stays plain.
+2. Change the theme: the blocks follow.
+3. Open a long saved chat with many blocks: it opens as before, and the blocks get their
+   colors one after another.
+
+## D511 — Links
+
+1. Right-click a web link in an answer: Open in the built-in browser, Open in your browser
+   and Copy link come first; each does what it says.
+2. A collapsible section (`<details>`) shows the hand over its heading.

@@ -188,6 +188,10 @@
   .md-table-wrap tbody tr:last-child > td {
     border-bottom: 0;
   }
+  /* A collapsible section's heading is something to press. */
+  .md summary {
+    cursor: pointer;
+  }
   /* The line under the header is drawn on the first row, not on the header's lighter
      background: there the same color looked lighter than the table's outline. */
   .md thead th {

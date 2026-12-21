@@ -28,7 +28,7 @@ import { installSelectMenus } from "./ui/SelectMenu";
 import { Tooltips } from "./ui/Tooltip";
 import { AuxWindowService } from "./workbench/auxWindow";
 import { applyBaseLayout } from "./workbench/baseLayout";
-import { suppressBrowserDefaults } from "./workbench/browserDefaults";
+import { setLinkMenuCommands, suppressBrowserDefaults } from "./workbench/browserDefaults";
 import { createServices } from "./workbench/createServices";
 import { toolsOf } from "./workbench/extensionFeatures";
 import { registerMovableViews } from "./workbench/movableViews";
@@ -147,6 +147,13 @@ async function boot(): Promise<void> {
       new Tooltips((command) => keyboard.labelFor(command));
       keyboard.attach(window);
       suppressBrowserDefaults(window);
+      setLinkMenuCommands((command, input) => {
+        void dispatcher
+          .execute(command, input)
+          .catch((err) =>
+            logic.notifications.show("error", err instanceof Error ? err.message : String(err)),
+          );
+      });
       const title = computed(() =>
         [logic.titleDetail.value, workspace.name.value, product.nameLong]
           .filter(Boolean)

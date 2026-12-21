@@ -1363,6 +1363,11 @@ function pkgGScripted(messages, user, last) {
     return { text: "PkgG started both." };
   }
   // ---- m7-71: finished tasks ----
+  // D510: code blocks to color.
+  if (user.includes("code colors d510"))
+    return {
+      text: 'Code blocks:\n\n```python\ndef haiku():\n    return ["Winter morning light.", 42]\n```\n\n```json\n{ "voice": "Zira", "speed": 1.5, "on": true }\n```\n\n```ts\nconst greet = (name: string): string => `Hello ${name}`;\n```\n\nA link: [Example site](https://example.com/page)\n\n<details><summary>More</summary>\n\nHidden words.\n\n</details>\n\nDone.',
+    };
   // D509: steps to look at, one of them printing JSON.
   if (user.includes("steps look d509")) {
     if (results.length === 0)

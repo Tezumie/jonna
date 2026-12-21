@@ -97,6 +97,8 @@ export class TaskTranscript implements Disposable {
       readAloud: () => false,
       reading: () => null,
       readingPreparing: () => false,
+      highlight: () => null,
+      colorsVersion: () => 0,
       rerender: this.rerender,
       editing: null,
       answers: new Map(),

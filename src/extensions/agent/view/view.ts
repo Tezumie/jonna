@@ -38,6 +38,7 @@ import { BackgroundChip } from "./backgroundChip";
 import { changesSignature, renderChanges } from "./changes";
 import { LoopStrip } from "./chatFlowCards";
 import { chatImageGallery, galleryKey, pendingImages } from "./chatImages";
+import type { CodeColors } from "./codeColors";
 import { Composer } from "./composer";
 import { ChatDetails } from "./details";
 import { showGroupFaces } from "./groupFaces";
@@ -72,6 +73,8 @@ export interface AgentViewHost {
   prepareVoice(): Promise<boolean>;
   /** The answer being read aloud (`<session>:<item>`), or null (D502). */
   readonly reading: ReadonlySignal<string | null>;
+  /** Syntax colors for code blocks (D510). */
+  readonly codeColors: CodeColors;
   /** That reading has no sound yet (D505). */
   readonly readingPreparing: ReadonlySignal<boolean>;
   /** The chat's external agent when its program isn't installed (reactive, D190), else null. */
@@ -208,6 +211,8 @@ export class AgentView implements DockView, FindableView {
         return key?.startsWith(`${session.id}:`) ? key.slice(session.id.length + 1) : null;
       },
       readingPreparing: () => host.readingPreparing.peek(),
+      highlight: (code, lang) => host.codeColors.highlight(code, lang),
+      colorsVersion: () => host.codeColors.version.peek(),
       idle: () => session.status.peek() === "idle",
       lastItemId: () => session.items[session.items.length - 1]?.id,
       canRetry: () => {
@@ -280,6 +285,7 @@ export class AgentView implements DockView, FindableView {
       effect(() => {
         host.reading.value;
         host.readingPreparing.value;
+        host.codeColors.version.value;
         host.setting("agent.readAloud.enabled");
         this.schedule();
         return undefined;

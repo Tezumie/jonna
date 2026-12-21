@@ -475,6 +475,8 @@ Charts and diagrams are ```mermaid in the answer and math is `$…$`, drawn by t
   (`agent.clearBackgroundTasks`), D504.
 - A turn's steps (`view/steps.ts`): rounded rows as the changed-files card; JSON a step
   printed is colored by `core/agent/outputTokens.ts` when the step is open (D509).
+- Code blocks in answers are colored by the editor's colorizer (`view/codeColors.ts`: a
+  queue, a size limit, kept results, redrawn on a theme change; D510).
 - A fresh chat (D503): `is-fresh` on the view while it has nothing in it; the greeting and a
   taller box in the middle (`agent-composer.css`: a spacer after the box, `.agent-main::after`),
   and a transition down on the first message.

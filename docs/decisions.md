@@ -102,6 +102,8 @@ unless noted.
 | · A local voice server is named by its address; the loading line follows the Stop icon's square | D506 |
 | · One voice server for all windows; a saved chat doesn't flash the new chat's layout | D508 |
 | · A turn's steps as rounded rows like the changed-files card; JSON a step printed is colored | D509 |
+| · Code blocks in answers are syntax colored, as the editor would | D510 |
+| · A web link's right-click menu: the built-in browser, your browser, copy the link | D511 |
 
 ## Seeded from PLAN §19
 
@@ -18472,3 +18474,44 @@ row above it and was one color.
 
 **Checked.** `outputTokens` unit tests; `steps-look-d509` (three rows, the JSON step's
 colors, plain output without spans) with a screenshot.
+
+## D510 — Code blocks in answers are syntax colored
+
+**Asked.** Code blocks in the chat were one color, while a Markdown file's preview colors
+them. They should match the theme, without making a long chat slow.
+
+**Decided.**
+
+- The chat uses the editor's colorizer (`services.documents.highlight`, as the Markdown
+  preview and DevTools do), through `view/codeColors.ts`. The engine's HTML is rebuilt from
+  its text and token classes only; the classes are the editor's, so the colors are the
+  current theme's. A theme change empties what was kept and draws the answers again
+  (`CodeColors.version`, part of an answer's redraw key).
+- **Cost:** not while an answer is being written (each piece that arrives draws it again);
+  nothing past 20,000 characters or without a language; one block at a time, the page free
+  in between; the last 120 colored blocks are kept, so drawing a message again is a copy
+  and shows at once.
+- Not limited to what is on screen: the renderer asks for a block's colors when it draws it,
+  and the queue already keeps a long chat's blocks from being colored in one go.
+- A subagent's transcript in the Background tasks view stays plain for now.
+
+**Checked.** `code-colors-d510` (Python, JSON and TypeScript blocks get the editor's token
+classes, with more than one color) with a screenshot; the Markdown and agent scripts.
+
+## D511 — A web link's right-click menu
+
+**Asked.** Right-clicking a link in the chat gave only Copy, Paste and Select all. A link
+should say where it can be opened. And a collapsible section's heading had the text cursor.
+
+**Decided.**
+
+- On an http(s) link in rendered Markdown (the chat, a Markdown preview, the help pages), the
+  text menu starts with **Open in the built-in browser** (`browser.open`, beside), **Open in
+  your browser** (`ui.openLink`) and **Copy link** (`ui.copyText`). The menu is the window's
+  own (`workbench/browserDefaults.ts`), so the commands reach it through
+  `setLinkMenuCommands`, set at start. A click still does what it did (local addresses in
+  the built-in browser, others in the system's).
+- File links and anchors keep the plain text menu.
+- `.md summary` has the pointer cursor.
+
+**Checked.** `code-colors-d510` right-clicks a link and finds the three entries.

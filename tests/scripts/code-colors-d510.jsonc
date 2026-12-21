@@ -1,0 +1,62 @@
+// D510: code blocks in an answer are colored by the editor's colorizer once the answer is
+// finished. Against tests/fixtures/mock-ollama.mjs.
+{
+  "name": "code-colors-d510",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "settings.set", "input": { "key": "agent.autoCompact", "value": false } },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "layout.focusAgent" },
+    {
+      "run": "agent.send",
+      "input": { "message": "code colors d510", "wait": true },
+      "expect": { "answer": { "$contains": "Done." } },
+      "timeoutMs": 60000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-assistant .md-pre" },
+      "expect": { "$length": 3 },
+      "timeoutMs": 5000
+    },
+    // Each block has the editor's token spans (the engine loads on first use).
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-assistant .md-pre code span[class^=\"mtk\"]" },
+      "expect": [{ "tag": "span" }],
+      "timeoutMs": 30000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-assistant .md-pre code", "html": 600 },
+      "print": true,
+      "timeoutMs": 10000
+    },
+    { "wait": 800 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // D511: a collapsible section's heading is pressable, and a web link's menu says where
+    // it opens.
+    { "run": "dev.click", "input": { "selector": ".agent-assistant a.md-link", "right": true } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu .menu-item .menu-label", "limit": 8, "html": 80 },
+      "expect": [
+        { "html": { "$contains": "Open in the built-in browser" } },
+        { "html": { "$contains": "Open in your browser" } },
+        { "html": { "$contains": "Copy link" } },
+        { "html": { "$contains": ">Copy<" } }
+      ],
+      "timeoutMs": 5000,
+      "print": true
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

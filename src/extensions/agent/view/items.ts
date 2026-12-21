@@ -91,6 +91,9 @@ export interface ItemHost {
   readAloud(): boolean;
   /** The id of this chat's answer being read aloud, or null. */
   reading(): string | null;
+  /** Syntax colors for a code block (D510), and what changes when they must be drawn again. */
+  highlight(code: string, lang: string): Node[] | null | Promise<Node[] | null>;
+  colorsVersion(): number;
   /** That reading is still being prepared: no sound yet (D505). */
   readingPreparing(): boolean;
   idle(): boolean;
@@ -215,7 +218,7 @@ export function signature(item: Item, host: ItemHost, options: RenderOptions = {
   const mode = `${options.step ? "s" : ""}${options.hideThinking ? "h" : ""}${options.thinkingOnly ? "t" : ""}`;
   switch (item.type) {
     case "assistant":
-      return `${mode}|${item.text.length}|${item.thinking.length}|${galleryKey(item.media)}|${item.streaming}|${host.expanded.has(item.id)}|${host.answers.get(item.id) ?? ""}|${host.idle()}|${item.model ?? ""}|${host.canRetry()}|${options.step ? "" : speakerKey(host.session, item)}|${repliesKey(host, item.id)}|${host.readAloud() ? (host.reading() === item.id ? (host.readingPreparing() ? "p" : "r") : "q") : ""}`;
+      return `${mode}|${item.text.length}|${item.thinking.length}|${galleryKey(item.media)}|${item.streaming}|${host.expanded.has(item.id)}|${host.answers.get(item.id) ?? ""}|${host.idle()}|${item.model ?? ""}|${host.canRetry()}|${options.step ? "" : speakerKey(host.session, item)}|${repliesKey(host, item.id)}|${host.readAloud() ? (host.reading() === item.id ? (host.readingPreparing() ? "p" : "r") : "q") : ""}|${host.colorsVersion()}`;
     case "user":
       return `${host.editing === item.id}|${host.idle()}|${repliesKey(host, item.id)}`;
     case "notice":
@@ -838,6 +841,8 @@ function renderAssistant(
         openLink: host.openLink,
         copy: host.copy,
         codeActions: (b) => codeBlockActions(host.run, host.session.id, b),
+        // Not while it is written: every piece that arrives draws the answer again.
+        ...(!item.streaming && { highlight: (code, lang) => host.highlight(code, lang) }),
       },
       mentionTargets(host.session),
     );

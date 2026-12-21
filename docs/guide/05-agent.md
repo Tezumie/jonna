@@ -776,6 +776,8 @@ button is **Stop** meanwhile. Code blocks are named, not read, and links are sai
   loads; the next ones start at once.
 - **A program of your own:** set the provider to `command` and `agent.readAloud.command` to a
   program that takes the text on its standard input and plays it. **Stop** ends it.
+- Right-click a web link in an answer to open it in the built-in browser or your own, or to
+  copy it.
 - **Read every answer aloud** (`agent.readAloud.auto`) reads each finished answer of the chat
   in front by itself. You can also ask the agent: "read your next message aloud", "read your
   last two messages aloud".
