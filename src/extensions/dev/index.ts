@@ -264,6 +264,61 @@ export const devExtension: BuiltinExtension<WorkbenchServices> = {
         },
       }),
     );
+    // Where a held drag's pointer is (dev.drag with `hold`), for the call that lets go.
+    let held: { x: number; y: number } | null = null;
+    sub.add(
+      dispatcher.register({
+        id: "dev.drag",
+        title: "Drag element",
+        category: "Developer",
+        description:
+          "Presses the pointer on the centre of the first element matching a CSS selector, moves it by `dx` / `dy` pixels in steps (a frame apart) and lets go (UI tests of pointer drags, D513). `hold` keeps it pressed, for a look mid-drag; a later call with `release` (and no selector) lets go there.",
+        input: s.object({
+          selector: s.string().optional(),
+          dx: s.number().optional(),
+          dy: s.number().optional(),
+          hold: s.boolean().describe("Stay pressed at the end").optional(),
+          release: s.boolean().describe("Let go of a held drag").optional(),
+        }),
+        effects: ["write"],
+        run: async ({ selector, dx, dy, hold, release }) => {
+          const frame = () =>
+            new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          const event = (type: string, x: number, y: number) =>
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              clientX: x,
+              clientY: y,
+              button: 0,
+            });
+          if (release) {
+            if (!held) throw new Error("No drag is held.");
+            window.dispatchEvent(event("pointerup", held.x, held.y));
+            held = null;
+            return { released: true };
+          }
+          const el = selector ? document.querySelector<HTMLElement>(selector) : null;
+          if (!el) throw new Error(`No element matches ${selector ?? "(no selector)"}.`);
+          const r = el.getBoundingClientRect();
+          const x = r.x + r.width / 2;
+          const y = r.y + r.height / 2;
+          el.dispatchEvent(event("pointerdown", x, y));
+          const steps = 8;
+          for (let i = 1; i <= steps; i++) {
+            await frame();
+            window.dispatchEvent(
+              event("pointermove", x + ((dx ?? 0) * i) / steps, y + ((dy ?? 0) * i) / steps),
+            );
+          }
+          await frame();
+          const end = { x: x + (dx ?? 0), y: y + (dy ?? 0) };
+          if (hold) held = end;
+          else window.dispatchEvent(event("pointerup", end.x, end.y));
+          return { dragged: el.tagName.toLowerCase(), held: hold === true };
+        },
+      }),
+    );
     sub.add(
       dispatcher.register({
         id: "dev.type",

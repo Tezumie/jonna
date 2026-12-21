@@ -182,6 +182,40 @@
     background: var(--fg-muted);
     animation: ch-pulse 1.4s var(--ease-standard) infinite;
   }
+  /* Its turn is over and something of it still runs (D513): a still dot, the accent's. */
+  .ch-row-background {
+    flex: none;
+    width: var(--space-3);
+    height: var(--space-3);
+    margin-left: auto;
+    border-radius: var(--radius-full);
+    background: var(--accent);
+  }
+  /* Dragging a chat or a folder to another place (D513): it is lifted off the list and
+     follows the pointer; the others glide out of its way. */
+  .ch-body.is-reordering {
+    user-select: none;
+  }
+  .ch-body.is-reordering .ch-row,
+  .ch-body.is-reordering .ch-section-head {
+    pointer-events: none;
+  }
+  .ch-shift {
+    transition: transform var(--motion-base) var(--ease-standard);
+  }
+  .ch-row.is-lifted,
+  .ch-section.is-lifted {
+    position: relative;
+    z-index: 1;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-raised);
+    box-shadow: var(--shadow-1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ch-shift {
+      transition: none;
+    }
+  }
   /* One line of small text tall, at least as wide. */
   .ch-badge {
     flex: none;

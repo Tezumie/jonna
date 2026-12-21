@@ -3,6 +3,22 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.33
+
+- **Arrange the Chats list by dragging.** Drag a chat up or down in its folder, or a folder
+  by its name: the others glide out of the way and the order is kept. New chats still come
+  first. Right-click a folder's name, **Sort by latest activity**, to go back.
+- **A dot on a chat** in the list means something of it still runs after its turn: a
+  subagent, a background command or a server.
+- **Code blocks in answers are syntax colored,** as the editor colors them, in your theme.
+  JSON a step printed is colored too.
+- **A turn's steps** are rounded rows like the changed-files card, with room between a step
+  and what it printed.
+- **Right-click a web link** in an answer or a Markdown preview: open it in the built-in
+  browser or your own, or copy it.
+- A link in the terminal shows the hand when you hover it, and a collapsible section's
+  heading too.
+
 ## 0.1.32
 
 - **Read aloud.** A speaker under each answer reads it to you (code blocks are named, not

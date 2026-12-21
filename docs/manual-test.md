@@ -5119,3 +5119,18 @@ In an installed release with a newer version out:
 1. Right-click a web link in an answer: Open in the built-in browser, Open in your browser
    and Copy link come first; each does what it says.
 2. A collapsible section (`<details>`) shows the hand over its heading.
+
+## D512 — Terminal links
+
+1. Print a web address in the terminal and hover it: the hand shows (Ctrl+click opens it).
+
+## D513 — Arranging the Chats list
+
+1. Drag a chat up or down in its folder: it lifts, the others glide out of the way, and it
+   stays where it is dropped. Restart: the order is kept.
+2. Drag a folder by its name among the folders: the same.
+3. Start a new chat: it comes first, above the arranged ones.
+4. Drag a chat sideways off the list onto the dock: it opens there, as before.
+5. Right-click a folder's name, Sort by latest activity: back to the newest first.
+6. Let a chat start a background command or subagent and finish its turn: its row has a
+   dot until that work ends.

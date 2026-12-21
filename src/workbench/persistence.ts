@@ -81,6 +81,8 @@ export interface GlobalState {
   };
   /** The Chats list's sections the user folded (true) or unfolded (false), by folder (D487). */
   chatsFolded?: Record<string, boolean>;
+  /** The Chats list as the user arranged it by dragging (D513): folders, and each one's chats. */
+  chatsOrder?: { folders?: string[]; chats?: Record<string, string[]> };
   /**
    * Small choices views make for the whole app and keep across restarts (D488): the Inbox as a
    * list or a board, the Extensions view's folded sections. A name → a short text.
@@ -408,6 +410,24 @@ export function withOwnChanges<T>(
 }
 
 /** The known keys of a global state file, each checked. */
+/** The Chats list's saved order (D513): only lists of texts, and not without end. */
+function chatsOrderFrom(data: object): NonNullable<GlobalState["chatsOrder"]> {
+  const texts = (v: unknown, max: number): string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, max) : [];
+  const { folders, chats } = data as { folders?: unknown; chats?: unknown };
+  return {
+    folders: texts(folders, 400),
+    chats:
+      typeof chats === "object" && chats !== null && !Array.isArray(chats)
+        ? Object.fromEntries(
+            Object.entries(chats as Record<string, unknown>)
+              .slice(-400)
+              .map(([folder, ids]) => [folder, texts(ids, 500)] as const),
+          )
+        : {},
+  };
+}
+
 function sanitizeGlobal(data: Record<string, unknown>): GlobalState {
   return {
     ...(typeof data.lastFolder === "string" && { lastFolder: data.lastFolder }),
@@ -444,6 +464,9 @@ function sanitizeGlobal(data: Record<string, unknown>): GlobalState {
             .slice(-400),
         ),
       }),
+    ...(typeof data.chatsOrder === "object" &&
+      data.chatsOrder !== null &&
+      !Array.isArray(data.chatsOrder) && { chatsOrder: chatsOrderFrom(data.chatsOrder) }),
     ...(typeof data.uiChoices === "object" &&
       data.uiChoices !== null &&
       !Array.isArray(data.uiChoices) && {

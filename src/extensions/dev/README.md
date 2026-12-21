@@ -3,7 +3,7 @@
 Dev builds only (`__DEV__`). `dev.dumpState` (budgeted state tree → console + read-only tab),
 `dev.perfReport` (startup timings), `dev.liveDisposables`, `dev.reload`, `dev.inspectDom`
 (computed style and HTML of matching elements), `dev.click` (press an element, or with `hover` only point at it,
-at fraction `x` of its width: UI tests of engine widgets), `dev.setWindowSize` (small-window tests), `dev.type` (type into an input, press or release keys with `code` and modifiers, so
+at fraction `x` of its width: UI tests of engine widgets), `dev.drag` (press an element, move by `dx` / `dy`, let go, or `hold` and `release` later: pointer drags, D513), `dev.setWindowSize` (small-window tests), `dev.type` (type into an input, press or release keys with `code` and modifiers, so
 keybindings resolve: UI tests of pickers), `dev.setValue` (set a field's value and fire input and
 change), `dev.scroll` (set an element's scrollTop); state `ide://dev/keyboard`
 (last key presses, how they resolved, all context keys).

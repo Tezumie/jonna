@@ -59,7 +59,7 @@ sessions should keep it:
    view, then the commands and the `ide://` state. Agents use the same commands.
 3. **Prove it in the real app** (the `ui-test` skill in `.agents/skills` has the steps) with a command-script UI test (`tests/scripts/*.jsonc`, run with
    `node scripts/ui-test.mjs <binary> [filter]`), plus screenshots (`workbench.screenshot`). Test
-   helpers that exist: `dev.inspectDom`, `dev.click` (`hover`, `x`), `dev.type`,
+   helpers that exist: `dev.inspectDom`, `dev.click` (`hover`, `x`), `dev.drag`, `dev.type`,
    `dev.setWindowSize`, `{ "wait": ms }`, mock Ollama (11999), a mock dev server (11998), a fake
    GitHub CLI (`"fakeGh": true`), `"platforms": ["linux"]` for what only some OSes have. Setup
    lines run in bash on every OS (Git Bash on Windows); write paths next to the test folder

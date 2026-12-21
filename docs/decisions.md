@@ -104,6 +104,8 @@ unless noted.
 | · A turn's steps as rounded rows like the changed-files card; JSON a step printed is colored | D509 |
 | · Code blocks in answers are syntax colored, as the editor would | D510 |
 | · A web link's right-click menu: the built-in browser, your browser, copy the link | D511 |
+| · The pointer over a terminal link | D512 |
+| · The Chats list arranged by dragging; a dot for work that goes on after a turn | D513 |
 
 ## Seeded from PLAN §19
 
@@ -18515,3 +18517,54 @@ should say where it can be opened. And a collapsible section's heading had the t
 - `.md summary` has the pointer cursor.
 
 **Checked.** `code-colors-d510` right-clicks a link and finds the three entries.
+
+## D512 — The pointer over a terminal link
+
+**Asked.** Ctrl+click opens a link in the terminal, but the cursor over it stayed the text
+cursor.
+
+**Found.** The terminal marks a hovered link with `xterm-cursor-pointer`, and our rule for it
+looked for the mark on the terminal's root element. The version in use puts it on the screen
+element, where our own `cursor: text` won.
+
+**Decided.** `vendor.css` matches the mark in both places.
+
+**Checked.** By hand (a hover the test helpers don't reach inside the terminal's canvas).
+
+## D513 — The Chats list arranged by dragging; a dot for background work
+
+**Asked.** Chats and folders should be dragged into an order, the others gliding out of the
+way. And a mark on a chat that has something running in the background.
+
+**Decided.**
+
+- **Dragging.** A chat's row dragged within its folder's section takes another place; a
+  folder dragged by its name takes another place among the folders. The dragged block is
+  lifted and follows the pointer, the others move by transforms with a transition, and on
+  release it glides into its place before the list is drawn again. A chat moves with the
+  forks under it. Near the list's top or bottom edge the list scrolls. Escape cancels.
+  `chatsReorder.ts` is the pointer and the elements; `core/agent/listOrder.ts` the
+  arithmetic (`dropIndex`, `movedOffsets`, `manualOrder`), unit-tested.
+- **Onto the dock still works** (D377): once the pointer leaves the list sideways, the
+  reorder ends and the drag is the dock's, as before. Several selected chats, forks, and
+  rows under Pinned, Archived or a search are never reordered: they drag onto the dock at
+  once.
+- **The order is kept** for every window and the next run (`chatsOrder` in the global
+  state; `chatOrder.ts`): the folders' order, and each arranged folder's chats. What the
+  order doesn't name, a new chat or folder, comes first, newest first, so new work is
+  never buried. A folder nobody arranged stays by latest activity. **Sort by latest
+  activity** in a folder's menu drops the folders' order and that folder's.
+- `agent.orderChats` is the command behind the drop (`folders`, or `folder` + `chats`, or
+  `reset`); `ide://agent/chatOrder` has the order.
+- The list isn't redrawn while a row is dragged (agents' work redraws it often); what
+  changed is drawn on release.
+- **The dot.** A chat's row already pulses while its turn runs and has a badge when it
+  needs the user. New: when the turn is over and something of the chat still runs (a
+  subagent, a background command or server, a monitor), the row has a still dot in the
+  accent color, and its tooltip says so. A watched pull request doesn't count: it waits.
+  Only this folder's chats have it: another folder's chats aren't loaded here.
+- `dev.drag` (a test helper) presses, moves and lets go, or holds for a look mid-drag.
+
+**Checked.** `listOrder` unit tests; `chat-order-d513` (a held drag lifts the row and
+shifts the others, the drop is kept, a new chat comes first, the command and reset, the
+dot with a background server and gone when it stops).

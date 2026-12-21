@@ -9,6 +9,7 @@
 
 import { forkOrder } from "../../core/agent/forks";
 import { MAIN_MEMBER } from "../../core/agent/groupChat";
+import { manualOrder } from "../../core/agent/listOrder";
 import { relativeAge, shortAge, type ThreadRow } from "../../core/agent/rooms";
 import { allGroups } from "../../core/dock/tree";
 import { h, on } from "../../core/dom/index";
@@ -23,10 +24,15 @@ import { keepTimesCurrent, timeAttrs } from "../../ui/relativeTimes";
 import { setTooltip } from "../../ui/Tooltip";
 import type { WorkbenchServices } from "../../workbench/services";
 import type { ViewInstance } from "../../workbench/views";
+import { backgroundProcesses } from "./backgroundProcesses";
+import { backgroundTaskSource } from "./backgroundTasks";
+import { chatOrder } from "./chatOrder";
+import { type ReorderBlock, startReorder } from "./chatsReorder";
 import { customizeSections } from "./customize";
 import { customModes } from "./customModes";
 import { knownAgents, memberInfo } from "./groupChat";
 import { mainAgent } from "./mainAgent";
+import { subagentRuns } from "./subagentRuns";
 import { type OtherChat, otherChats, threads } from "./threadList";
 import { ROOM_VIEW, THREAD_VIEW } from "./threadTabs";
 
@@ -65,6 +71,11 @@ export class ChatsView implements ViewInstance {
   private sections: string[] = [];
   private frame = 0;
   private drawn = false;
+
+  /** A row is being dragged to another place (D513): the list isn't redrawn under it. */
+  private reordering = false;
+  private renderWaiting = false;
+  private readonly reorder = this.store.add(new DisposableStore());
 
   private renderSoon(): void {
     if (this.frame) return;
@@ -202,6 +213,12 @@ export class ChatsView implements ViewInstance {
         mainAgent.value;
         customModes.value;
         services.workspace.root.value;
+        // The order the user dragged the list into (D513).
+        chatOrder.value;
+        // Work that goes on after a chat's turn (D513: the dot on its row).
+        backgroundTaskSource.value;
+        subagentRuns.version.value;
+        backgroundProcesses.version.value;
         // Which chats are on screen (their rows are selected).
         services.dock.root.value;
         // Once at once, then at most once a frame (D379): every tab change and every chat's
@@ -245,7 +262,81 @@ export class ChatsView implements ViewInstance {
     return out;
   }
 
+  /** Something of this chat still runs though its turn ended: a subagent, a command. */
+  private inBackground(session: string): boolean {
+    const tasks = backgroundTaskSource.peek()?.tasks(session) ?? [];
+    // A watched pull request is waiting, not work.
+    return tasks.some((t) => t.status === "running" && t.kind !== "pr");
+  }
+
+  /**
+   * A chat's row is pressed: dragged within its folder it takes another place (D513), dragged
+   * off the list it goes onto the dock as before (D377). False when this row can't be moved.
+   */
+  private reorderChat(e: PointerEvent, row: HTMLElement, folder: string): boolean {
+    const rows = row.parentElement;
+    if (!rows || this.search.value.trim() || row.classList.contains("is-fork")) return false;
+    // A chat and the forks under it move as one.
+    const blocks: ReorderBlock[] = [];
+    for (const el of rows.querySelectorAll<HTMLElement>(":scope > .ch-recent[data-session]")) {
+      const lastBlock = blocks[blocks.length - 1];
+      if (el.classList.contains("is-fork") && lastBlock) lastBlock.els.push(el);
+      else blocks.push({ key: el.dataset.session ?? "", els: [el] });
+    }
+    const from = blocks.findIndex((b) => b.els[0] === row);
+    if (from < 0 || blocks.length < 2) return false;
+    const id = row.dataset.session ?? "";
+    const title = row.querySelector(".ch-row-label")?.textContent ?? "Chat";
+    this.beginReorder(e, blocks, from, {
+      drop: (order) => this.run("agent.orderChats", { folder, chats: order }),
+      leave: (at) => this.services.dragViews(at, row, this.dragItems([id]), title),
+    });
+    return true;
+  }
+
+  /** A folder's name is pressed: dragged, the folder takes another place among the folders. */
+  private reorderFolder(e: PointerEvent, section: HTMLElement): void {
+    if (this.search.value.trim()) return;
+    const blocks: ReorderBlock[] = [
+      ...this.body.querySelectorAll<HTMLElement>(":scope > .ch-folder[data-key]"),
+    ].map((el) => ({ key: el.dataset.key ?? "", els: [el] }));
+    const from = blocks.findIndex((b) => b.els[0] === section);
+    if (from < 0 || blocks.length < 2) return;
+    this.beginReorder(e, blocks, from, {
+      drop: (order) => this.run("agent.orderChats", { folders: order }),
+    });
+  }
+
+  private beginReorder(
+    e: PointerEvent,
+    blocks: ReorderBlock[],
+    from: number,
+    then: { drop(order: string[]): void; leave?(at: PointerEvent): void },
+  ): void {
+    this.reorder.clear();
+    this.reordering = true;
+    this.reorder.add(
+      startReorder(e, {
+        blocks,
+        from,
+        scroller: this.body,
+        onDrop: then.drop,
+        ...(then.leave && { onLeave: then.leave }),
+        onEnd: () => {
+          this.reordering = false;
+          // What changed meanwhile, and the new order, drawn now: not a frame of the old one.
+          if (this.renderWaiting || this.frame) this.render();
+        },
+      }),
+    );
+  }
+
   private render(): void {
+    if (this.reordering) {
+      this.renderWaiting = true;
+      return;
+    }
+    this.renderWaiting = false;
     const query = this.search.value.trim().toLowerCase();
     const matches = (...texts: string[]) =>
       !query || texts.some((t) => t.toLowerCase().includes(query));
@@ -313,29 +404,13 @@ export class ChatsView implements ViewInstance {
       );
     }
     const root = this.services.workspace.root.peek();
+    // The order the user dragged things into (D513); what it doesn't name stays first.
+    const order = chatOrder.peek();
+    const arranged = <T extends { id: string }>(folder: string, list: T[]): T[] =>
+      manualOrder(list, (c) => c.id, order.chats[folder] ?? []);
     // This folder's chats, all of them (only folding a folder hides any); with no folder open,
-    // the chats started without one (D164).
-    if (root || mine.length) {
-      // A fork sits under the chat it came from (D422), forks of forks under those.
-      const rows = forkOrder(mine).map(({ row, depth }) =>
-        this.chatRow(withThreads(row), visible.has(row.id), depth),
-      );
-      if (!rows.length)
-        rows.push(h("div", { class: "ch-empty" }, query ? "No chats match." : "No chats yet."));
-      const folded = ChatsView.folded.get(root ?? "") ?? false;
-      if (!folded) open += mine.length;
-      nodes.push(
-        this.folder(
-          root ?? "",
-          rows,
-          mine.map((r) => r.id),
-          true,
-          folded,
-          root ? undefined : "No folder",
-        ),
-      );
-    }
-    // Other folders, each under its name, the one changed last first.
+    // the chats started without one (D164). Then the other folders, each under its name, the
+    // one changed last first.
     const byFolder = new Map<string, OtherChat[]>();
     for (const o of others) {
       if (o.archived || o.pinned) continue;
@@ -343,7 +418,32 @@ export class ChatsView implements ViewInstance {
       list.push(o);
       byFolder.set(o.workspace, list);
     }
-    for (const [folder, list] of byFolder) {
+    const folders: { key: string; list?: OtherChat[] }[] = [
+      ...(root || mine.length ? [{ key: root ?? "" }] : []),
+      ...[...byFolder].map(([key, list]) => ({ key, list })),
+    ];
+    for (const { key: folder, list } of manualOrder(folders, (f) => f.key, order.folders)) {
+      if (!list) {
+        // A fork sits under the chat it came from (D422), forks of forks under those.
+        const rows = forkOrder(arranged(folder, mine)).map(({ row, depth }) =>
+          this.chatRow(withThreads(row), visible.has(row.id), depth, folder),
+        );
+        if (!rows.length)
+          rows.push(h("div", { class: "ch-empty" }, query ? "No chats match." : "No chats yet."));
+        const folded = ChatsView.folded.get(folder) ?? false;
+        if (!folded) open += mine.length;
+        nodes.push(
+          this.folder(
+            folder,
+            rows,
+            mine.map((r) => r.id),
+            true,
+            folded,
+            root ? undefined : "No folder",
+          ),
+        );
+        continue;
+      }
       // Past the first OPEN_CHATS, a folder starts folded, unless searching or one of its chats
       // is on screen.
       const folded =
@@ -351,11 +451,11 @@ export class ChatsView implements ViewInstance {
         (!query && open >= OPEN_CHATS && !list.some((o) => visible.has(o.id)));
       if (!folded) open += list.length;
       // Forks under their chats here too (D422).
-      const ordered = forkOrder(list);
+      const ordered = forkOrder(arranged(folder, list));
       nodes.push(
         this.folder(
           folder,
-          ordered.map(({ row, depth }) => this.otherRow(row, visible.has(row.id), depth)),
+          ordered.map(({ row, depth }) => this.otherRow(row, visible.has(row.id), depth, folder)),
           ordered.map(({ row }) => row.id),
           false,
           folded,
@@ -528,6 +628,15 @@ export class ChatsView implements ViewInstance {
           icon: "folder-open",
           run: () => this.run("workspace.openFolder", { path }),
         });
+      // Dragged into an order of the user's (D513): back to the newest first.
+      const arrangedByHand = chatOrder.peek();
+      if (arrangedByHand.folders.length || arrangedByHand.chats[path]?.length)
+        items.push({
+          label: "Sort by latest activity",
+          icon: "clock",
+          separatorBefore: items.length > 0,
+          run: () => this.run("agent.orderChats", { folders: [], folder: path, chats: [] }),
+        });
       items.push(
         {
           label: "Collapse all",
@@ -548,12 +657,23 @@ export class ChatsView implements ViewInstance {
         });
       showContextMenu(e.clientX, e.clientY, items);
     });
-    return h(
+    const section = h(
       "div",
-      { class: "ch-section ch-folder", "data-folder": here ? "here" : "other", role: "group" },
+      {
+        class: "ch-section ch-folder",
+        "data-folder": here ? "here" : "other",
+        "data-key": path,
+        role: "group",
+      },
       head,
       folded ? null : h("div", { class: "ch-section-rows" }, ...rows),
     );
+    // Dragged by its name, a folder takes another place among the folders (D513).
+    head.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || (e.target as Element | null)?.closest(".ch-section-add")) return;
+      this.reorderFolder(e, section);
+    });
+    return section;
   }
 
   /** Pinned or archived chats, every folder's, under a name that folds them. */
@@ -604,8 +724,11 @@ export class ChatsView implements ViewInstance {
     );
   }
 
-  private chatRow(r: ThreadRow, current: boolean, depth = 0): HTMLElement {
+  /** `folder`: the folder's section it is listed in, where it can be dragged to another place. */
+  private chatRow(r: ThreadRow, current: boolean, depth = 0, folder?: string): HTMLElement {
     const busy = !!r.running && !r.waiting;
+    // Its turn is over and something of it still runs (D513).
+    const background = !busy && !r.waiting && this.inBackground(r.id);
     const who = (r.members?.length ? r.members : [r.speaker ?? MAIN_MEMBER])
       .map((m) => memberInfo(m).label)
       .join(", ");
@@ -631,9 +754,14 @@ export class ChatsView implements ViewInstance {
         ? h("span", { class: "ch-badge", "aria-label": "Needs you" }, "1")
         : busy
           ? h("span", { class: "ch-row-working", "aria-label": "Working" })
-          : r.updated
-            ? h("span", { class: "ch-row-detail", ...timeAttrs(r.updated) }, shortAge(r.updated))
-            : h("span", { class: "ch-row-detail" }),
+          : background
+            ? h("span", {
+                class: "ch-row-background",
+                "aria-label": "Running in the background",
+              })
+            : r.updated
+              ? h("span", { class: "ch-row-detail", ...timeAttrs(r.updated) }, shortAge(r.updated))
+              : h("span", { class: "ch-row-detail" }),
     );
     setTooltip(
       row,
@@ -642,7 +770,7 @@ export class ChatsView implements ViewInstance {
         depth > 0 ? "A fork of the chat above it" : "",
         // Where it stands: the agent's last wrap-up (D301).
         r.recap ?? "",
-        `${who}${r.waiting ? " · needs you" : busy ? " · working" : ""}`,
+        `${who}${r.waiting ? " · needs you" : busy ? " · working" : background ? " · running in the background" : ""}`,
         r.updated ? relativeAge(r.updated) : "",
       ]
         .filter(Boolean)
@@ -650,12 +778,12 @@ export class ChatsView implements ViewInstance {
       undefined,
       { placement: "right" },
     );
-    this.wire(row, r.id, r);
+    this.wire(row, r.id, { ...r, ...(folder !== undefined && { folder }) });
     return row;
   }
 
   /** Another folder's chat: it opens here, offering its folder (agent.openChatFolder). */
-  private otherRow(o: OtherChat, current: boolean, depth = 0): HTMLElement {
+  private otherRow(o: OtherChat, current: boolean, depth = 0, folder?: string): HTMLElement {
     const row = h(
       "button",
       {
@@ -689,7 +817,7 @@ export class ChatsView implements ViewInstance {
       undefined,
       { placement: "right" },
     );
-    this.wire(row, o.id, { ...o, loose: !o.workspace });
+    this.wire(row, o.id, { ...o, loose: !o.workspace, ...(folder !== undefined && { folder }) });
     return row;
   }
 
@@ -701,7 +829,7 @@ export class ChatsView implements ViewInstance {
     row: HTMLElement,
     id: string,
     /** `loose`: started with no folder open, and one is open now (D448). */
-    state: { pinned?: boolean; archived?: boolean; loose?: boolean },
+    state: { pinned?: boolean; archived?: boolean; loose?: boolean; folder?: string },
   ): void {
     const open = (how: { newTab?: boolean; side?: boolean } = {}) =>
       this.run("agent.openThread", { session: id, ...how });
@@ -721,6 +849,9 @@ export class ChatsView implements ViewInstance {
     row.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey) return;
       const ids = this.selected.has(id) ? [...this.selected] : [id];
+      // One chat in its folder's section: within the list it moves to another place (D513).
+      if (ids.length === 1 && state.folder !== undefined && this.reorderChat(e, row, state.folder))
+        return;
       const title = row.querySelector(".ch-row-label")?.textContent ?? "Chat";
       this.services.dragViews(
         e,

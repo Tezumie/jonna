@@ -1,0 +1,166 @@
+// D513: the Chats list is arranged by dragging (a chat within its folder; the others glide out
+// of its way), the order is kept (agent.orderChats, ide://agent/chatOrder) and "Sort by latest
+// activity" undoes it; a chat whose turn is over while something of it still runs has a dot.
+// Against tests/fixtures/mock-ollama.mjs.
+{
+  "name": "chat-order-d513",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "state": "ide://workspace", "save": "ws" },
+    { "run": "view.show", "input": { "id": "agent.chats" } },
+    { "run": "agent.newSession", "save": "a" },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello", "session": "${a.session}" },
+      "expect": { "answer": "Hello from mock." },
+      "timeoutMs": 20000
+    },
+    { "run": "agent.newSession", "save": "b" },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello", "session": "${b.session}" },
+      "expect": { "answer": "Hello from mock." },
+      "timeoutMs": 20000
+    },
+    { "run": "agent.newSession", "save": "c" },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello", "session": "${c.session}" },
+      "expect": { "answer": "Hello from mock." },
+      "timeoutMs": 20000
+    },
+    // The newest first: C, B, A.
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".ch-folder[data-folder='here'] .ch-recent:nth-child(1)[data-session='${c.session}']"
+      },
+      "expect": { "$length": 1 },
+      "timeoutMs": 10000
+    },
+    // C dragged down past B and A: held, the others have moved up to make room.
+    {
+      "run": "dev.drag",
+      "input": { "selector": ".ch-recent[data-session='${c.session}']", "dy": 70, "hold": true }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ch-recent.is-lifted[data-session='${c.session}']" },
+      "expect": { "$length": 1 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ch-recent.ch-shift", "html": 0 },
+      "expect": { "$length": 2 }
+    },
+    { "wait": 250 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "dev.drag", "input": { "release": true } },
+    { "wait": 400 },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".ch-folder[data-folder='here'] .ch-recent:nth-child(3)[data-session='${c.session}']"
+      },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    // Dropping doesn't open the chat under the pointer, and nothing is left lifted.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ch-recent.is-lifted, .ch-recent.ch-shift, .ch-body.is-reordering" },
+      "expect": { "$length": 0 }
+    },
+    // A new chat isn't in the order yet: it comes first.
+    { "run": "agent.newSession", "save": "d" },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello", "session": "${d.session}" },
+      "expect": { "answer": "Hello from mock." },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".ch-folder[data-folder='here'] .ch-recent:nth-child(1)[data-session='${d.session}']"
+      },
+      "expect": { "$length": 1 },
+      "timeoutMs": 10000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".ch-folder[data-folder='here'] .ch-recent:nth-child(4)[data-session='${c.session}']"
+      },
+      "expect": { "$length": 1 }
+    },
+    // The command arranges it too; then back to the newest first.
+    {
+      "run": "agent.orderChats",
+      "input": {
+        "folder": "${ws.root}",
+        "chats": ["${a.session}", "${d.session}", "${c.session}", "${b.session}"]
+      }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".ch-folder[data-folder='here'] .ch-recent:nth-child(1)[data-session='${a.session}']"
+      },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    { "run": "agent.orderChats", "input": { "reset": true }, "expect": { "folders": [] } },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".ch-folder[data-folder='here'] .ch-recent:nth-child(1)[data-session='${d.session}']"
+      },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    // A background server: its chat's turn ends, the server runs on, the row has the dot.
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "agent.send",
+      "input": {
+        "message": "Please start the background server",
+        "session": "${d.session}",
+        "wait": false
+      }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "permissions": [{ "title": { "$contains": "node -e" } }] },
+      "timeoutMs": 15000
+    },
+    { "run": "agent.respondPermission", "input": { "answer": "once" } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "items": { "$contains": "Server: started" } },
+      "timeoutMs": 30000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ch-recent[data-session='${d.session}'] .ch-row-background" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 10000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "agent.stopBackgroundTask", "input": { "id": "bg1" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ch-row-background" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 10000
+    }
+  ]
+}

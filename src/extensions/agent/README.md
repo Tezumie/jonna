@@ -473,6 +473,9 @@ Charts and diagrams are ```mermaid in the answer and math is `$…$`, drawn by t
 - The background tasks' card (`view/backgroundChip.ts`): the last row while something runs;
   once finished it stays under the turn it ended with (`AgentView.chipAfter`) and has Dismiss
   (`agent.clearBackgroundTasks`), D504.
+- The Chats list is arranged by dragging (`chatsReorder.ts`, `chatOrder.ts`, the command
+  `agent.orderChats`, `ide://agent/chatOrder`); a row has a dot while something of its chat
+  runs after its turn (D513).
 - A turn's steps (`view/steps.ts`): rounded rows as the changed-files card; JSON a step
   printed is colored by `core/agent/outputTokens.ts` when the step is open (D509).
 - Code blocks in answers are colored by the editor's colorizer (`view/codeColors.ts`: a

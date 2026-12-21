@@ -86,7 +86,10 @@
 .terminal-instance .xterm .xterm-rows {
   cursor: text;
 }
-/* Hovering a link: xterm marks the element; our text cursor must not win over it. */
+/* Hovering a link: xterm marks the element; our text cursor must not win over it. The mark is
+ * on the screen element in the version in use, on the terminal's own in older ones (D512). */
+.terminal-instance .xterm .xterm-screen.xterm-cursor-pointer,
+.terminal-instance .xterm .xterm-screen.xterm-cursor-pointer .xterm-rows,
 .terminal-instance .xterm.xterm-cursor-pointer .xterm-screen,
 .terminal-instance .xterm.xterm-cursor-pointer .xterm-rows {
   cursor: pointer;

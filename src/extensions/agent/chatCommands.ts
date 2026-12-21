@@ -8,6 +8,7 @@ import { s } from "../../core/schema/index";
 import { confirmAction, showDialog } from "../../ui/Dialog";
 import type { WorkbenchServices } from "../../workbench/services";
 import { backgroundProcesses } from "./backgroundProcesses";
+import { chatOrder, restoreChatOrder, setChatOrder } from "./chatOrder";
 import { isThisWorkspace } from "./chatWorkspace";
 import { memberInfo } from "./groupChat";
 import { newId } from "./ids";
@@ -97,6 +98,31 @@ export function registerChatCommands(
       return { renamed: true, title: clean };
     },
   });
+
+  restoreChatOrder(services);
+  register({
+    id: "agent.orderChats",
+    title: "Order chats",
+    description:
+      'Arranges the Chats list as dragging does: `folders` (folder paths in list order, "" for chats without a folder), or one `folder` with its `chats` (session ids in list order). What isn\'t named stays first, newest first. `reset: true` puts everything back by latest activity. ide://agent/chatOrder has the order.',
+    input: s.object({
+      folders: s.array(s.string()).optional(),
+      folder: s.string().optional(),
+      chats: s.array(s.string()).optional(),
+      reset: s.boolean().optional(),
+    }),
+    effects: ["write"],
+    agent: "hidden",
+    palette: false,
+    run: (change) => setChatOrder(services, change),
+  });
+  sub.add(
+    services.state.register("ide://agent/chatOrder", {
+      description:
+        "The Chats list as the user arranged it (D513): `folders` (paths in list order) and `chats` (each folder's session ids in list order). Empty when the list is by latest activity.",
+      get: () => chatOrder.peek(),
+    }),
+  );
 
   register({
     id: "agent.pinSession",

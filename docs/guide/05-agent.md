@@ -776,6 +776,9 @@ button is **Stop** meanwhile. Code blocks are named, not read, and links are sai
   loads; the next ones start at once.
 - **A program of your own:** set the provider to `command` and `agent.readAloud.command` to a
   program that takes the text on its standard input and plays it. **Stop** ends it.
+- **Arrange the Chats list** by dragging: a chat within its folder, a folder by its name.
+  New chats still come first. Right-click a folder's name, **Sort by latest activity**, to
+  go back. A dot on a chat means something of it still runs in the background.
 - Right-click a web link in an answer to open it in the built-in browser or your own, or to
   copy it.
 - **Read every answer aloud** (`agent.readAloud.auto`) reads each finished answer of the chat
