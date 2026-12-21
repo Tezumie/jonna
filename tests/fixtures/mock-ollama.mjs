@@ -1363,6 +1363,29 @@ function pkgGScripted(messages, user, last) {
     return { text: "PkgG started both." };
   }
   // ---- m7-71: finished tasks ----
+  // D509: steps to look at, one of them printing JSON.
+  if (user.includes("steps look d509")) {
+    if (results.length === 0)
+      return { tool: { name: "read_file", arguments: { path: "notes.txt" } } };
+    if (results.length === 1)
+      return {
+        tool: {
+          name: "run_command",
+          arguments: {
+            command:
+              "node -e \"console.log(JSON.stringify({chosen:'',count:3,ready:true,voices:[{default:true,language:'en-US',name:'First voice'},{default:false,language:'en-GB',name:'Second voice'}]},null,2))\"",
+          },
+        },
+      };
+    if (results.length === 2)
+      return {
+        tool: {
+          name: "run_command",
+          arguments: { command: "node -e \"console.log('plain words, not JSON')\"" },
+        },
+      };
+    return { text: "Steps look done." };
+  }
   if (user.includes("pkgg quick work")) {
     if (results.length === 0)
       return {

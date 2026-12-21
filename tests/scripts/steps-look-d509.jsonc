@@ -1,0 +1,60 @@
+// D509: a turn's steps as a card of rounded rows (as the changed-files card), and JSON a step
+// printed colored, with room above it. Against tests/fixtures/mock-ollama.mjs.
+{
+  "name": "steps-look-d509",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "settings.set", "input": { "key": "agent.autoCompact", "value": false } },
+    { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "layout.focusAgent" },
+    {
+      "run": "agent.send",
+      "input": { "message": "steps look d509", "wait": true },
+      "expect": { "answer": "Steps look done." },
+      "timeoutMs": 60000
+    },
+    { "run": "dev.click", "input": { "selector": ".agent-work-header" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-work-body .agent-step-row" },
+      "expect": { "$length": 3 },
+      "timeoutMs": 5000,
+      "print": true
+    },
+    // The step that printed JSON, opened: colored, and not touching its row.
+    { "run": "dev.click", "input": { "selector": ".agent-step:nth-child(2) > .agent-step-row" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-step:nth-child(2) .agent-well .tok-key" },
+      "expect": [{ "color": "rgb(156, 220, 254)" }],
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-step:nth-child(2) .agent-well .tok-literal" },
+      "expect": [{ "color": "rgb(86, 156, 214)" }]
+    },
+    // Plain output stays plain.
+    { "run": "dev.click", "input": { "selector": ".agent-step:nth-child(3) > .agent-step-row" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-step:nth-child(3) .agent-well span" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-step:nth-child(1) > .agent-step-row", "hover": true }
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

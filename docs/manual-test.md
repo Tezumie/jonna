@@ -5098,3 +5098,10 @@ In an installed release with a newer version out:
    one server process runs, and both read.
 2. Switch between saved chats: the message box stays at the bottom. A new chat still starts
    in the middle, and the first message sends the box down.
+
+## D509 — Steps and their output
+
+1. Open a turn's steps: each row's hover is a rounded patch inside the card, as in the
+   changed-files card.
+2. Open a step that printed JSON: keys, strings, numbers and true / false are colored, in
+   the theme's colors (switch theme to see), with a gap under the row. Plain output is plain.

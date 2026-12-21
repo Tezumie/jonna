@@ -101,6 +101,7 @@ unless noted.
 | · Read aloud starts sooner: a short first piece, pieces made ahead, a voice server kept running | D505 |
 | · A local voice server is named by its address; the loading line follows the Stop icon's square | D506 |
 | · One voice server for all windows; a saved chat doesn't flash the new chat's layout | D508 |
+| · A turn's steps as rounded rows like the changed-files card; JSON a step printed is colored | D509 |
 
 ## Seeded from PLAN §19
 
@@ -18447,3 +18448,27 @@ middle for a moment, then travelling down.
 **Checked.** `read-aloud-fast-d505` (a server already running is used; one is started when
 nothing answers), `chat-start-d503`. Not reproduced by a script: two windows reading aloud,
 and the flash on a slow load.
+
+## D509 — A turn's steps as rounded rows, and colored JSON output
+
+**Asked.** The card of a turn's steps should look like the changed-files card (D500): the
+hover a rounded patch with the card showing around it. And what a step printed touched the
+row above it and was one color.
+
+**Decided.**
+
+- The steps' card has the changed-files card's padding and rows: 28px high, rounded, no
+  hairlines between them (`.agent-work-body`, `.agent-step-row`). Notes and thoughts in the
+  card follow the same inset.
+- A step's detail has room above it.
+- **JSON is colored** (`core/agent/outputTokens.ts`, `jsonTokens`): keys, strings, numbers,
+  `true` / `false` / `null`, punctuation, with the theme's own `--syntax-*` colors, so it
+  follows the theme. A small tokenizer of ours, not the editor's highlighter: that one is
+  asynchronous and loads a grammar, and a step's well is drawn in place. Output cut off
+  mid-value keeps its colors; what isn't JSON stays plain.
+- **Cost:** only an opened step is tokenized (a closed one has no well), not past 60,000
+  characters, and the last 12 outputs' tokens are kept, since an open step is drawn again
+  whenever its row changes.
+
+**Checked.** `outputTokens` unit tests; `steps-look-d509` (three rows, the JSON step's
+colors, plain output without spans) with a screenshot.

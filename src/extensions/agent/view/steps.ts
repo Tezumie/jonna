@@ -4,6 +4,7 @@
 // is what the agent said between steps; a thought row is the first step's headline; "Thought
 // process" holds the answer's thinking. Nothing is darker than the chat.
 
+import { jsonTokens, type OutputToken } from "../../../core/agent/outputTokens";
 import { h, on } from "../../../core/dom/index";
 import { icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
@@ -120,6 +121,38 @@ function noteRow(row: Extract<WorkRow, { kind: "note" }>, host: ItemHost): HTMLE
   );
 }
 
+/**
+ * The last few outputs' tokens (D509): an open step is drawn again whenever its row changes,
+ * and its output is the same text each time. Only open steps get here at all.
+ */
+const colored = new Map<string, OutputToken[] | null>();
+const COLORED_KEPT = 12;
+function tokensOf(detail: string): OutputToken[] | null {
+  const kept = colored.get(detail);
+  if (kept !== undefined) return kept;
+  const tokens = jsonTokens(detail);
+  if (colored.size >= COLORED_KEPT) {
+    const oldest = colored.keys().next().value;
+    if (oldest !== undefined) colored.delete(oldest);
+  }
+  colored.set(detail, tokens);
+  return tokens;
+}
+
+/** What a step printed: JSON colored (D509), anything else as it is. */
+function outputWell(detail: string): HTMLElement {
+  const tokens = tokensOf(detail);
+  return h(
+    "pre",
+    { class: "agent-well" },
+    ...(tokens
+      ? tokens.map((t) =>
+          t.kind === "plain" ? t.text : h("span", { class: `tok-${t.kind}` }, t.text),
+        )
+      : [detail]),
+  );
+}
+
 /** The background command a run_command step started (its summary: "running · bg3"). */
 function backgroundId(item: Extract<WorkRow, { kind: "tool" }>["item"]): string | null {
   if (item.name !== "run_command" && item.name !== "process_output") return null;
@@ -208,7 +241,7 @@ function toolRow(row: Extract<WorkRow, { kind: "tool" }>, host: ItemHost): HTMLE
         "div",
         { class: "agent-step-detail" },
         thinking ? thinkingBody(thinking) : null,
-        detail ? h("pre", { class: "agent-well" }, detail) : null,
+        detail ? outputWell(detail) : null,
       ),
     );
   // Screenshots: a thumbnail; click shows it full size. (A tool's own images are under the
