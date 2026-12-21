@@ -324,6 +324,63 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       say(`MOCK diff answer: ${perm.outcome?.optionId ?? "nothing"}.`);
       return done();
     }
+    // D498: a subagent, as Claude Code's adapter reports one: the launching step, then the
+    // subagent's own steps and words marked with that step's id.
+    if (said("parity subagent")) {
+      const child = { _meta: { claudeCode: { parentToolUseId: "sub1" } } };
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "sub1",
+        title: "Find the entry point",
+        kind: "think",
+        status: "pending",
+        rawInput: {
+          subagent_type: "Explore",
+          description: "Find the entry point",
+          prompt: "Look for where the program starts.",
+        },
+      });
+      update(sessionId, {
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "CHILD-WORDS looking around. " },
+        ...child,
+      });
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "sub1-a",
+        title: "Read README.md",
+        kind: "read",
+        status: "pending",
+        ...child,
+      });
+      // An update of a subagent's step can come without the mark.
+      update(sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId: "sub1-a",
+        status: "completed",
+      });
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "sub1-b",
+        title: "Search for main",
+        kind: "search",
+        status: "failed",
+        ...child,
+      });
+      update(sessionId, {
+        sessionUpdate: "plan",
+        entries: [{ content: "CHILD-PLAN step", status: "pending" }],
+        ...child,
+      });
+      update(sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId: "sub1",
+        status: "completed",
+        content: [{ type: "content", content: { type: "text", text: "It starts in main." } }],
+      });
+      say("MOCK subagent reported.");
+      return done();
+    }
     if (said("parity picture")) {
       update(sessionId, {
         sessionUpdate: "tool_call",

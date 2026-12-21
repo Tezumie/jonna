@@ -594,6 +594,8 @@ helpers in worktrees, background commands, monitors and a watched pull request.
 - A subagent shows how many tool calls it made (and how many failed); open them to see each
   command and its output. Click its title to read its transcript: the brief it was given, its
   model and its work as the chat shows a turn, live while it runs. Finished subagents open too.
+- An external agent's subagents are listed too when the agent says which work is a subagent's
+  (Claude Code does). They have no **Stop** of their own: stopping the chat stops them.
 - A command opens to its command line and what it printed, live, with **Open output**.
 - The trash button clears finished tasks; the expand button gives the view the whole window.
 

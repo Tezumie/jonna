@@ -20,7 +20,8 @@ servers a chat used). D208: `display.ts` —
 `prettyCommand` (a command title without its shell: PowerShell's full path and quoting →
 `npm run check` + "PowerShell"), Guardian reviews (`isGuardianStep`, `parseReview`,
 `reviewLine`), a turn's usage in the IDE's units (`promptUsage`, `client.lastUsage`;
-`updateCost` for `usage_update`); `turnChanges.ts` — comparing a folder before and after a turn
+`updateCost` for `usage_update`); `subagents.ts` — which step launched the subagent an update
+comes from, and what a launching step's input says (D498); `turnChanges.ts` — comparing a folder before and after a turn
 (`compareSnaps`, `candidates`, path helpers; D233: `treeChanges` for a folder without git,
 `baselineAfterSave`); `planLimits.ts` (D233) — plan limits parsed from an agent's `/status` text
 (`parsePlanLimits`). All tested. D215: `registry.ts` — the ACP agent

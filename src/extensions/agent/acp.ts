@@ -33,6 +33,7 @@ import {
   pickMode,
   writesWithoutAsking,
 } from "../../core/acp/modes";
+import { parentCallOf } from "../../core/acp/subagents";
 import { changedByAgent, insideFolder, type StepWindow } from "../../core/acp/turnChanges";
 import { nextImageId } from "../../core/agent/chatImages";
 import type { PlanStep } from "../../core/agent/compact";
@@ -62,6 +63,7 @@ import { type ExternalAgentConfig, helpChoices, helpCommandLine, shellArg } from
 import { TurnWatch } from "./acpChanges";
 import { AgentReviews } from "./acpReviews";
 import { rememberSettings } from "./acpSettingsCache";
+import { AgentSubagents } from "./acpSubagents";
 import { agentHost } from "./agentHost";
 import { backgroundProcesses } from "./backgroundProcesses";
 import { agentNamedChat } from "./chatTitle";
@@ -194,6 +196,10 @@ export class AcpBackend {
    */
   private historyMissing = false;
   private readonly reviews: AgentReviews;
+  /** Its subagents, each a run in the Background tasks view (D498). */
+  private readonly subagents: AgentSubagents;
+  /** The launching step of each subagent's step: an update of one can come without its mark. */
+  private readonly childSteps = new Map<string, string>();
   /** This agent among those the Usage page can ask for plan usage, while it runs. */
   private quotaReader: { dispose(): void } | undefined;
   /** This turn's look at the folder before it began (D208), for the files the agent changed. */
@@ -209,6 +215,18 @@ export class AcpBackend {
     readonly config: ExternalAgentConfig,
   ) {
     this.reviews = new AgentReviews(() => session.items, this.tools);
+    this.subagents = new AgentSubagents(session.id, config.name);
+  }
+
+  /** The subagent that the step `parent` launched (D498). */
+  private subagentOf(parent: string) {
+    const step = this.tools.get(parent);
+    const args = step?.args as { input?: unknown; title?: unknown } | undefined;
+    return this.subagents.of(
+      parent,
+      args?.input,
+      typeof args?.title === "string" ? args.title : "",
+    );
   }
 
   /**
@@ -599,6 +617,7 @@ export class AcpBackend {
         return;
       }
       void this.endBetween();
+      this.subagents.settle("done", true);
       if (!this.assistant?.streaming) return;
       this.assistant.streaming = false;
       this.bump();
@@ -682,6 +701,24 @@ export class AcpBackend {
       (c as { type?: string; text?: string })?.type === "text"
         ? ((c as { text: string }).text ?? "")
         : "";
+    // A subagent's own words go to its run, not into the agent's answer (D498).
+    const parent =
+      u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update"
+        ? (parentCallOf(u) ?? this.childSteps.get((u as ToolCallFields).toolCallId) ?? null)
+        : parentCallOf(u);
+    if (
+      parent &&
+      (u.sessionUpdate === "agent_message_chunk" || u.sessionUpdate === "agent_thought_chunk")
+    ) {
+      this.subagents.write(
+        this.subagentOf(parent),
+        u.sessionUpdate === "agent_message_chunk" ? "text" : "thinking",
+        text((u as { content: unknown }).content),
+      );
+      return;
+    }
+    // A subagent's own checklist isn't the chat's plan.
+    if (parent && u.sessionUpdate === "plan") return;
     if (u.sessionUpdate === "agent_message_chunk" || u.sessionUpdate === "agent_thought_chunk") {
       const last = s.items[s.items.length - 1];
       if (!this.assistant || last !== this.assistant) {
@@ -724,7 +761,7 @@ export class AcpBackend {
       else this.assistant.thinking += chunk;
     } else if (u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update") {
       const f = u as ToolCallFields;
-      if (this.assistant) this.assistant.streaming = false;
+      if (this.assistant && !parent) this.assistant.streaming = false;
       // Codex's Guardian reviewing a step: one line on that step (D208).
       if (this.reviews.isReview(f)) {
         this.reviews.take(f);
@@ -742,8 +779,14 @@ export class AcpBackend {
           status: "running",
         };
         this.tools.set(f.toolCallId, item);
-        s.items.push(item);
-        this.reviews.attach(item);
+        // A subagent's step shows on its run (D498); the chat keeps the step that launched it.
+        if (parent) {
+          this.childSteps.set(f.toolCallId, parent);
+          this.subagents.addStep(this.subagentOf(parent), item);
+        } else {
+          s.items.push(item);
+          this.reviews.attach(item);
+        }
       }
       const args = item.args as Record<string, unknown>;
       // A connector of the agent's own (its Suno, its GitHub): noted for the Connectors card.
@@ -844,6 +887,8 @@ export class AcpBackend {
             source: typeof args.title === "string" ? args.title : this.config.name,
           });
       }
+      if (parent) this.subagents.changed();
+      else this.subagents.step(f);
       this.lastTool =
         item.status === "running" ? item : this.lastTool === item ? undefined : this.lastTool;
     } else if (u.sessionUpdate === "current_mode_update" && this.client?.modes) {
@@ -1392,6 +1437,7 @@ export class AcpBackend {
     if (last) last.streaming = false;
     for (const item of this.tools.values())
       if (item.status === "running") item.status = stop === "cancelled" ? "error" : "done";
+    this.subagents.settle(stop === "cancelled" ? "stopped" : "done", stop === "cancelled");
     if (stop === "max_tokens" || stop === "refusal" || stop === "max_turn_requests")
       this.session.items.push({
         type: "notice",
@@ -1645,6 +1691,7 @@ export class AcpBackend {
     mcpAgentAccess.release(`acp:${this.session.id}`);
     this.ideTools = "off";
     ideToolsTransport.delete(this.session.id);
+    this.subagents.settle("stopped", true);
     this.quotaReader?.dispose();
     this.quotaReader = undefined;
     this.client?.dispose();

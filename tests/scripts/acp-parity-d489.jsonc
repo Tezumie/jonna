@@ -237,6 +237,42 @@
       "timeoutMs": 20000
     },
 
+    // ---- D498: a subagent of the agent's is a run in Background tasks, not steps in the chat ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please start a parity subagent", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK subagent reported" } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "finished": [
+          {
+            "kind": "subagent",
+            "title": "Find the entry point",
+            "detail": "Explore",
+            "status": "done",
+            "steps": 2,
+            "failedSteps": 1
+          }
+        ]
+      }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "items": {
+          "$contains": "Find the entry point",
+          "$not": { "$contains": "CHILD-WORDS" }
+        },
+        "plan": { "$not": { "$contains": "CHILD-PLAN" } }
+      }
+    },
+    { "run": "agent.showBackgroundTasks" },
+    { "wait": 400 },
+    { "run": "workbench.screenshot" },
+
     // ---- A step's picture shows in the chat; its line and raw output are kept ----
     {
       "run": "agent.send",

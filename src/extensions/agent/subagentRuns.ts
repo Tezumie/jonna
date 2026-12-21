@@ -32,6 +32,8 @@ export interface SubagentRun {
   status: TaskStatus;
   /** Its conversation: the loop's own list while it runs (live), a capped copy once it ends. */
   items: Item[];
+  /** False for one that can't be stopped by itself (an external agent's, D498). */
+  readonly stoppable?: boolean;
   /** Stops it (at its next step; its model request is cancelled when it has its own). */
   stop(): void;
 }

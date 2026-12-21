@@ -1078,6 +1078,10 @@ chat's files" under "No folder".
   running (`core/acp/turnChanges.ts` `changedByAgent`, the steps' times in `stepWindows`, D403);
   others (the person, a formatter, another agent) are left out with a note. Test:
   `tests/scripts/acp-foreign-changes-m7-117.jsonc`.
+- Subagents (`acpSubagents.ts`, D498): a step that launches one (`core/acp/subagents.ts`
+  `subagentLaunch`) starts a run in `subagentRuns`; updates marked with that step
+  (`parentCallOf`, `childSteps` in `acp.ts`) go to the run, not the chat; a subagent's plan is
+  dropped. No Stop of its own (`stoppable: false`). Delete the file and its calls to take it out.
 - Reviews (`acpReviews.ts`): Codex's Guardian review steps become `item.review` on the step they
   reviewed (`targetItemId`), or a compact `acp:review` row until it appears; rows show tags
   (`toolTags`: the shell, the review line) and readable tooltips (`toolTooltip`).

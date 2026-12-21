@@ -4974,3 +4974,14 @@ In an installed release with a newer version out:
    added to the arguments it talks to that folder's window only.
 7. Claude Code: the dialog's Claude Code tab, run the command in a terminal, `/mcp` lists the
    IDE.
+
+## D498 — An external agent's subagents in Background tasks
+
+1. A chat with Claude Code as its agent. Ask: "Use an Explore subagent to find where settings
+   are read, and tell me the file." The chat shows one step for the subagent, not its searches.
+2. The chip under the conversation counts it; open Background tasks: a row with the subagent's
+   description, "Explore" and its tool calls. Click the title: its task and its work, live.
+   There is no Stop on the row.
+3. When it ends the row moves to Finished and the chat's answer has only the agent's own words.
+4. Ask for two subagents at once: two rows. Stop the chat while they run: both end as stopped.
+5. A task list the subagent keeps doesn't replace the chat's plan.

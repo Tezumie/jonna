@@ -74,7 +74,7 @@ function tasksOf(
       startedAt: run.startedAt,
       endedAt: run.endedAt,
       steps: runSteps(run),
-      canStop: run.status === "running",
+      canStop: run.status === "running" && run.stoppable !== false,
       transcript: true,
     });
   for (const h of helpers.value?.list.value ?? []) {

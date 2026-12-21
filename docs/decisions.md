@@ -91,6 +91,7 @@ unless noted.
 | · Menus without icons by default, the column kept; find in the release notes; the settings search's mark | D495 |
 | · The title bar's logo is a menu; find in an open chat | D496 |
 | · Other apps use the IDE over MCP with one line that stays right: the binary finds the running window; allowed apps are remembered | D497 |
+| · An external agent's subagents are runs in the Background tasks view | D498 |
 
 ## Seeded from PLAN §19
 
@@ -18056,3 +18057,45 @@ starting one). Unit: `connectApps.test.ts`, `allowedClients.test.ts`, the policy
 UI: `mcp-connect-d497` (an outside program finds the window, lists and reads; a profile nobody
 runs; the question with "Don't ask again", kept, not asked again; the dialog, also in a small
 window).
+
+## D498 — An external agent's subagents are runs in the Background tasks view
+
+**The gap.** The IDE's own agent's subagents are runs in the Background tasks view (D326): a row
+each with its task, tool calls and a transcript. An external agent's weren't. ACP has no
+subagent, so Claude Code's showed as one step in the chat (its Agent tool) and, worse, every
+step the subagent took landed in the chat as if the agent had taken it, its words ran into the
+agent's answer, and its own checklist replaced the chat's plan.
+
+**Decided.** Claude Code's ACP adapter marks each update a subagent makes with the step that
+launched it (`_meta.claudeCode.parentToolUseId`), and the launching step's input names the
+subagent, its description and its task. The IDE reads both (`core/acp/subagents.ts`):
+
+- A launching step starts a run in `subagentRuns`, the store the IDE's own subagents use, so the
+  Background tasks view, its chip, the chat details' Background card and `ide://agent/background`
+  show it with nothing new of their own. It ends when the step does; one started to run on
+  (`run_in_background`) ends when the agent goes quiet, the turn is stopped or the agent stops.
+- A marked step or message goes to that run, not to the chat. The chat keeps the launching step
+  and its result. An update of a subagent's step that comes without the mark (the adapter says
+  this happens) still goes to its run: the step's owner is remembered.
+- A subagent's plan update is dropped: the chat's plan is the agent's own.
+- A run that starts with its first marked update (the launching step said too little) takes its
+  title from that step.
+- One subagent can't be stopped alone (ACP has no call for it), so these rows have no Stop
+  (`SubagentRun.stoppable`). Stop on the chat stops the agent and its subagents.
+- Not saved, like the IDE's own runs: after a restart the chat shows the launching steps only.
+
+**Not taken.** The adapter's own "subagent sessions" (a client capability that makes each
+subagent a child ACP session) would give more (a subagent's model, its working folder), but it
+is a draft that only this adapter speaks, and it needs the client to hold several sessions per
+chat. The mark is enough for the view and costs one small module.
+
+**Other agents.** Only an agent that marks its updates this way gets runs; Codex and OpenCode
+show as before until they say which step a subagent's work belongs to.
+
+**To take it out.** `acpSubagents.ts`, its calls in `acp.ts` (all through `this.subagents`) and
+`stoppable`: the owner asked that it be easy to remove if it doesn't sit right.
+
+**Checked.** Unit: `core/acp/subagents.test.ts`. UI: `acp-parity-d489` (the mock agent launches a
+subagent with two steps, one failed, one whose update has no mark, words and a plan of its own:
+one finished run with its counts, none of it in the chat or the plan). Not tried with the real
+Claude Code here.
