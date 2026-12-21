@@ -493,18 +493,25 @@
       line-height: var(--text-xl-lh);
     }
   }
-  /* Room for a few lines from the start; it shrinks to one as the box goes down. */
-  .agent-input {
-    transition: min-height var(--motion-deliberate) var(--ease-standard);
+  /* Room for a few lines from the start; it shrinks to its text as the box goes down. The
+     height is the box's, not the input's: the input sizes itself from its text (autosize),
+     and a tall input would be measured as tall text and stay so. */
+  .agent-box {
+    min-height: 0;
+    transition:
+      border-color var(--motion-fast) var(--ease-standard),
+      min-height var(--motion-deliberate) var(--ease-standard);
+  }
+  .agent-view.is-fresh .agent-box {
+    min-height: 80px;
   }
   .agent-view.is-fresh .agent-input {
-    min-height: 66px;
-    align-self: stretch;
+    align-self: flex-start;
   }
   @media (prefers-reduced-motion: reduce) {
     .agent-main::after,
-    .agent-input {
-      transition: none;
+    .agent-box {
+      transition: border-color var(--motion-fast) var(--ease-standard);
     }
   }
 }

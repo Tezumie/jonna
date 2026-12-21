@@ -52,11 +52,22 @@
     { "run": "dev.setWindowSize", "input": { "width": 1280, "height": 800 } },
     { "wait": 400 },
 
-    // The first message: the box goes down and is one line again.
+    // The first message, typed as a person would (the input measures its text as they type):
+    // the box goes down and is one line again.
     {
-      "run": "agent.send",
-      "input": { "message": "cli e2e: markdown", "wait": true },
-      "expect": { "answer": { "$contains": "Title" } },
+      "run": "dev.type",
+      "input": { "selector": ".agent-input", "text": "cli e2e: markdown" }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view.is-fresh .agent-input", "limit": 1 },
+      "expect": [{ "box": [{ "$gte": 0 }, { "$gte": 0 }, { "$gte": 100 }, { "$lte": 30 }] }]
+    },
+    { "run": "dev.type", "input": { "selector": ".agent-input", "key": "Enter" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Copy message\"]", "limit": 3 },
+      "expect": { "$length": 1 },
       "timeoutMs": 60000
     },
     {
