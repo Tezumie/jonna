@@ -101,6 +101,7 @@ export function sessionJSON(session: AgentSession): unknown {
     changeset: session.changeset.toJSON(),
     applied: session.changeset.appliedJSON(),
     rejected: session.changeset.rejectedJSON(),
+    undone: session.changeset.undoneJSON(),
     checkpoints: session.checkpoints,
     ...(session.attachedRules.size && { attachedRules: Object.fromEntries(session.attachedRules) }),
     ...(session.toldSkills.size && { toldSkills: Object.fromEntries(session.toldSkills) }),
@@ -422,6 +423,7 @@ export async function loadSaved(session: AgentSession): Promise<boolean> {
     if (Array.isArray(data.changeset)) session.changeset.restore(data.changeset);
     session.changeset.restoreApplied((data as { applied?: unknown }).applied);
     session.changeset.restoreRejected((data as { rejected?: unknown }).rejected);
+    session.changeset.restoreUndone((data as { undone?: unknown }).undone);
     const saved = data as { cost?: unknown; budgetAllowed?: unknown };
     if (typeof saved.cost === "number" && Number.isFinite(saved.cost))
       session.cost.value = saved.cost;

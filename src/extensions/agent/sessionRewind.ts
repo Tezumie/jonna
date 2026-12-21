@@ -178,7 +178,11 @@ export async function rewindNow(
 
 /** Puts files back as they were before turn `turn`'s changes were applied (and later ones). */
 export async function restoreNow(session: AgentSession, turn: number): Promise<string[]> {
-  const { restored, failed } = await restoreFiles(session, turn);
+  const { restored, failed, changes } = await restoreFiles(session, turn);
+  for (const c of changes) session.changeset.markUndone(c.turn, c.path);
+  // Put back in full: those turns have nothing left to undo, so their cards' Undo goes (D500).
+  // With a file that couldn't be written (locked on Windows) they stay, to try again.
+  if (!failed.length) session.checkpoints = session.checkpoints.filter((t) => t < turn);
   session.items.push({
     type: "notice",
     id: newId("n"),
@@ -186,7 +190,9 @@ export async function restoreNow(session: AgentSession, turn: number): Promise<s
     ...(failed.length && { detail: failed.join("\n") }),
     tone: failed.length ? "error" : "info",
   });
+  session.updated = Date.now();
   session.bump();
+  await session.save();
   return restored;
 }
 
@@ -197,8 +203,10 @@ export async function restoreNow(session: AgentSession, turn: number): Promise<s
 async function restoreFiles(
   session: AgentSession,
   turn: number,
-): Promise<{ restored: string[]; failed: string[] }> {
+): Promise<{ restored: string[]; failed: string[]; changes: { turn: number; path: string }[] }> {
   await session.hydrating; // the checkpoints come with the transcript
+  // Every (turn, file) the restore covers: those turns' cards say "undone" for them (D500).
+  const covered: { turn: number; path: string }[] = [];
   const restored: string[] = [];
   const failed: string[] = [];
   const contents = new Map<string, string | null>();
@@ -206,6 +214,7 @@ async function restoreFiles(
   const seen = new Set<string>();
   for (const t of turns.reverse()) {
     for (const f of await agentStoreIpc.checkpointLoad(session.id, t)) {
+      covered.push({ turn: t, path: f.path });
       if (seen.has(f.path)) continue;
       seen.add(f.path);
       // A file the agent created goes to the IDE's trash (recoverable), not away for good; one
@@ -232,5 +241,5 @@ async function restoreFiles(
     }
   }
   session.changeset.afterRestore(turn, contents);
-  return { restored, failed };
+  return { restored, failed, changes: covered.filter((c) => restored.includes(c.path)) };
 }

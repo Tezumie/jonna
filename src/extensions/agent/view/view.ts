@@ -1207,6 +1207,7 @@ export class AgentView implements DockView, FindableView {
       root: () => this.host.root(),
       relative: (path: string) => this.host.relative(path),
       run: (command: string, input?: unknown) => this.itemHost.run(command, input),
+      idle: () => this.session.status.peek() === "idle",
       opened: this.changesOpen,
       rerender: () => this.schedule(),
     };

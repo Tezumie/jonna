@@ -1,8 +1,10 @@
 // A turn's file changes as one card (D154), instead of a card per file stacking up under the
 // work line. The header says what happened ("Changed 10 files +412 −8", or "3 files to review")
 // and holds Accept all / Reject all while something waits for review; it opens to one quiet row
-// per file (its stats, "new" / "deleted", Open diff, and Accept / Reject while pending). Few
-// files waiting for review start open; everything else starts closed.
+// per file (its icon, a letter for added / deleted, a bar for how much changed that gives way to
+// the counts under the pointer, Open diff, and Accept / Reject while pending). Few files waiting
+// for review start open; everything else starts closed. Once nothing waits, the header has Undo
+// (D500): the files back to before this turn, from its checkpoint.
 import { h, on } from "../../../core/dom/index";
 import { basename, dirname } from "../../../core/paths/index";
 import { fileIcon, icon } from "../../../ui/Icon";
@@ -22,6 +24,8 @@ export interface ChangesHost {
   opened: Map<string, boolean>;
   /** The turn the card is for: a newer turn's proposal of the same file isn't its to accept. */
   turn?: number | undefined;
+  /** The agent isn't working (Undo would race its next write). */
+  idle(): boolean;
   rerender(): void;
 }
 
@@ -36,6 +40,15 @@ interface Row {
   rejected?: boolean;
   /** A later turn changed it again (its proposal is reviewed on that turn's card). */
   later?: boolean;
+  /** Its change was undone: the file is back to what it held before this turn (D500). */
+  undone?: boolean;
+}
+
+const NONE = { pending: false, added: 0, removed: 0, created: false, deleted: false };
+
+/** Whether this card's turn still has its checkpoint: what Undo puts back. */
+function canUndo(host: ChangesHost): boolean {
+  return host.turn !== undefined && host.session.checkpoints.includes(host.turn);
 }
 
 /** Line counts per proposal (a full diff: computed once per proposed text, not every frame). */
@@ -69,6 +82,8 @@ function rows(paths: readonly string[], host: ChangesHost): Row[] {
         deleted: file.deleted === true,
       };
     }
+    if (host.turn !== undefined && cs.wasUndone(path, host.turn))
+      return { path, ...NONE, undone: true };
     const applied = cs.appliedStat(path, host.turn);
     // Rejected in this card's turn, with nothing of it applied (D160).
     if (!applied && cs.wasRejected(path, host.turn))
@@ -95,10 +110,10 @@ function rows(paths: readonly string[], host: ChangesHost): Row[] {
 /** What the card depends on (re-rendered only when it changes). */
 export function changesSignature(id: string, paths: readonly string[], host: ChangesHost): string {
   const open = host.opened.get(id);
-  return `${open ?? ""}|${rows(paths, host)
+  return `${open ?? ""}|${host.idle()}|${canUndo(host)}|${rows(paths, host)
     .map(
       (r) =>
-        `${r.path}:${r.pending ? "p" : r.rejected ? "r" : r.later ? "l" : "a"}:${r.added}/${r.removed}:${r.created}${r.deleted}`,
+        `${r.path}:${r.pending ? "p" : r.rejected ? "r" : r.later ? "l" : r.undone ? "u" : "a"}:${r.added}/${r.removed}:${r.created}${r.deleted}`,
     )
     .join("|")}`;
 }
@@ -115,6 +130,26 @@ function stat(added: number, removed: number): HTMLElement {
   );
 }
 
+/** Widest bar, and the narrowest one a changed file gets. */
+const BAR_MAX = 56;
+const BAR_MIN = 6;
+
+/**
+ * How much a file changed beside the others: a bar as long as its share of the largest change,
+ * green for added lines and red for removed. The counts take its place under the pointer.
+ */
+function bar(added: number, removed: number, largest: number): HTMLElement | null {
+  const total = added + removed;
+  if (!total) return null;
+  const width = Math.max(BAR_MIN, Math.round((total / Math.max(largest, 1)) * BAR_MAX));
+  return h(
+    "span",
+    { class: "agent-changes-bar", "aria-hidden": "true", style: { width: `${width}px` } },
+    added ? h("span", { class: "is-added", style: { "flex-grow": String(added) } }) : null,
+    removed ? h("span", { class: "is-removed", style: { "flex-grow": String(removed) } }) : null,
+  );
+}
+
 export function renderChanges(
   id: string,
   paths: readonly string[],
@@ -128,7 +163,9 @@ export function renderChanges(
   const session = host.session.id;
   // Rejected files are listed (the card doesn't just shrink) but don't count as changed. New
   // files read as created, not changed (D160).
-  const done = list.filter((r) => !r.rejected && !r.pending);
+  const done = list.filter((r) => !r.rejected && !r.pending && !r.undone && !r.later);
+  const undone = list.filter((r) => r.undone).length;
+  const largest = list.reduce((n, r) => Math.max(n, r.added + r.removed), 0);
   const created = done.filter((r) => r.created).length;
   const edited = done.length - created;
   const rejected = list.filter((r) => r.rejected).length;
@@ -144,8 +181,12 @@ export function renderChanges(
       ? `${did} · ${pending.length} to review`
       : `${plural(pending.length, "file")} to review`
     : did
-      ? `${did}${rejected ? ` · ${rejected} rejected` : ""}`
-      : `Rejected ${plural(rejected, "change")}`;
+      ? `${did}${rejected ? ` · ${rejected} rejected` : ""}${undone ? ` · ${undone} undone` : ""}`
+      : undone
+        ? `Undid ${plural(undone, "change")}${rejected ? ` · ${rejected} rejected` : ""}`
+        : rejected
+          ? `Rejected ${plural(rejected, "change")}`
+          : plural(list.length, "file");
   const toggle = h(
     "button",
     { class: "agent-changes-toggle", type: "button", "aria-expanded": String(open) },
@@ -164,6 +205,16 @@ export function renderChanges(
     return b;
   };
   const pendingPaths = pending.map((r) => r.path);
+  // Undo (D500): only once nothing here waits for review (Reject is the undo until then), the
+  // agent is idle, and the turn's checkpoint is still there.
+  const turn = host.turn;
+  const undo =
+    !pending.length && done.length && turn !== undefined && host.idle() && canUndo(host)
+      ? button("Undo", "button-ghost agent-changes-undo", () =>
+          host.run("agent.restoreCheckpoint", { session, turn }),
+        )
+      : null;
+  if (undo) setTooltip(undo, "Put the files back as they were before this turn");
   const head = h(
     "div",
     { class: "agent-changes-head" },
@@ -179,17 +230,25 @@ export function renderChanges(
             host.run("agent.acceptAll", { session, paths: pendingPaths }),
           ),
         )
-      : null,
+      : undo
+        ? h("span", { class: "agent-changes-actions" }, undo)
+        : null,
   );
   return h(
     "div",
     { class: { "agent-changes-card": true, "is-open": open, "has-pending": pending.length > 0 } },
     head,
-    open ? h("div", { class: "agent-changes-list" }, ...list.map((r) => fileRow(r, host))) : null,
+    open
+      ? h("div", { class: "agent-changes-list" }, ...list.map((r) => fileRow(r, host, largest)))
+      : null,
   );
 }
 
-function fileRow(r: Row, host: ChangesHost): HTMLElement {
+function letter(text: string, cls: string, meaning: string): HTMLElement {
+  return h("span", { class: `agent-changes-letter ${cls}`, "aria-label": meaning }, text);
+}
+
+function fileRow(r: Row, host: ChangesHost, largest: number): HTMLElement {
   const session = host.session.id;
   const rel = host.relative(r.path) || r.path;
   const dir = dirname(rel);
@@ -204,10 +263,19 @@ function fileRow(r: Row, host: ChangesHost): HTMLElement {
     icon(fileIcon(basename(r.path))),
     h("span", { class: "agent-changes-name" }, basename(r.path)),
     dir && dir !== "." ? h("span", { class: "agent-changes-dir" }, dir) : null,
+    // Source control's letters: A for a file the agent made, D for one it deleted.
+    r.deleted
+      ? letter("D", "is-deleted", "Deleted")
+      : r.created
+        ? letter("A", "is-added", "Added")
+        : null,
   );
   if (r.rejected) {
     name.setAttribute("disabled", "");
     setTooltip(name, `${rel}: the change was rejected, nothing was written`);
+  } else if (r.undone) {
+    name.setAttribute("disabled", "");
+    setTooltip(name, `${rel}: the change was undone`);
   } else {
     setTooltip(name, r.pending ? `Review the change to ${rel}` : `Show what changed in ${rel}`);
     on(name, "click", openDiff);
@@ -226,10 +294,10 @@ function fileRow(r: Row, host: ChangesHost): HTMLElement {
     "div",
     { class: { "agent-changes-row": true, "is-pending": r.pending } },
     name,
-    r.created ? h("span", { class: "agent-changes-tag" }, "new") : null,
-    r.deleted ? h("span", { class: "agent-changes-tag is-deleted" }, "deleted") : null,
     r.rejected ? h("span", { class: "agent-changes-tag" }, "rejected") : null,
+    r.undone ? h("span", { class: "agent-changes-tag" }, "undone") : null,
     r.later ? h("span", { class: "agent-changes-tag" }, "changed again later") : null,
+    bar(r.added, r.removed, largest),
     stat(r.added, r.removed),
     r.pending
       ? h(

@@ -119,7 +119,15 @@ async function boot(): Promise<void> {
     settings,
     theme,
     permissions: {
-      confirm: (message, title) => confirmAction(title, message, "Delete", true),
+      // The button says Delete only for what deletes; "Undo the agent's changes?" and the
+      // like get Continue (D500).
+      confirm: (message, title) =>
+        confirmAction(
+          title,
+          message,
+          /\b(delete|remove)/i.test(title) ? "Delete" : "Continue",
+          true,
+        ),
       askMcp: askMcpPermission,
       askAgent: askAgentPermission,
       testMode: () => testRun,

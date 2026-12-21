@@ -18,6 +18,7 @@
     gap: var(--space-2);
     min-height: 36px;
   }
+  /* The hover is a rounded patch with the card showing around it (D500), not edge to edge. */
   .agent-changes-toggle {
     flex: 1;
     min-width: 0;
@@ -25,7 +26,9 @@
     align-items: center;
     gap: var(--space-3);
     align-self: stretch;
-    padding: 0 var(--space-3) 0 var(--space-5);
+    margin: var(--space-2);
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border-radius: var(--radius-sm);
     color: var(--fg-default);
     text-align: left;
   }
@@ -59,7 +62,7 @@
     width: var(--size-icon-sm);
     height: var(--size-icon-sm);
   }
-  /* The toggle's hover reaches the card's edge; the buttons keep their own room (D160). */
+  /* The buttons keep their own room beside the toggle (D160). */
   .agent-changes-actions {
     flex: none;
     display: flex;
@@ -72,17 +75,58 @@
     max-height: 320px;
     overflow-y: auto;
     border-top: 1px solid var(--border-subtle);
-    padding: var(--space-1) 0;
+    padding: var(--space-2);
   }
   .agent-changes-row {
+    flex: none;
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: 30px;
-    padding: 0 var(--space-3) 0 var(--space-5);
+    min-height: 28px;
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border-radius: var(--radius-sm);
   }
-  .agent-changes-row:hover {
+  .agent-changes-row:hover,
+  .agent-changes-row:focus-within {
     background: var(--bg-hover);
+  }
+  /* How much the file changed, as a bar; under the pointer (or the keyboard) the counts. */
+  .agent-changes-bar {
+    flex: none;
+    display: flex;
+    gap: var(--space-1);
+    height: 4px;
+  }
+  .agent-changes-bar > span {
+    min-width: 3px;
+    border-radius: var(--radius-full);
+  }
+  .agent-changes-bar > .is-added {
+    background: var(--diff-added-fg);
+  }
+  .agent-changes-bar > .is-removed {
+    background: var(--diff-removed-fg);
+  }
+  .agent-changes-row .agent-changes-bar + .agent-changes-stat {
+    display: none;
+  }
+  .agent-changes-row:is(:hover, :focus-within) .agent-changes-bar {
+    display: none;
+  }
+  .agent-changes-row:is(:hover, :focus-within) .agent-changes-bar + .agent-changes-stat {
+    display: inline;
+  }
+  /* A for a file the agent made, D for one it deleted: source control's letters. */
+  .agent-changes-letter {
+    flex: none;
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+  .agent-changes-letter.is-added {
+    color: var(--diff-added-fg);
+  }
+  .agent-changes-letter.is-deleted {
+    color: var(--diff-removed-fg);
   }
   .agent-changes-file {
     flex: 1;
@@ -126,9 +170,6 @@
     background: var(--bg-chip);
     color: var(--fg-muted);
     font-size: var(--text-xs);
-  }
-  .agent-changes-tag.is-deleted {
-    color: var(--diff-removed-fg);
   }
   .agent-changes-row-actions {
     flex: none;

@@ -48,7 +48,7 @@
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-changes-row", "html": 1500 },
-      "expect": [{ "html": { "$contains": "new" } }]
+      "expect": [{ "html": { "$contains": "agent-changes-letter is-added" } }]
     },
 
     // In review mode: the pending files, Accept all / Reject all on the card.

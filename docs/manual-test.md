@@ -5008,3 +5008,20 @@ In an installed release with a newer version out:
 9. Ctrl+F with the focus in Settings, Customize, the documentation, Keyboard shortcuts or
    Extensions: the cursor is in that view's search field. In an editor, a terminal and a
    Markdown preview Ctrl+F opens their own Find as before.
+
+## D500 — The changed-files card and Undo
+
+1. Have the agent create two files and edit one (edits applied at once). Open the card under
+   its work: each row has the file's icon, new files have a green **A**, and a bar at the right
+   shows how much each changed. Point at a row: it lights up as a rounded patch and the bar
+   becomes "+12 −3".
+2. The card's header has **Undo**. Click it: a question says what goes back and that later
+   changes to those files are lost. Cancel: nothing changes.
+3. Undo again and confirm: the created files are in the trash, the edited file holds its old
+   text, the card says "Undid 3 changes", each row says "undone", and Undo is gone. A notice in
+   the chat says how many files were restored.
+4. With two turns that changed files, Undo on the first turn's card: the question says "and the
+   1 after it", and both cards say undone afterwards.
+5. While the agent works, and on a card with files waiting for review, there is no Undo (the
+   card has Reject there).
+6. Close and reopen the IDE: the undone cards still say undone.

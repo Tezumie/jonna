@@ -281,7 +281,11 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
   for a warm, brief, plain tone.
 - **Changes card** (D154, `view/changes.ts`): a turn's files as one card ("Changed 10 files +412
   −8" / "3 files to review", Accept all / Reject all), rows per file when opened; applied counts
-  from `changeset.appliedStat`. The plan reminder (`session.planNudge`) asks a busy model to
+  from `changeset.appliedStat`. D500: a row has a letter (A / D), a bar scaled to the card's
+  largest change (the counts under the pointer), and the header has Undo once nothing is
+  pending, the session is idle and the turn's checkpoint exists: `agent.restoreCheckpoint` for
+  that turn. A restore marks what it put back (`changeset.markUndone`, saved as `undone`) so
+  cards say "undone", and drops the checkpoints it used when every file was written. The plan reminder (`session.planNudge`) asks a busy model to
   update its plan after 6 calls without `update_plan`.
 - **Messages while it works** (D151): `agent.send` during a turn queues the message
   (`session.queued`, shown with "Take back" = `agent.unqueue`); the loop takes queued messages

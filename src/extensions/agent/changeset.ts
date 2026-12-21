@@ -307,6 +307,7 @@ export class Changeset {
     opts: { staged?: boolean },
   ): Promise<PendingFile> {
     this.rejected.delete(`${turn}#${path}`);
+    this.undone.delete(`${turn}#${pathKey(path)}`);
     const existing = this.get(path);
     const staged = existing ? !existing.onDisk : opts.staged === true;
     const original = existing ? existing.original : await editableText(this.services, path);
@@ -348,6 +349,7 @@ export class Changeset {
   ): Promise<void> {
     return this.serial(async () => {
       this.rejected.delete(`${turn}#${path}`);
+      this.undone.delete(`${turn}#${pathKey(path)}`);
       await this.snapshot(turn, path, before);
       this.writes++;
       this.track(path, turn, before, after);
@@ -416,6 +418,7 @@ export class Changeset {
     opts: { staged?: boolean },
   ): Promise<void> {
     this.rejected.delete(`${turn}#${path}`);
+    this.undone.delete(`${turn}#${pathKey(path)}`);
     const existing = this.get(path);
     const staged = existing ? !existing.onDisk : opts.staged === true;
     const others = this.list.peek().filter((f) => !samePath(f.path, path));
@@ -757,6 +760,29 @@ export class Changeset {
     if (turn !== undefined) return this.rejected.has(`${turn}#${path}`);
     for (const key of this.rejected) if (key.endsWith(`#${path}`)) return true;
     return false;
+  }
+
+  /**
+   * Changes put back by Undo on a turn's card (D500), as `${turn}#${pathKey}`: the card says
+   * "undone" for them instead of counts for text the file no longer holds.
+   */
+  private readonly undone = new Set<string>();
+
+  markUndone(turn: number, path: string): void {
+    this.undone.add(`${turn}#${pathKey(path)}`);
+  }
+
+  wasUndone(path: string, turn: number): boolean {
+    return this.undone.has(`${turn}#${pathKey(path)}`);
+  }
+
+  undoneJSON(): string[] {
+    return [...this.undone];
+  }
+
+  restoreUndone(data: unknown): void {
+    if (Array.isArray(data))
+      for (const key of data) if (typeof key === "string") this.undone.add(key);
   }
 
   rejectedJSON(): string[] {

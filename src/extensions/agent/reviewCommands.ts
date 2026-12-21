@@ -169,8 +169,18 @@ export function registerReviewCommands(
     input: s.object({ session: sessionInput, turn: s.integer({ min: 1 }).optional() }),
     effects: ["write", "destructive"],
     agent: "hidden",
-    confirm: ({ turn }) =>
-      `Restore files to before ${turn ? `turn ${turn}` : "the chosen turn"}? Later changes to those files are lost.`,
+    confirm: ({ session, turn }) => {
+      // Later turns go with it: say how many, so undoing an old turn isn't a surprise (D500).
+      const later = turn
+        ? (sessions.find(session)?.checkpoints.filter((t) => t > turn).length ?? 0)
+        : 0;
+      const what = !turn
+        ? "all of the agent's file changes in this chat"
+        : later
+          ? `the agent's file changes from this turn and the ${later} after it`
+          : "the agent's file changes from this turn";
+      return `Undo ${what}? The files go back to what they held before, and anything changed in them since is lost. Files the agent created go to the trash.`;
+    },
     run: async ({ session, turn }) => {
       const sess = sessions.require(session);
       // Not while it works: its next write would race the restore (D159).

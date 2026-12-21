@@ -468,6 +468,13 @@ review them afterwards. In a changed file, each edit is tinted with a bar in the
 
 - Each turn's changes show as one card in the chat ("Changed 10 files +412 −8"). Open it for a row
   per file; **Keep all** or **Undo all** handles everything.
+- A row has the file's icon, its folder, **A** for a file the agent made or **D** for one it
+  deleted, and a bar for how much changed beside the other files (green added, red removed).
+  Point at the row for the line counts.
+- Once nothing on the card waits for review, its header has **Undo**: after asking, the files go
+  back to what they held before that turn. Later turns are undone with it (the question says how
+  many), files the agent created go to the trash, and anything changed in those files since is
+  lost. The card then says what was undone. Undo is there while the agent is idle.
 - Undoing restores what the file held before the agent's turn, even if you've typed elsewhere in
   it since. If you changed the same lines, it stops and tells you.
 - Changes waiting for review come back after you close and reopen the folder.

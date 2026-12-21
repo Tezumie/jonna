@@ -1,0 +1,122 @@
+// D500: a turn's changed-files card. A row has the file's icon, A for a file the agent made, and
+// a bar for how much changed (the counts take its place under the pointer); the header has Undo
+// once nothing waits for review: it asks, puts the files back from the turn's checkpoint, and
+// the card says so.
+{
+  "name": "changes-undo-d500",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "workspace.setTrust", "input": { "trusted": true }, "expect": { "state": "trusted" } },
+    { "run": "agent.setMode", "input": { "autoApply": true } },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please build the demo", "wait": true },
+      "expect": { "answer": { "$contains": "Demo built" } },
+      "timeoutMs": 60000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-card", "html": 2000 },
+      "expect": [{ "html": { "$contains": "Created 6 files" } }],
+      "timeoutMs": 3000
+    },
+    {
+      "state": "ide://agent/session",
+      "save": "before",
+      "expect": { "checkpoints": { "$length": 1 } }
+    },
+    // Undo is on the closed card too.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-card .agent-changes-undo", "html": 200 },
+      "expect": [{ "html": { "$contains": "Undo" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "dev.click", "input": { "selector": ".agent-changes-toggle" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-row", "limit": 10 },
+      "expect": { "$length": 6 },
+      "timeoutMs": 3000
+    },
+    // Each new file: its letter and a bar, the counts hidden until the pointer is on the row.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-row .agent-changes-letter.is-added", "limit": 10 },
+      "expect": { "$length": 6 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-row .agent-changes-bar > .is-added", "limit": 10 },
+      "expect": { "$length": 6 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-row .agent-changes-stat", "limit": 1 },
+      "expect": [{ "display": "none" }]
+    },
+    { "run": "workbench.screenshot" },
+    { "run": "dev.click", "input": { "selector": ".agent-changes-row", "hover": true } },
+    { "wait": 200 },
+    { "run": "workbench.screenshot" },
+
+    // Undo asks first; Cancel leaves everything.
+    { "run": "dev.click", "input": { "selector": ".agent-changes-undo" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog", "html": 1500 },
+      "expect": [{ "html": { "$contains": "file changes from this turn" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot" },
+    { "run": "dev.type", "input": { "selector": ".dialog", "key": "Escape", "code": "Escape" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    { "state": "ide://agent/session", "expect": { "checkpoints": { "$length": 1 } } },
+
+    // Undo, confirmed: the files are gone, the card says undone and has no Undo left.
+    { "run": "dev.click", "input": { "selector": ".agent-changes-undo" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dialog" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".dialog-actions .button-primary, .dialog .button-danger" }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "checkpoints": { "$length": 0 }, "items": { "$contains": "Restored 6 files" } },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-card", "html": 3000 },
+      "expect": [{ "html": { "$contains": "Undid 6 changes" } }],
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-undo" },
+      "expect": { "$length": 0 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-row .agent-changes-tag", "limit": 10 },
+      "expect": { "$length": 6 }
+    },
+    { "run": "workbench.screenshot" },
+    { "run": "dev.setWindowSize", "input": { "width": 520, "height": 480 } },
+    { "wait": 400 },
+    { "run": "workbench.screenshot" }
+  ]
+}

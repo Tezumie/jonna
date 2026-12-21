@@ -93,6 +93,7 @@ unless noted.
 | · Other apps use the IDE over MCP with one line that stays right: the binary finds the running window; allowed apps are remembered | D497 |
 | · An external agent's subagents are runs in the Background tasks view | D498 |
 | · Storage: what the IDE keeps on this computer, clearing it; Ctrl+F in views with a search field | D499 |
+| · The changed-files card: bars, letters, an inset hover, Undo | D500 |
 
 ## Seeded from PLAN §19
 
@@ -18159,3 +18160,42 @@ linked worktree cleared and only its package folders, caches cleared only when m
 small window, the switch, the settings' Manage, the warning on and off, Ctrl+F in the guide).
 Not tried here: a real restart that clears the cache (a test run never restarts), and clearing
 a real agent worktree from the page.
+
+## D500 — The changed-files card: bars, letters, an inset hover, and Undo
+
+**Asked.** The owner compared a turn's changed-files card with the Claude app's: add its Undo
+button ("very carefully"), its bars and its A beside new files, and its hover (rounded, with
+the card showing around it). The file icons stay: the owner likes them.
+
+**Decided.**
+
+- **A row**: the file's icon, name and folder, then **A** (a file the agent made) or **D** (one
+  it deleted) in source control's colors in place of the "new" / "deleted" chips, and at the
+  right a bar as long as the file's share of the card's largest change, green for added lines
+  and red for removed. Under the pointer or the keyboard's focus the bar gives way to the
+  counts. The header keeps the totals.
+- **Hover**: the header and each row light up as a rounded patch inside the card.
+- **Undo** is on the header once nothing on the card waits for review (until then Reject is the
+  undo), while the agent is idle, and only when the turn's checkpoint exists. It runs
+  `agent.restoreCheckpoint` for the card's turn, the command the chat menu's Restore checkpoint
+  and `/undo` already use: no second way to put files back.
+- **It asks first**, in words that say what happens: the files go back to what they held before
+  the turn, anything changed in them since is lost, created files go to the trash, and how many
+  later turns go with it (a checkpoint restore can't undo an old turn and keep the later ones'
+  edits of the same files, so it never pretends to).
+- **After it**, the restore marks every (turn, file) it put back (`changeset.markUndone`, saved
+  with the chat) and those rows say "undone" with no counts; a card with nothing else reads
+  "Undid 6 changes". When every file was written, the checkpoints it used are dropped: the
+  Undo buttons of those turns go, a second click can't overwrite what was typed afterwards, and
+  `/undo` again now steps one turn further back instead of repeating itself. With a file that
+  couldn't be written (locked on Windows) the checkpoints stay, to try again.
+- **The confirm button** of destructive commands said "Delete" for all of them; it now says
+  Delete only when the command's title says delete or remove, and Continue otherwise.
+
+**Not done.** The +/− totals on the collapsed work line, as the Claude app has: here the card
+sits right under that line with the same totals in its header, so the line would repeat it.
+
+**Checked.** UI: `changes-undo-d500` (letters, bars, counts hidden until hover, Undo asks,
+Escape leaves everything, confirmed Undo removes the files, the card says undone, no Undo
+left, a small window), `agent-m6-52`, `agent`. Not tried here: Undo with an external agent's
+turn, and a locked file on Windows.

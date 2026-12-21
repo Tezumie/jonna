@@ -45,6 +45,7 @@ function fakeSession() {
       restore: noop,
       restoreApplied: noop,
       restoreRejected: noop,
+      restoreUndone: noop,
     },
     plan: signal([]),
     cost: signal(0),
