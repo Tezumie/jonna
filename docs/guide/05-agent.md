@@ -768,6 +768,8 @@ button is **Stop** meanwhile. Code blocks are named, not read, and links are sai
   `agent.readAloud.provider`. Any server with an OpenAI-compatible `/audio/speech` works:
   OpenAI with its key, or one you run yourself (Kokoro, Piper and others behind such an
   endpoint), added as a provider. Set its model and voice below; OpenAI needs neither.
+  A server on your own computer can also be named by its address
+  (`http://127.0.0.1:8880/v1`) instead of being added as a provider.
   A model on your computer answers fastest when its server stays up: put the command that
   starts it in `agent.readAloud.server` and the IDE starts it the first time something is
   read, then keeps it running until the window closes. The first reading waits while it

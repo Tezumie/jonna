@@ -5085,3 +5085,9 @@ In an installed release with a newer version out:
    line runs around Stop.
 6. Turn on **Read every answer aloud** and send a message: the answer is read when finished.
    Turn it off; ask the agent to read its next message aloud, then its last two.
+
+## D506 — A local voice server by its address
+
+1. Set **What speaks** to a local server's address (`http://127.0.0.1:<port>/v1`) and a voice:
+   reading uses it without a provider entry. An address on another computer says why not.
+2. While the voice gets ready, a piece of the Stop icon's square runs around the square.

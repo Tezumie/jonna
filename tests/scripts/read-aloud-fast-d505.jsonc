@@ -20,8 +20,7 @@
             "name": "Voices",
             "kind": "openai",
             "baseUrl": "http://127.0.0.1:11999/speech/v1"
-          },
-          { "id": "mine", "name": "Mine", "kind": "openai", "baseUrl": "http://127.0.0.1:11994/v1" }
+          }
         ]
       }
     },
@@ -132,7 +131,10 @@
     { "run": "agent.readAloud.stop" },
 
     // ---- A voice server the IDE starts and keeps running ----
-    { "run": "settings.set", "input": { "key": "agent.readAloud.provider", "value": "mine" } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.readAloud.provider", "value": "http://127.0.0.1:11994/v1" }
+    },
     {
       "run": "settings.set",
       "input": {
@@ -145,7 +147,7 @@
     {
       "run": "agent.readAloud",
       "input": { "text": "Hello." },
-      "expect": { "engine": { "$contains": "Mine" } },
+      "expect": { "engine": { "$contains": "Local voice server" } },
       "timeoutMs": 30000
     },
     {
@@ -158,7 +160,7 @@
     {
       "run": "agent.readAloud",
       "input": { "text": "Again." },
-      "expect": { "engine": { "$contains": "Mine" } },
+      "expect": { "engine": { "$contains": "Local voice server" } },
       "timeoutMs": 10000
     },
     // Its setting cleared: it is stopped.

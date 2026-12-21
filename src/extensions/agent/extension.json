@@ -1541,7 +1541,7 @@
         "type": "string",
         "default": "",
         "scope": "user",
-        "description": "What speaks. Empty or \"system\": this computer's own voices (nothing to download, nothing sent anywhere). A provider id: that provider's OpenAI-compatible /audio/speech endpoint, with the model and voice below (OpenAI needs neither; a text-to-speech server on this computer, such as Kokoro or Piper behind such an endpoint, works too: add it as a provider). \"command\": a program of your own (Program that speaks).",
+        "description": "What speaks. Empty or \"system\": this computer's own voices (nothing to download, nothing sent anywhere). A provider id: that provider's OpenAI-compatible /audio/speech endpoint, with the model and voice below (OpenAI needs neither; a text-to-speech server on this computer, such as Kokoro or Piper behind such an endpoint, works too: add it as a provider, or put its address here, http://127.0.0.1:<port>/v1). \"command\": a program of your own (Program that speaks).",
         "order": 51.1,
         "section": "Read aloud",
         "title": "Voice provider"

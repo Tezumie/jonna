@@ -99,6 +99,7 @@ unless noted.
 | · A new chat starts in the middle: the greeting and a taller box, which travels down on the first message | D503 |
 | · The background tasks' card stays with its turn once finished, and can be dismissed | D504 |
 | · Read aloud starts sooner: a short first piece, pieces made ahead, a voice server kept running | D505 |
+| · A local voice server is named by its address; the loading line follows the Stop icon's square | D506 |
 
 ## Seeded from PLAN §19
 
@@ -18397,3 +18398,25 @@ model loaded between readings.
 after 1.5 s is started, waited for, reused, and stopped when its setting is cleared);
 `read-aloud-d502`, `read-aloud-system-d502`. Not measured: a real voice model's time to the
 first word.
+
+## D506 — A local voice server by its address, and the loading line on the square
+
+**Seen.** An agent asked to move a voice model to a kept server (D505) wrote the server and
+set `agent.readAloud.server`, but could not add the entry to `agent.providers`, so the owner
+had to finish by hand. The loading line ran around the button's outline; the owner wants it
+on the Stop icon's own square.
+
+**Decided.**
+
+- `agent.readAloud.provider` also takes the address of a server on this computer
+  (`http://127.0.0.1:<port>/v1`, `localhost`, `[::1]`): no provider entry, no key, model
+  `tts-1` unless named, a voice required. An address elsewhere is refused with what to do
+  (a provider the person adds): answers would leave the computer on an agent's say-so.
+  `speakRoute`'s `local` builds the provider; the setting is guarded as before.
+- While preparing, Stop's icon is drawn by the view (`preparingSquare` in `view/items.ts`):
+  the square faint, and a piece of the same square going round it (`stroke-dasharray` on a
+  `pathLength` of 100). It replaces D505's ring around the button. With reduced motion the
+  piece stands still.
+
+**Checked.** `speak` unit tests (addresses here and elsewhere), `read-aloud-fast-d505` with the
+server named by its address, a screenshot of the square.

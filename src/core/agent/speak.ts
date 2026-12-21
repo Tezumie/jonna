@@ -26,6 +26,9 @@ export const OWN_COMMAND = "command";
 /** agent.readAloud.provider: this computer's own voices (also what empty means). */
 export const SYSTEM_VOICE = "system";
 
+/** An address on this computer: nothing said leaves it. */
+const LOCAL_ADDRESS = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i;
+
 export type SpeakRoute<P> =
   | { kind: "system"; voice: string }
   | { kind: "provider"; provider: P; model: string; voice: string }
@@ -35,7 +38,9 @@ export type SpeakRoute<P> =
 
 /**
  * What reads aloud. `chosen` is agent.readAloud.provider: "" or "system" this computer's voices
- * (nothing to set up), "command" the program in agent.readAloud.command, else a provider's id
+ * (nothing to set up), "command" the program in agent.readAloud.command, the address of a
+ * server on this computer (http://127.0.0.1:8880/v1: no provider entry needed, D506), else a
+ * provider's id
  * (any server with an OpenAI-compatible /audio/speech: its `model` and `voice` are required
  * unless the service is one whose defaults are known).
  */
@@ -45,6 +50,8 @@ export function speakRoute<P extends SpeakProvider>(opts: {
   model: string;
   voice: string;
   command: string;
+  /** A provider for a server on this computer, from its address. */
+  local?: (baseUrl: string) => P;
 }): SpeakRoute<P> {
   const chosen = opts.chosen.trim();
   if (!chosen || chosen === SYSTEM_VOICE) return { kind: "system", voice: opts.voice.trim() };
@@ -53,6 +60,23 @@ export function speakRoute<P extends SpeakProvider>(opts: {
     return command
       ? { kind: "command", command }
       : { kind: "setup", why: "agent.readAloud.command is empty: name the program that speaks." };
+  }
+  if (/^https?:\/\//i.test(chosen)) {
+    if (!LOCAL_ADDRESS.test(chosen) || !opts.local)
+      return {
+        kind: "setup",
+        why: "Only a server on this computer can be named by its address (http://127.0.0.1:<port>/v1); another one goes in agent.providers.",
+      };
+    const voice = opts.voice.trim();
+    if (!voice)
+      return { kind: "setup", why: "Set agent.readAloud.voice: one of the server's voices." };
+    return {
+      kind: "provider",
+      provider: opts.local(chosen.replace(/\/+$/, "")),
+      // Local servers mostly have one model and ignore the name.
+      model: opts.model.trim() || "tts-1",
+      voice,
+    };
   }
   const provider = opts.providers.find((p) => p.id === chosen);
   if (!provider) return { kind: "setup", why: `There is no provider "${chosen}".` };

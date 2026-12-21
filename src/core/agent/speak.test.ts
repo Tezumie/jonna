@@ -146,3 +146,20 @@ test("read aloud: the first piece is short, so speaking starts soon; the rest is
   assert.deepEqual(speechPieces("Just this.", 120, 400), ["Just this."]);
   assert.deepEqual(speechPieces("", 120, 400), []);
 });
+
+test("read aloud: a server on this computer is named by its address, no provider entry", () => {
+  const local = (baseUrl: string) => ({ id: "local-voice", kind: "openai", baseUrl });
+  const at = (chosen: string, voice = "af_heart") =>
+    speakRoute({ chosen, providers, model: "", voice, command: "", local });
+  assert.deepEqual(at("http://127.0.0.1:8880/v1/"), {
+    kind: "provider",
+    provider: { id: "local-voice", kind: "openai", baseUrl: "http://127.0.0.1:8880/v1" },
+    model: "tts-1",
+    voice: "af_heart",
+  });
+  assert.equal(at("http://localhost:8880/v1").kind, "provider");
+  assert.equal(at("http://127.0.0.1:8880/v1", "").kind, "setup");
+  // Somewhere else: answers would leave the computer, so that is a provider the person adds.
+  assert.equal(at("https://voices.example.com/v1").kind, "setup");
+  assert.equal(at("http://127.0.0.1.example.com/v1").kind, "setup");
+});

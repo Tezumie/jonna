@@ -125,6 +125,8 @@ export function registerReadAloud(
       model: text("agent.readAloud.model"),
       voice: text("agent.readAloud.voice"),
       command: text("agent.readAloud.command"),
+      local: (baseUrl) =>
+        ({ id: "local-voice", name: "Local voice server", kind: "openai", baseUrl }) as Provider,
     });
 
   const stop = (): boolean => {

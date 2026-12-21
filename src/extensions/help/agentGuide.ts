@@ -87,6 +87,9 @@ your turn, has this turn's final answer read when it ends ("read your next messa
     { "id", "name", "kind": "openai", "baseUrl": "http://127.0.0.1:<port>/v1" } to
     agent.providers, and name its model and voice. A service that needs a key: ask the user to
     run "Set model provider API key…"; never ask them to paste a key into the chat.
+    A server on this computer needs no entry in agent.providers (which you may not be allowed to change): put
+    its address in agent.readAloud.provider itself, "http://127.0.0.1:<port>/v1", and a voice
+    in agent.readAloud.voice.
     To have the IDE start that server itself and keep it running (the model stays loaded, so
     speaking starts at once), put the command that starts it in agent.readAloud.server.
     Prefer this to "command" for a model that takes seconds to load.

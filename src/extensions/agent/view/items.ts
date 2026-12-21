@@ -438,11 +438,37 @@ const actionButton = (glyph: IconName, label: string, run: () => void): HTMLElem
  * Stop for an answer being read aloud. Until its sound starts a line runs around the button
  * (D505): a voice that takes a moment shows that the press was taken.
  */
+function preparingSquare(): SVGSVGElement {
+  // The stop icon's own square, drawn here so the line that runs around follows it exactly,
+  // whatever icon theme is on: a faint square, and a piece of it going round.
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.classList.add("icon", "agent-preparing-square");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  for (const part of ["track", "run"]) {
+    const rect = document.createElementNS(ns, "rect");
+    rect.classList.add(`agent-preparing-${part}`);
+    for (const [name, value] of [
+      ["x", "3"],
+      ["y", "3"],
+      ["width", "18"],
+      ["height", "18"],
+      ["rx", "2"],
+      ["pathLength", "100"],
+    ] as const)
+      rect.setAttribute(name, value);
+    svg.appendChild(rect);
+  }
+  return svg;
+}
+
 function stopReadingButton(host: ItemHost): HTMLElement {
   const b = actionButton("square", "Stop reading", () => host.run("agent.readAloud.stop", {}));
   if (host.readingPreparing()) {
     b.classList.add("is-preparing");
     b.setAttribute("aria-busy", "true");
+    b.replaceChildren(preparingSquare());
   }
   return b;
 }
