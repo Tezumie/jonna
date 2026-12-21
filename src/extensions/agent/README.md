@@ -473,6 +473,8 @@ Charts and diagrams are ```mermaid in the answer and math is `$…$`, drawn by t
 - The background tasks' card (`view/backgroundChip.ts`): the last row while something runs;
   once finished it stays under the turn it ended with (`AgentView.chipAfter`) and has Dismiss
   (`agent.clearBackgroundTasks`), D504.
+- A message's right-click menu (`view/messageMenu.ts`, D514): copy, copy as Markdown,
+  `agent.attachMessage`, `agent.pinChapter` (pins are chapters, `chaptersWith`), fork.
 - The Chats list is arranged by dragging (`chatsReorder.ts`, `chatOrder.ts`, the command
   `agent.orderChats`, `ide://agent/chatOrder`); a row has a dot while something of its chat
   runs after its turn (D513).

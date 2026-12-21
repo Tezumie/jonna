@@ -177,7 +177,9 @@
     align-items: flex-end;
     gap: var(--space-2);
     padding: 6px 6px 6px 14px;
-    background: var(--bg-surface-raised);
+    /* The open chat's row color in the Chats list, laid over the surface (D514): the box
+       stands out from the conversation, and nothing shows through it. */
+    background: linear-gradient(var(--bg-selected), var(--bg-selected)), var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-xl);
     transition: border-color var(--motion-fast) var(--ease-standard);

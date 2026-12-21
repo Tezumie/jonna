@@ -879,6 +879,7 @@ macro_rules! all_commands {
                 ipc::process::debug_autoattach_dispose,
                 ipc::process::debug_list_processes,
                 ipc::process::debug_find_browser,
+                ipc::process::debug_default_browser,
                 ipc::process::debug_browser_active_port,
                 ipc::process::debug_browser_own_profile,
                 ipc::agent::ai_list_models,

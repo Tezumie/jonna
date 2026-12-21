@@ -3,6 +3,14 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.34
+
+- **Right-click a message** in a chat: copy it (as it reads, or as Markdown), attach it to
+  your next message, pin it as a chapter, or fork from there.
+- A link's menu names your browser (**Open in Firefox**), and the built-in one is **Open in
+  browser pane**.
+- The browser tab's address field sits on its pane's color.
+
 ## 0.1.33
 
 - **Arrange the Chats list by dragging.** Drag a chat up or down in its folder, or a folder

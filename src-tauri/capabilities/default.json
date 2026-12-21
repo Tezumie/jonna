@@ -410,6 +410,7 @@
     "allow-debug-autoattach-dispose",
     "allow-debug-list-processes",
     "allow-debug-find-browser",
+    "allow-debug-default-browser",
     "allow-debug-browser-active-port",
     "allow-debug-browser-own-profile",
     "allow-debug-set-pane-port",

@@ -5134,3 +5134,13 @@ In an installed release with a newer version out:
 5. Right-click a folder's name, Sort by latest activity: back to the newest first.
 6. Let a chat start a background command or subagent and finish its turn: its row has a
    dot until that work ends.
+
+## D514 — Message menu, browser name, pins
+
+1. Right-click an answer: Copy message, Copy message as Markdown, Attach message as context,
+   Pin as chapter, Fork from here, between Copy and Paste. Each does what it says; a pinned
+   message shows under the bookmark button beside the chat's tab.
+2. Right-click a web link: the first entry names your default browser (Open in Firefox),
+   then Open in browser pane, Copy link.
+3. The browser tab's address field is a shade lighter than its pane, not darker.
+4. Hover Compact session in a chat's details: the fill changes, no outline.

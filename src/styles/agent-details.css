@@ -319,8 +319,10 @@
     background: var(--bg-chip);
     border-color: transparent;
   }
+  /* Hover changes the fill to the open chat's row color: no outline (D514). */
   .agent-details .button-secondary:hover:not([disabled]) {
-    border-color: var(--border-default);
+    border-color: transparent;
+    background: var(--bg-selected);
   }
   /* A connector's initial on a chip, where other rows have an icon. */
   .agent-details-badge {

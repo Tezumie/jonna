@@ -106,6 +106,7 @@ unless noted.
 | · A web link's right-click menu: the built-in browser, your browser, copy the link | D511 |
 | · The pointer over a terminal link | D512 |
 | · The Chats list arranged by dragging; a dot for work that goes on after a turn | D513 |
+| · A message's right-click menu; the default browser by name; pinned chapters | D514 |
 
 ## Seeded from PLAN §19
 
@@ -18568,3 +18569,41 @@ way. And a mark on a chat that has something running in the background.
 **Checked.** `listOrder` unit tests; `chat-order-d513` (a held drag lifts the row and
 shifts the others, the drop is kept, a new chat comes first, the command and reset, the
 dot with a background server and gone when it stops).
+
+## D514 — A message's right-click menu, the browser by name, pinned chapters
+
+**Asked.** Right-clicking in the chat should offer what can be done with the message there:
+copy it, copy it as Markdown, attach it as context, pin it as a chapter, fork from it. A
+link's entry should name the browser ("Open in Firefox") and say "browser pane". The
+browser's address field should sit on its pane's color. Buttons in the chat's details
+(Compact session) showed an outline on hover; the fill should change instead.
+
+**Decided.**
+
+- **The message menu** (`view/messageMenu.ts`): right-click on something the user or the
+  agent wrote. The window's text menu is now in parts (`textMenuItems`: link, copy, rest),
+  and the message's entries go between Copy and Paste: **Copy message** (as it reads),
+  **Copy message as Markdown** (as it was written), **Attach message as context**, **Pin as
+  chapter** / **Unpin chapter**, **Fork from here**. The harness's own notes and anything
+  that isn't a message keep the plain text menu.
+- **Attach message as context** (`agent.attachMessage`): the message becomes a text
+  attachment in the chat's message box, as a pasted file would.
+- **Pinned chapters** (`agent.pinChapter`): a chat keeps the messages its user pinned
+  (`pins` in its saved details: the message's id and a title, its first line). They are
+  listed with the agent's own `mark_chapter` chapters, in the chat's order (`chaptersWith`),
+  wherever chapters are: the bookmark button beside the tab, `agent.showChapter`,
+  `ide://agent/session`. No divider is drawn in the chat for a pin: the message is its own
+  mark. A fork doesn't carry pins (its messages get new ids).
+- **The browser's name** (`debug_default_browser`, `debug/browsers.rs`): on Windows the
+  handler registered for https links (`UserChoice` ProgId), on Linux `xdg-settings`; mapped
+  to a name for the browsers we know (Firefox, Chrome, Edge, Brave, Vivaldi, Opera,
+  Chromium). Anything else, and macOS, says **Open in your browser**. Asked once per window.
+  The link entries are now: Open in <browser>, **Open in browser pane**, Copy link.
+- The address field uses `--bg-input`, the inputs' own fill, as the side bar's fields do.
+- `.agent-details .button-secondary` on hover: `--bg-selected` (the open chat's row color in
+  the Chats list), no border.
+- The message box (`.agent-box`) has that same fill over the surface, so it stands out a
+  little more from the conversation.
+
+**Checked.** `turnTools` unit tests (`chaptersWith`, `pinTitle`), the Rust test of the
+name mapping, `code-colors-d510` (the menu's entries, attach, pin and unpin).

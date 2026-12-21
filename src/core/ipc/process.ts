@@ -443,6 +443,8 @@ export const debugSocketIpc = {
    */
   findBrowser: (kind: "chrome" | "edge" | "brave"): Promise<string | null> =>
     call<string | null>("debug_find_browser", { kind }),
+  /** The name of the browser that opens web links here ("Firefox"), or null when unknown. */
+  defaultBrowser: (): Promise<string | null> => call<string | null>("debug_default_browser"),
   /**
    * The running browser's `DevToolsActivePort` file (its port, then its socket's path), or null
    * while its remote debugging is off (D493).

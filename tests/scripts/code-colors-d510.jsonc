@@ -49,14 +49,71 @@
       "run": "dev.inspectDom",
       "input": { "selector": ".menu .menu-item .menu-label", "limit": 8, "html": 80 },
       "expect": [
-        { "html": { "$contains": "Open in the built-in browser" } },
-        { "html": { "$contains": "Open in your browser" } },
+        { "html": { "$contains": "Open in" } },
+        { "html": { "$contains": "Open in browser pane" } },
         { "html": { "$contains": "Copy link" } },
         { "html": { "$contains": ">Copy<" } }
       ],
       "timeoutMs": 5000,
       "print": true
     },
-    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "dev.type", "input": { "selector": ".agent-input", "key": "Escape" } },
+    // D514: right-click a message (not on a link): its own entries sit in the text menu.
+    { "state": "ide://agent/session", "save": "chat" },
+    { "run": "dev.click", "input": { "selector": ".agent-assistant .md p", "right": true } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu .menu-item .menu-label", "limit": 10, "html": 80 },
+      "expect": [
+        { "html": { "$contains": ">Copy<" } },
+        { "html": { "$contains": "Copy message<" } },
+        { "html": { "$contains": "Copy message as Markdown" } },
+        { "html": { "$contains": "Attach message as context" } },
+        { "html": { "$contains": "Pin as chapter" } },
+        { "html": { "$contains": "Fork from here" } },
+        { "html": { "$contains": "Paste" } },
+        { "html": { "$contains": "Select all" } }
+      ],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // Attach message as context: a text attachment in the message box.
+    { "run": "dev.click", "input": { "selector": ".menu .menu-item:nth-of-type(4)" } },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-composer .attach-card, .agent-composer [class*='attach']",
+        "limit": 1
+      },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    // Pin as chapter: the chat has a chapter, and the menu offers to unpin it.
+    { "run": "dev.click", "input": { "selector": ".agent-assistant .md p", "right": true } },
+    { "run": "dev.click", "input": { "selector": ".menu .menu-item:nth-of-type(5)" } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "chapters": [{ "title": "Code blocks:" }] },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "agent.showChapter",
+      "input": { "chapter": "1" },
+      "expect": { "chapter": "Code blocks:" }
+    },
+    { "run": "dev.click", "input": { "selector": ".agent-assistant .md p", "right": true } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu .menu-item:nth-of-type(5) .menu-label", "html": 60 },
+      "expect": [{ "html": { "$contains": "Unpin chapter" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "dev.click", "input": { "selector": ".menu .menu-item:nth-of-type(5)" } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "chapters": { "$length": 0 } },
+      "timeoutMs": 5000
+    }
   ]
 }

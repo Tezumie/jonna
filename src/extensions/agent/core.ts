@@ -6,7 +6,7 @@
 import { alwaysPattern } from "../../core/agent/autoApprove";
 import type { ChatImage } from "../../core/agent/chatImages";
 import { memoryIndex, notesIn, noteTypes } from "../../core/agent/memory";
-import { chaptersOf, latestWrapUp, proposalsOf } from "../../core/agent/turnTools";
+import { chaptersWith, latestWrapUp, proposalsOf } from "../../core/agent/turnTools";
 import type { BuiltinExtension, ExtensionContext } from "../../core/extensions/index";
 import { agentStoreIpc } from "../../core/ipc/agent";
 import type { DisposableStore } from "../../core/lifecycle/index";
@@ -867,7 +867,7 @@ export function activateAgentCore(
             plan: s.plan.peek(),
             // The latest turn's wrap-up box, the chat's chapters and proposed tasks (D301–D303).
             wrapUp: latestWrapUp(s.items)?.wrapUp ?? null,
-            chapters: chaptersOf(s.items),
+            chapters: chaptersWith(s.items, s.pins),
             proposals: proposalsOf(s.items),
             usage: s.usage.peek(),
             totals: s.totals.peek(),

@@ -8,7 +8,7 @@ import { agentFace as faceOf } from "../../../core/agent/faces";
 import { findMentions } from "../../../core/agent/groupChat";
 import { planBeforeLastMessage } from "../../../core/agent/plan";
 import { relativeAge, spokenAge, threadRoom, threadsByMessage } from "../../../core/agent/rooms";
-import { chaptersOf, latestWrapUp } from "../../../core/agent/turnTools";
+import { chaptersWith, latestWrapUp } from "../../../core/agent/turnTools";
 import type { Json } from "../../../core/dock/index";
 import { h, morph, on, replaceChildren } from "../../../core/dom/index";
 import { Emitter } from "../../../core/events/index";
@@ -43,6 +43,7 @@ import { Composer } from "./composer";
 import { ChatDetails } from "./details";
 import { showGroupFaces } from "./groupFaces";
 import { type ItemHost, type RenderOptions, renderItem, signature, toolLabel } from "./items";
+import { menuMessage, showMessageMenu } from "./messageMenu";
 import { folderCard, permissionCard } from "./permissionCards";
 import { shotPreview } from "./shots";
 import { renderRow, rowSignature } from "./steps";
@@ -614,6 +615,7 @@ export class AgentView implements DockView, FindableView {
     );
     this.store.add(on(history, "click", () => host.run("agent.showHistory")));
     this.store.add(on(this.element, "focusin", () => host.activated(session)));
+    this.store.add(on(this.log, "contextmenu", (e) => this.onContextMenu(e as MouseEvent)));
     this.store.add(
       on(this.log, "scroll", () => {
         // Our own scrolling to the bottom (and the clamp when content shrinks) isn't the reader
@@ -995,7 +997,7 @@ export class AgentView implements DockView, FindableView {
     if (wrapUp) nodes.push(wrapUp);
     if (this.bgChip.visible && chipAt !== -2) nodes.push(this.bgChip.element);
     // The Chapters button beside the tabs comes and goes with the first chapter.
-    const chapters = chaptersOf(items).length > 0;
+    const chapters = chaptersWith(items, this.session.pins).length > 0;
     if (chapters !== this.hasChapters) {
       this.hasChapters = chapters;
       this.changed.fire();
@@ -1165,6 +1167,26 @@ export class AgentView implements DockView, FindableView {
   }
 
   /** A message's element in the conversation, as rendered now. */
+  /**
+   * Right-click on a message (D514): the text menu with this message's own entries. Anything
+   * else in the log keeps the window's text menu.
+   */
+  private onContextMenu(e: MouseEvent): void {
+    if (e.defaultPrevented || !(e.target instanceof Element)) return;
+    if (e.target.closest("input, textarea, [contenteditable='true']")) return;
+    let el: Element | null = e.target;
+    while (el && el.parentElement !== this.column) el = el.parentElement;
+    if (!(el instanceof HTMLElement)) return;
+    let id: string | undefined;
+    for (const [key, entry] of this.cache)
+      if (entry.el === el) {
+        id = key.split("|")[0];
+        break;
+      }
+    const item = menuMessage(this.session.items.find((i) => i.id === id));
+    if (item) showMessageMenu(e, el, item, this.itemHost);
+  }
+
   private messageElement(item: string): HTMLElement | null {
     for (const [key, entry] of this.cache)
       if (key.startsWith(`${item}|`) && entry.el.parentElement === this.column) return entry.el;
@@ -1384,7 +1406,7 @@ export class AgentView implements DockView, FindableView {
   actions(): TabAction[] {
     const session = this.session.id;
     const out: TabAction[] = [];
-    if (chaptersOf(this.session.items).length)
+    if (chaptersWith(this.session.items, this.session.pins).length)
       out.push({
         icon: "bookmark",
         title: "Chapters",

@@ -3,12 +3,14 @@ import { test } from "node:test";
 import type { Item } from "./conversation";
 import {
   chaptersOf,
+  chaptersWith,
   latestWrapUp,
   leadsTurn,
   parseChapter,
   parseNotify,
   parseProposal,
   parseWrapUp,
+  pinTitle,
   proposalsOf,
   statusLine,
   TASK_DISMISSED,
@@ -196,4 +198,31 @@ test("D305: notify takes one line under 200 characters", () => {
   assert.match(error(parseNotify({ message: "a\nb" })), /one line/);
   assert.match(error(parseNotify({ message: "m".repeat(205) })), /ran 205/);
   assert.match(error(parseNotify({})), /Give the message/);
+});
+
+test("D514: pinned messages are chapters among the agent's own, in the chat's order", () => {
+  const items = [
+    user("u1"),
+    said("a1", "First answer"),
+    user("u2"),
+    tool("c1", "mark_chapter", { title: "Build" }),
+    said("a2", "Second answer"),
+  ];
+  assert.deepEqual(chaptersWith(items, []), chaptersOf(items));
+  const pins = [
+    { item: "a2", title: "The fix" },
+    { item: "gone", title: "Deleted" },
+    { item: "a1", title: "The plan" },
+  ];
+  assert.deepEqual(
+    chaptersWith(items, pins).map((c) => `${c.id}:${c.title}`),
+    ["a1:The plan", "c1:Build", "a2:The fix"],
+  );
+});
+
+test("D514: a pin is named by its message's first line, without Markdown marks", () => {
+  assert.equal(pinTitle("\n## **Release** `0.1.33`\nMore text"), "Release 0.1.33");
+  assert.equal(pinTitle("- a list item"), "a list item");
+  assert.equal(pinTitle(""), "");
+  assert.ok(pinTitle("x".repeat(300)).length <= 40);
 });

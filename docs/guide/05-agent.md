@@ -779,8 +779,11 @@ button is **Stop** meanwhile. Code blocks are named, not read, and links are sai
 - **Arrange the Chats list** by dragging: a chat within its folder, a folder by its name.
   New chats still come first. Right-click a folder's name, **Sort by latest activity**, to
   go back. A dot on a chat means something of it still runs in the background.
-- Right-click a web link in an answer to open it in the built-in browser or your own, or to
+- Right-click a web link in an answer to open it in your browser or in a browser pane, or to
   copy it.
+- **Right-click a message** to copy it (as it reads, or as Markdown), attach it to your next
+  message, pin it as a chapter (the bookmark button beside the chat's tab lists chapters), or
+  fork the chat from there.
 - **Read every answer aloud** (`agent.readAloud.auto`) reads each finished answer of the chat
   in front by itself. You can also ask the agent: "read your next message aloud", "read your
   last two messages aloud".

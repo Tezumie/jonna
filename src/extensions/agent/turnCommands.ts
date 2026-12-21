@@ -1,7 +1,10 @@
 // The commands behind the turn tools' cards (D301–D303): a wrap-up box's app action, a proposed
 // task started in a new chat or dismissed, and jumping to a chapter of the chat.
+
+import { textUpload } from "../../core/agent/attachments";
 import {
-  chaptersOf,
+  chaptersWith,
+  pinTitle,
   proposalOf,
   TASK_DISMISSED,
   TASK_STARTED,
@@ -13,6 +16,7 @@ import { showMenu } from "../../ui/Menu";
 import type { WorkbenchServices } from "../../workbench/services";
 import type { AgentSession } from "./session";
 import type { SessionManager } from "./sessions";
+import { addUploads } from "./uploads";
 
 type ToolItem = Extract<AgentSession["items"][number], { type: "tool" }>;
 
@@ -139,7 +143,7 @@ export function registerTurnCommands(
     palette: false,
     run: ({ session, x, y }) => {
       const target = sessions.require(session);
-      const chapters = chaptersOf(target.items);
+      const chapters = chaptersWith(target.items, target.pins);
       if (!chapters.length) throw new Error("This chat has no chapters.");
       showMenu(
         { x: x ?? Math.round(window.innerWidth / 2), y: y ?? Math.round(window.innerHeight / 3) },
@@ -158,6 +162,57 @@ export function registerTurnCommands(
   });
 
   register({
+    id: "agent.pinChapter",
+    title: "Pin message as chapter",
+    description:
+      "Pins a message of a chat as a chapter (D514): it is listed with the agent's own chapters (agent.chaptersMenu, the bookmark button beside the chat's tab; ide://agent/session chapters) and agent.showChapter scrolls to it. `item`: the message's item id. `title`: what the chapter is called (default: the message's first line). `pinned: false` unpins (default: toggles).",
+    input: s.object({
+      session: sessionInput,
+      item: s.string().describe("The message's item id"),
+      title: s.string().optional(),
+      pinned: s.boolean().optional(),
+    }),
+    effects: ["write"],
+    agent: "hidden",
+    palette: false,
+    run: ({ session, item, title, pinned }) => {
+      const target = sessions.require(session);
+      const message = target.items.find((i) => i.id === item);
+      if (!message || (message.type !== "user" && message.type !== "assistant"))
+        throw new Error("No such message in this chat.");
+      const had = target.pins.some((p) => p.item === item);
+      const want = pinned ?? !had;
+      const rest = target.pins.filter((p) => p.item !== item);
+      const name = (title?.trim() || pinTitle(message.text) || "Pinned message").slice(0, 200);
+      target.pins = want ? [...rest, { item, title: name }].slice(-200) : rest;
+      target.bump();
+      void target.save();
+      return { pinned: want, chapters: chaptersWith(target.items, target.pins).length };
+    },
+  });
+
+  register({
+    id: "agent.attachMessage",
+    title: "Attach message as context",
+    description:
+      "Attaches a message of a chat to the chat's next message, as a text attachment in its message box (D514): to point the agent back at something said earlier. `item`: the message's item id.",
+    input: s.object({ session: sessionInput, item: s.string().describe("The message's item id") }),
+    effects: ["write"],
+    agent: "hidden",
+    palette: false,
+    run: ({ session, item }) => {
+      const target = sessions.require(session);
+      const message = target.items.find((i) => i.id === item);
+      if (!message || (message.type !== "user" && message.type !== "assistant"))
+        throw new Error("No such message in this chat.");
+      const name = message.type === "user" ? "Your message.md" : "Agent message.md";
+      const refused = addUploads(target, [textUpload(name, message.text)]);
+      if (refused.length) throw new Error(refused.join(" "));
+      return { attached: name, uploads: target.uploads.peek().length };
+    },
+  });
+
+  register({
     id: "agent.showChapter",
     title: "Go to chapter",
     description:
@@ -170,7 +225,7 @@ export function registerTurnCommands(
     agent: "hidden",
     run: async ({ session, chapter }, ctx) => {
       const target = sessions.require(session);
-      const all = chaptersOf(target.items);
+      const all = chaptersWith(target.items, target.pins);
       const wanted = chapter.trim().toLowerCase();
       const n = Number(wanted);
       const found =

@@ -69,6 +69,7 @@ export function sessionJSON(session: AgentSession): unknown {
       updated: session.updated,
       ...(session.pinned && { pinned: true }),
       ...(session.archived && { archived: true }),
+      ...(session.pins.length && { pins: session.pins }),
       // Its channel or direct message, and what the channel shows of it (D237).
       ...(session.room && { room: session.room }),
       ...(session.parent && { parent: session.parent }),
@@ -337,6 +338,7 @@ export async function loadSaved(session: AgentSession): Promise<boolean> {
         updated?: number;
         pinned?: boolean;
         archived?: boolean;
+        pins?: unknown;
         room?: string;
         parent?: unknown;
         forkOf?: unknown;
@@ -357,6 +359,18 @@ export async function loadSaved(session: AgentSession): Promise<boolean> {
     if (typeof data.meta?.updated === "number") session.updated = data.meta.updated;
     session.pinned = data.meta?.pinned === true;
     session.archived = data.meta?.archived === true;
+    session.pins = Array.isArray(data.meta?.pins)
+      ? data.meta.pins
+          .filter(
+            (p): p is { item: string; title: string } =>
+              typeof p === "object" &&
+              p !== null &&
+              typeof (p as { item?: unknown }).item === "string" &&
+              typeof (p as { title?: unknown }).title === "string",
+          )
+          .slice(0, 200)
+          .map((p) => ({ item: p.item, title: p.title }))
+      : [];
     session.room = typeof data.meta?.room === "string" ? data.meta.room : null;
     session.parent = threadParent(data.meta?.parent);
     session.forkOf = typeof data.meta?.forkOf === "string" ? data.meta.forkOf : null;

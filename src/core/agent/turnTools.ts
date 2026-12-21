@@ -255,6 +255,45 @@ export function chaptersOf(items: readonly Item[]): Chapter[] {
   return out;
 }
 
+/** A message the user pinned as a chapter (D514). */
+export interface ChapterPin {
+  /** The message's item id. */
+  item: string;
+  title: string;
+}
+
+/** What a pinned message is called: its first line, cut to a chapter title's length. */
+export function pinTitle(text: string): string {
+  const line =
+    text
+      .split("\n")
+      .map((l) =>
+        l
+          .replace(/^[#>*\-\s]+/, "")
+          .replace(/[*_`]/g, "")
+          .trim(),
+      )
+      .find(Boolean) ?? "";
+  return line.length > CHAPTER_TITLE_MAX ? `${line.slice(0, CHAPTER_TITLE_MAX - 1)}…` : line;
+}
+
+/**
+ * The conversation's chapters with the messages the user pinned as chapters among them, in
+ * the conversation's order. A pin whose message is gone is left out.
+ */
+export function chaptersWith(items: readonly Item[], pins: readonly ChapterPin[]): Chapter[] {
+  const marked = chaptersOf(items);
+  if (!pins.length) return marked;
+  const at = new Map(items.map((it, i) => [it.id, i] as const));
+  const all = [
+    ...marked,
+    ...pins
+      .filter((p) => at.has(p.item) && p.title)
+      .map((p) => ({ id: p.item, title: p.title.slice(0, CHAPTER_TITLE_MAX) })),
+  ];
+  return all.sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0));
+}
+
 /**
  * Whether a call in a turn comes before anything the user would see of it (only calls of the
  * turn's first step, no text): a chapter marked there opens the turn, so its divider goes above

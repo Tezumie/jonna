@@ -33,7 +33,8 @@
     padding-right: 2px;
     border: 1px solid var(--border-default);
     border-radius: var(--radius-sm);
-    background: var(--bg-surface-sunken);
+    /* A field on its pane's color, a shade lighter, as the side bar's inputs are (D514). */
+    background: var(--bg-input);
     cursor: text;
   }
   .browser-addressbox:focus-within {

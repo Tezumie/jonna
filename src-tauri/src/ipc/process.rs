@@ -604,6 +604,17 @@ pub async fn debug_list_processes() -> Result<crate::debug::processes::ProcessLi
     crate::debug::processes::list().await
 }
 
+/// The name of the browser that opens web links on this computer ("Firefox"), or null when the
+/// system doesn't say or it isn't one we know (D514: "Open in Firefox" in a link's menu).
+#[tauri::command]
+pub async fn debug_default_browser() -> Result<Option<String>> {
+    tauri::async_runtime::spawn_blocking(|| {
+        crate::debug::browsers::default_name().map(str::to_string)
+    })
+    .await
+    .map_err(|e| crate::error::Error::Exec(e.to_string()))
+}
+
 /// Where Chrome (`kind` "chrome") or Edge ("edge") is installed, for the browser launcher; null
 /// when neither the usual folders, Windows' App Paths nor PATH have it.
 #[tauri::command]

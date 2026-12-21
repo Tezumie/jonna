@@ -275,9 +275,92 @@ fn is_exe(path: &Path) -> bool {
     path.is_absolute() && path.is_file()
 }
 
+/// The name people call a browser, from how the system registers it as the handler of web
+/// links (Windows' ProgId, `FirefoxURL-308046B0AF4A39CB`; a Linux desktop file,
+/// `google-chrome.desktop`). None for one this list doesn't know: the menu then says "your
+/// browser" (D514).
+pub fn browser_name(id: &str) -> Option<&'static str> {
+    let id = id.to_ascii_lowercase();
+    const KNOWN: &[(&str, &str)] = &[
+        ("firefox", "Firefox"),
+        ("msedge", "Edge"),
+        ("microsoft-edge", "Edge"),
+        ("brave", "Brave"),
+        ("vivaldi", "Vivaldi"),
+        ("opera", "Opera"),
+        ("chromium", "Chromium"),
+        ("chrome", "Chrome"),
+        ("safari", "Safari"),
+    ];
+    KNOWN
+        .iter()
+        .find(|(part, _)| id.contains(part))
+        .map(|(_, name)| *name)
+}
+
+/// The browser that opens web links on this computer, by name, when the system says which one
+/// and it is one we know.
+#[cfg(windows)]
+pub fn default_name() -> Option<&'static str> {
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+    let key: PCWSTR =
+        w!("Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice");
+    let mut buf = [0u16; 256];
+    let mut size = u32::try_from(std::mem::size_of_val(&buf)).unwrap_or(0);
+    // SAFETY: the buffer and its byte size are passed together; one text value is read.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            key,
+            w!("ProgId"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    if status.is_err() {
+        return None;
+    }
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    browser_name(&String::from_utf16_lossy(&buf[..len]))
+}
+
+/// As on Windows, from the desktop's own setting (`xdg-settings`); None where that isn't there.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn default_name() -> Option<&'static str> {
+    let out = std::process::Command::new("xdg-settings")
+        .args(["get", "default-web-browser"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    browser_name(String::from_utf8_lossy(&out.stdout).trim())
+}
+
+/// macOS keeps this where only its own frameworks read it: the menu says "your browser".
+#[cfg(target_os = "macos")]
+pub fn default_name() -> Option<&'static str> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_browser_is_named_from_how_the_system_registers_it() {
+        assert_eq!(browser_name("FirefoxURL-308046B0AF4A39CB"), Some("Firefox"));
+        assert_eq!(browser_name("ChromeHTML"), Some("Chrome"));
+        assert_eq!(browser_name("MSEdgeHTM"), Some("Edge"));
+        assert_eq!(browser_name("BraveHTML"), Some("Brave"));
+        assert_eq!(browser_name("google-chrome.desktop"), Some("Chrome"));
+        assert_eq!(browser_name("chromium-browser.desktop"), Some("Chromium"));
+        assert_eq!(browser_name("microsoft-edge.desktop"), Some("Edge"));
+        assert_eq!(browser_name("AppXq0fevzme2pys62n3e0fbqa7peapykr8v"), None);
+        assert_eq!(browser_name(""), None);
+    }
 
     #[test]
     fn candidates_name_the_right_browser() {

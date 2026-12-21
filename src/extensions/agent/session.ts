@@ -24,6 +24,7 @@ import {
   type TurnTools,
 } from "../../core/agent/slash";
 import type { RuleContext } from "../../core/agent/toolRules";
+import type { ChapterPin } from "../../core/agent/turnTools";
 import { WIDGET_GUIDE_TOOL, WIDGET_TOOL } from "../../core/agent/widgets";
 import { Emitter } from "../../core/events/index";
 import { aiIpc } from "../../core/ipc/agent";
@@ -91,6 +92,8 @@ export class AgentSession {
   updated = Date.now();
   /** Pinned to the top of the Chats list (D125). */
   pinned = false;
+  /** Messages the user pinned as chapters (D514), listed with the agent's own chapters. */
+  pins: ChapterPin[] = [];
   /** Archived: out of its folder's list, under Archived in the Chats view. */
   archived = false;
   /**

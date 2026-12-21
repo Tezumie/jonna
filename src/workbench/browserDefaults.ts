@@ -7,6 +7,7 @@
 // browser's own context menu outside editable fields (we show our own menus).
 
 import { on } from "../core/dom/index";
+import { debugSocketIpc } from "../core/ipc/process";
 import { clipboardIpc } from "../core/ipc/system";
 import { chordFromEvent } from "../core/keybindings/index";
 import { type Disposable, DisposableStore } from "../core/lifecycle/index";
@@ -78,6 +79,7 @@ export function linkAddress(el: Element | null): string | null {
 
 export function suppressBrowserDefaults(target: Window = window): Disposable {
   const store = new DisposableStore();
+  askBrowserName();
   // Where the pointer last went down: a click on a page that takes no focus (text, a card)
   // leaves the keys with the document, and Ctrl+F still means that page's search field.
   let lastPressed: Element | null = null;
@@ -120,35 +122,76 @@ export function suppressBrowserDefaults(target: Window = window): Disposable {
 /** Where read-only text gets the Copy menu (D190): rendered Markdown, the agent's chat. */
 const TEXT_AREAS = ".md-document, .md, .agent-log, .nb-outputs-body, .help-doc";
 
+/** The browser that opens web links here, by name ("Firefox"), once the system has said. */
+let browserName: string | null = null;
+let browserAsked = false;
+function askBrowserName(): void {
+  if (browserAsked) return;
+  browserAsked = true;
+  void debugSocketIpc
+    .defaultBrowser()
+    .then((name) => {
+      browserName = name;
+    })
+    .catch(() => {});
+}
+
+/** The text menu in three parts, so a view can put entries of its own between them (D514). */
+export interface TextMenuParts {
+  /** A web link under the pointer: where to open it, and its address. */
+  link: MenuItem[];
+  /** Copy (the selection). */
+  copy: MenuItem[];
+  /** Paste into the chat's message box, Select all. */
+  rest: MenuItem[];
+}
+
 /**
  * Right-click on text that isn't a field: Copy (the selection), Select all, and in the agent's
- * chat Paste into its message box — what VS Code's Markdown preview and chat offer (D190).
+ * chat Paste into its message box — what VS Code's Markdown preview and chat offer (D190). On
+ * a web link (D511): where to open it, and Copy link.
  */
-function textMenu(win: Window, el: Element | null, x: number, y: number): void {
-  if (!el) return;
+export function textMenuItems(win: Window, el: Element): TextMenuParts {
   const area = el.closest(TEXT_AREAS);
   const selection = win.getSelection();
   const text = selection && !selection.isCollapsed ? selection.toString() : "";
-  // A web link under the pointer (D511): where to open it, and its address.
   const url = area && runCommand ? linkAddress(el) : null;
   const run = runCommand;
-  if (!area && !text) return;
   const agent = el.closest(".agent-view");
   const box = agent?.querySelector<HTMLTextAreaElement | HTMLInputElement>(".agent-input");
-  const items: MenuItem[] = [
+  const link: MenuItem[] =
+    url && run
+      ? [
+          {
+            // The system's own browser by name when it is one we know (D514).
+            label: browserName ? `Open in ${browserName}` : "Open in your browser",
+            icon: "external-link",
+            run: () => run("ui.openLink", { url }),
+          },
+          {
+            label: "Open in browser pane",
+            icon: "globe",
+            run: () => run("browser.open", { url, toSide: true }),
+          },
+          { label: "Copy link", icon: "link", run: () => run("ui.copyText", { text: url }) },
+        ]
+      : [];
+  const copy: MenuItem[] = [
     {
       label: "Copy",
       icon: "copy",
-      separatorBefore: !!url,
+      separatorBefore: link.length > 0,
       keybinding: /Mac/.test(navigator.platform) ? "Cmd+C" : "Ctrl+C",
       disabled: !text,
       run: () => void clipboardIpc.writeText(text).catch(() => {}),
     },
   ];
+  const rest: MenuItem[] = [];
   if (box)
-    items.push({
+    rest.push({
       label: "Paste",
       icon: "clipboard-paste",
+      separatorBefore: true,
       keybinding: /Mac/.test(navigator.platform) ? "Cmd+V" : "Ctrl+V",
       run: () =>
         void clipboardIpc.readText().then((t) => {
@@ -163,26 +206,8 @@ function textMenu(win: Window, el: Element | null, x: number, y: number): void {
           box.dispatchEvent(new Event("input", { bubbles: true }));
         }),
     });
-  if (url && run)
-    items.unshift(
-      {
-        label: "Open in the built-in browser",
-        icon: "globe",
-        run: () => run("browser.open", { url, toSide: true }),
-      },
-      {
-        label: "Open in your browser",
-        icon: "external-link",
-        run: () => run("ui.openLink", { url }),
-      },
-      {
-        label: "Copy link",
-        icon: "link",
-        run: () => run("ui.copyText", { text: url }),
-      },
-    );
   if (area)
-    items.push({
+    rest.push({
       label: "Select all",
       icon: "text-select",
       separatorBefore: true,
@@ -194,5 +219,13 @@ function textMenu(win: Window, el: Element | null, x: number, y: number): void {
         sel?.addRange(range);
       },
     });
-  showContextMenu(x, y, items);
+  return { link, copy, rest };
+}
+
+function textMenu(win: Window, el: Element | null, x: number, y: number): void {
+  if (!el) return;
+  const selection = win.getSelection();
+  if (!el.closest(TEXT_AREAS) && (!selection || selection.isCollapsed)) return;
+  const parts = textMenuItems(win, el);
+  showContextMenu(x, y, [...parts.link, ...parts.copy, ...parts.rest]);
 }
