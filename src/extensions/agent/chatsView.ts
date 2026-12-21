@@ -424,6 +424,9 @@ export class ChatsView implements ViewInstance {
     ];
     for (const { key: folder, list } of manualOrder(folders, (f) => f.key, order.folders)) {
       if (!list) {
+        // Every chat of this folder is pinned: they are in Pinned, and an empty folder under
+        // them would only say "No chats yet" (D515).
+        if (!mine.length && conversations.some((r) => r.pinned && !r.archived)) continue;
         // A fork sits under the chat it came from (D422), forks of forks under those.
         const rows = forkOrder(arranged(folder, mine)).map(({ row, depth }) =>
           this.chatRow(withThreads(row), visible.has(row.id), depth, folder),
@@ -770,6 +773,8 @@ export class ChatsView implements ViewInstance {
         depth > 0 ? "A fork of the chat above it" : "",
         // Where it stands: the agent's last wrap-up (D301).
         r.recap ?? "",
+        // Under Pinned or Archived no folder's name stands over it (D515).
+        folder === undefined ? this.whereLine() : "",
         `${who}${r.waiting ? " · needs you" : busy ? " · working" : background ? " · running in the background" : ""}`,
         r.updated ? relativeAge(r.updated) : "",
       ]
@@ -780,6 +785,12 @@ export class ChatsView implements ViewInstance {
     );
     this.wire(row, r.id, { ...r, ...(folder !== undefined && { folder }) });
     return row;
+  }
+
+  /** The open folder, as a chat's tooltip names it. */
+  private whereLine(): string {
+    const root = this.services.workspace.root.peek();
+    return root ? `In ${basename(root)} (${root})` : "Started with no folder open";
   }
 
   /** Another folder's chat: it opens here, offering its folder (agent.openChatFolder). */

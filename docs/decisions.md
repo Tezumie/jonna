@@ -107,6 +107,7 @@ unless noted.
 | · The pointer over a terminal link | D512 |
 | · The Chats list arranged by dragging; a dot for work that goes on after a turn | D513 |
 | · A message's right-click menu; the default browser by name; pinned chapters | D514 |
+| · A folder whose chats are all pinned isn't listed empty | D515 |
 
 ## Seeded from PLAN §19
 
@@ -18607,3 +18608,20 @@ browser's address field should sit on its pane's color. Buttons in the chat's de
 
 **Checked.** `turnTools` unit tests (`chaptersWith`, `pinTitle`), the Rust test of the
 name mapping, `code-colors-d510` (the menu's entries, attach, pin and unpin).
+
+## D515 — A folder whose chats are all pinned isn't listed empty
+
+**Why.** The owner pinned a project's only chat: it moved to Pinned, and the project's name
+stayed in the list with "No chats yet" under it.
+
+**Decided.**
+
+- In the Chats list, the open folder's section is left out when none of its chats are left
+  in it and at least one is in Pinned (`chatsView.ts`). Other folders already behaved so. A
+  folder with no chats at all still shows, with "No chats yet", and so does one whose chats
+  are all archived.
+- A row under Pinned or Archived has no folder name over it, so the open folder's chats say
+  where they are in the tooltip ("In name (path)"), as other folders' chats already did.
+
+**Checked.** `features-m6-23` (pin the only chat: one section, no empty line; unpin: the
+folder is back).

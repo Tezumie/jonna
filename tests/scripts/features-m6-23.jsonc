@@ -19,6 +19,23 @@
     { "run": "agent.send", "input": { "message": "hello" }, "expect": { "error": null } },
     { "run": "agent.pinSession", "expect": { "pinned": true } },
     { "run": "agent.pinSession", "expect": { "pinned": false } },
-    { "run": "agent.pinSession", "input": { "pinned": true }, "expect": { "pinned": true } }
+    { "run": "agent.pinSession", "input": { "pinned": true }, "expect": { "pinned": true } },
+    // D515: the folder's only chat is pinned, so the folder isn't listed empty under Pinned.
+    { "run": "agent.showChats" },
+    { "wait": 300 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ch-section[data-folder='pinned'] .ch-row" },
+      "expect": { "$length": 1 }
+    },
+    { "run": "dev.inspectDom", "input": { "selector": ".ch-section" }, "expect": { "$length": 1 } },
+    { "run": "dev.inspectDom", "input": { "selector": ".ch-empty" }, "expect": { "$length": 0 } },
+    { "run": "agent.pinSession", "input": { "pinned": false }, "expect": { "pinned": false } },
+    { "wait": 300 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ch-section:not([data-folder='pinned']) .ch-row" },
+      "expect": { "$length": 1 }
+    }
   ]
 }

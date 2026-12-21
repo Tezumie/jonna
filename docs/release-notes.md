@@ -10,6 +10,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - A link's menu names your browser (**Open in Firefox**), and the built-in one is **Open in
   browser pane**.
 - The browser tab's address field sits on its pane's color.
+- A folder whose chats are all pinned is no longer listed empty; a pinned chat's tooltip
+  says which folder it is in.
 
 ## 0.1.33
 

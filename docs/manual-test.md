@@ -5144,3 +5144,9 @@ In an installed release with a newer version out:
    then Open in browser pane, Copy link.
 3. The browser tab's address field is a shade lighter than its pane, not darker.
 4. Hover Compact session in a chat's details: the fill changes, no outline.
+
+## D515 — Pinned chats and their folder
+
+1. Pin a folder's only chat: it is under Pinned and the folder's name is gone from the list.
+   Unpin it: the folder is back with the chat.
+2. Hover a pinned chat: the tooltip says which folder it is in.
