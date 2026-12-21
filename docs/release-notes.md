@@ -9,7 +9,9 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   your next message, pin it as a chapter, or fork from there.
 - A link's menu names your browser (**Open in Firefox**), and the built-in one is **Open in
   browser pane**.
-- The browser tab's address field sits on its pane's color.
+- The browser tab's address field has the lighter fill the other inputs have, and the
+  message box in a chat stands out a little more from the conversation.
+- Buttons in a chat's details (Compact session) change their fill on hover, with no outline.
 - A folder whose chats are all pinned is no longer listed empty; a pinned chat's tooltip
   says which folder it is in.
 
