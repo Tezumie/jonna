@@ -72,6 +72,8 @@ export interface AgentViewHost {
   prepareVoice(): Promise<boolean>;
   /** The answer being read aloud (`<session>:<item>`), or null (D502). */
   readonly reading: ReadonlySignal<string | null>;
+  /** That reading has no sound yet (D505). */
+  readonly readingPreparing: ReadonlySignal<boolean>;
   /** The chat's external agent when its program isn't installed (reactive, D190), else null. */
   missingAgent(
     session: AgentSession,
@@ -200,6 +202,7 @@ export class AgentView implements DockView, FindableView {
         const key = host.reading.peek();
         return key?.startsWith(`${session.id}:`) ? key.slice(session.id.length + 1) : null;
       },
+      readingPreparing: () => host.readingPreparing.peek(),
       idle: () => session.status.peek() === "idle",
       lastItemId: () => session.items[session.items.length - 1]?.id,
       canRetry: () => {
@@ -271,6 +274,7 @@ export class AgentView implements DockView, FindableView {
     this.store.add(
       effect(() => {
         host.reading.value;
+        host.readingPreparing.value;
         host.setting("agent.readAloud.enabled");
         this.schedule();
         return undefined;

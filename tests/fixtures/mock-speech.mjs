@@ -106,7 +106,7 @@ const asked = { speech: [], transcription: null };
 /**
  * A speech service (D502, read-aloud-d502): POST /speech/v1/audio/speech answers with a tone
  * (thirty seconds, or a fifth of one when the text says "quick"; an error for the voice
- * "broken"), POST /speech/v1/audio/transcriptions with the model and the hint it was sent.
+ * "broken", four seconds late for the voice "slow"), POST /speech/v1/audio/transcriptions with the model and the hint it was sent.
  */
 function speechService(req, res, body) {
   const json = (status, value) => {
@@ -121,8 +121,14 @@ function speechService(req, res, body) {
     if (request.voice === "broken")
       return json(400, { error: { message: "no such voice: broken" } });
     const wav = tone(/quick/.test(request.input) ? 0.2 : 30);
-    res.writeHead(200, { "content-type": "audio/wav", "content-length": wav.length });
-    res.end(wav);
+    // The voice "slow" takes a moment, as a model that is still loading (D505).
+    setTimeout(
+      () => {
+        res.writeHead(200, { "content-type": "audio/wav", "content-length": wav.length });
+        res.end(wav);
+      },
+      request.voice === "slow" ? 4000 : 0,
+    );
     return true;
   }
   if (req.url === "/speech/v1/audio/transcriptions") {

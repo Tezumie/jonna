@@ -177,6 +177,18 @@ export function speechChunks(text: string, max: number): string[] {
 }
 
 /**
+ * The text in pieces for a voice that takes a moment per request (D505): a short first piece,
+ * a sentence or two of at most `first` characters, so speaking starts soon; the rest in pieces
+ * of at most `rest`, made while the first ones play.
+ */
+export function speechPieces(text: string, first: number, rest: number): string[] {
+  const small = speechChunks(text, first);
+  const head = small[0];
+  if (head === undefined) return [];
+  return [head, ...speechChunks(small.slice(1).join(" "), rest)];
+}
+
+/**
  * A command line with `{file}` replaced by the quoted path (appended when the template has no
  * `{file}`), for the shell commands run in (PowerShell on Windows, sh elsewhere).
  */

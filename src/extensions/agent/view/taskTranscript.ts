@@ -96,6 +96,7 @@ export class TaskTranscript implements Disposable {
       // A run's transcript has no answers of its own to read aloud.
       readAloud: () => false,
       reading: () => null,
+      readingPreparing: () => false,
       rerender: this.rerender,
       editing: null,
       answers: new Map(),

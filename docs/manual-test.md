@@ -5072,3 +5072,16 @@ In an installed release with a newer version out:
    earlier turn.
 3. Press ×: the card goes, and the Background tasks view lists nothing finished.
 4. While a background task runs, the card is the last row and has no ×.
+
+## D505 — Read aloud starts sooner
+
+1. With a speech service as the read-aloud provider, press the speaker under a long answer:
+   it starts within about the time a short answer takes, and reads on without gaps.
+2. With a local voice server's start command in **Voice server to keep running** and its
+   provider chosen: the first reading waits while the server loads, later ones start at once.
+3. Clear that setting: the server's process ends. Close the window with it set: it ends too.
+4. A start command that fails: the reading's error shows what the program printed.
+5. Press the speaker with a service or kept server as the voice: until the sound starts a
+   line runs around Stop.
+6. Turn on **Read every answer aloud** and send a message: the answer is read when finished.
+   Turn it off; ask the agent to read its next message aloud, then its last two.

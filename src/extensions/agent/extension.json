@@ -1528,6 +1528,15 @@
         "section": "Read aloud",
         "title": "Read aloud"
       },
+      "agent.readAloud.auto": {
+        "type": "boolean",
+        "default": false,
+        "scope": "user",
+        "description": "Read every answer aloud when it is finished, in the chat you have in front. Stop under the answer ends a reading.",
+        "order": 51.05,
+        "section": "Read aloud",
+        "title": "Read every answer aloud"
+      },
       "agent.readAloud.provider": {
         "type": "string",
         "default": "",
@@ -1594,6 +1603,15 @@
         "order": 51.7,
         "section": "Read aloud",
         "title": "Program that speaks"
+      },
+      "agent.readAloud.server": {
+        "type": "string",
+        "default": "",
+        "scope": "user",
+        "description": "A voice server on this computer to keep running, for a provider above that it serves: the command that starts it (for example a script that loads a voice model and answers /v1/audio/speech). It starts the first time something is read aloud and stays up until the window closes, so the model is loaded once, not for every answer; the first reading waits for it (up to 90 seconds). Empty: you start such a server yourself, or use a service.",
+        "order": 51.8,
+        "section": "Read aloud",
+        "title": "Voice server to keep running"
       },
       "agent.rules.disabled": {
         "type": "array",

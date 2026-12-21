@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyReplacements, commandWithFile, speakRoute, speechChunks, speechText } from "./speak";
+import {
+  applyReplacements,
+  commandWithFile,
+  speakRoute,
+  speechChunks,
+  speechPieces,
+  speechText,
+} from "./speak";
 
 const providers = [
   { id: "openai", kind: "openai", baseUrl: "https://api.openai.com/v1" },
@@ -122,4 +129,20 @@ test("dictation: replacements are whole words, case ignored, longest first", () 
   );
   assert.equal(applyReplacements("as is", null), "as is");
   assert.equal(applyReplacements("costs a.b", { "a.b": "$1" }), "costs $1");
+});
+
+test("read aloud: the first piece is short, so speaking starts soon; the rest is larger", () => {
+  const text = `Here is the short answer. ${"Then the long explanation goes on for a while. ".repeat(12).trim()}`;
+  const pieces = speechPieces(text, 120, 400);
+  // As many whole sentences as fit in the first 120 characters.
+  assert.equal(
+    pieces[0],
+    "Here is the short answer. Then the long explanation goes on for a while. Then the long explanation goes on for a while.",
+  );
+  assert.ok(pieces.length >= 3);
+  for (const p of pieces.slice(1, -1))
+    assert.ok(p.length <= 400 && p.length > 120, String(p.length));
+  assert.equal(pieces.join(" "), text);
+  assert.deepEqual(speechPieces("Just this.", 120, 400), ["Just this."]);
+  assert.deepEqual(speechPieces("", 120, 400), []);
 });

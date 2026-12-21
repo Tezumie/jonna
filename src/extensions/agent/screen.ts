@@ -182,6 +182,7 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
       transcribe: (recording) => dictation.transcribe(recording),
       prepareVoice: () => dictation.prepare(),
       reading: readAloud.reading,
+      readingPreparing: readAloud.preparing,
       missingAgent: (s) => {
         const model = s.model.value;
         if (!model?.startsWith("acp/")) return null;

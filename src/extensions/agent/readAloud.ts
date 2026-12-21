@@ -4,7 +4,13 @@
 // or Kokoro / Piper and others run on this computer), or "command" for a program of the
 // person's own that gets the text on its standard input. Commands: agent.readAloud,
 // agent.readAloud.stop, agent.readAloud.voices. State: ide://agent/readAloud.
-import { type SpeakRoute, speakRoute, speechChunks, speechText } from "../../core/agent/speak";
+import {
+  type SpeakRoute,
+  speakRoute,
+  speechChunks,
+  speechPieces,
+  speechText,
+} from "../../core/agent/speak";
 import { aiIpc, scratchIpc } from "../../core/ipc/agent";
 import { execIpc } from "../../core/ipc/process";
 import type { DisposableStore } from "../../core/lifecycle/index";
@@ -16,8 +22,14 @@ import type { SessionManager } from "./sessions";
 
 /** One utterance of a system voice: engines stumble on long ones. */
 const SYSTEM_PIECE = 240;
-/** One request to a service: short enough to start soon, long enough to sound whole. */
-const SERVICE_PIECE = 900;
+/** A service's first request: a sentence or two, so speaking starts soon (D505). */
+const SERVICE_FIRST = 120;
+/** Its later requests, made while earlier ones play: long enough to sound whole. */
+const SERVICE_PIECE = 400;
+/** How many pieces are made ahead of the one playing. */
+const AHEAD = 2;
+/** How long a voice server just started may take to answer (loading its model). */
+const SERVER_START_MS = 90_000;
 /** A program of one's own may read a long answer; then it is stopped. */
 const COMMAND_TIMEOUT_MS = 20 * 60_000;
 
@@ -26,6 +38,8 @@ type Provider = ReturnType<ProviderRegistry["providers"]>[number];
 export interface ReadAloud {
   /** What is being read: `<session>:<item>`, "text" for other text, or null. */
   readonly reading: ReadonlySignal<string | null>;
+  /** The reading is asked for and no sound has started yet (D505): its button shows it. */
+  readonly preparing: ReadonlySignal<boolean>;
 }
 
 /** The key of an answer being read. */
@@ -94,6 +108,7 @@ export function registerReadAloud(
 ): ReadAloud {
   const { dispatcher, settings, notifications, state, workspace } = services;
   const reading = signal<string | null>(null);
+  const preparing = signal(false);
   /** Each start gets a number: a piece that finishes after a stop or a new start does nothing. */
   let turn = 0;
   let stopCurrent: (() => void) | null = null;
@@ -118,6 +133,7 @@ export function registerReadAloud(
     const end = stopCurrent;
     stopCurrent = null;
     end?.();
+    preparing.value = false;
     reading.value = null;
     return was;
   };
@@ -127,6 +143,7 @@ export function registerReadAloud(
   const finish = (mine: number, error?: unknown) => {
     if (mine !== turn) return;
     stopCurrent = null;
+    preparing.value = false;
     reading.value = null;
     if (error === undefined) return;
     const message = error instanceof Error ? error.message : String(error);
@@ -192,6 +209,56 @@ export function registerReadAloud(
     return voice ? `this computer (${voice.name})` : "this computer";
   };
 
+  /**
+   * The voice server the person names (agent.readAloud.server, D505): a program the IDE starts
+   * the first time something is read and keeps running, so its model is loaded once and not
+   * for every answer. It ends with the window, or when its setting changes.
+   */
+  const server: { id: string | null; command: string; output: string; exit: string | null } = {
+    id: null,
+    command: "",
+    output: "",
+    exit: null,
+  };
+  let serverSeq = 0;
+  const stopServer = () => {
+    const id = server.id;
+    server.id = null;
+    if (id) void execIpc.cancel(id).catch(() => {});
+  };
+  sub.add({ dispose: stopServer });
+  const ensureServer = async (): Promise<void> => {
+    const command = text("agent.readAloud.server").trim();
+    if (!command) {
+      stopServer();
+      return;
+    }
+    if (server.id && server.command === command) return;
+    stopServer();
+    const id = `read-aloud-server-${++serverSeq}`;
+    const cwd = workspace.root.peek() ?? (await scratchIpc.dir("speech"));
+    server.id = id;
+    server.command = command;
+    server.output = "";
+    server.exit = null;
+    void execIpc
+      .run(id, command, { cwd, timeoutMs: 7 * 24 * 3_600_000 }, (chunk) => {
+        server.output = (server.output + chunk).slice(-2000);
+      })
+      .then(
+        (result) => {
+          if (server.id !== id) return;
+          server.id = null;
+          server.exit = result.cancelled ? "stopped" : `ended with code ${result.exitCode}`;
+        },
+        (err) => {
+          if (server.id !== id) return;
+          server.id = null;
+          server.exit = err instanceof Error ? err.message : String(err);
+        },
+      );
+  };
+
   const speakService = async (
     pieces: string[],
     r: Extract<SpeakRoute<Provider>, { kind: "provider" }>,
@@ -216,30 +283,43 @@ export function registerReadAloud(
         `Read aloud (${r.provider.name}, ${r.model}) failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     const audio = new Audio();
-    const urls: string[] = [];
+    /** Each piece's audio, asked for up to AHEAD pieces before it is needed. */
+    const made = new Map<number, Promise<string>>();
+    const make = (index: number): Promise<string> | null => {
+      const piece = pieces[index];
+      if (piece === undefined) return null;
+      let asked = made.get(index);
+      if (!asked) {
+        asked = fetchPiece(piece);
+        // Looked at when its turn comes; until then a failure is nobody's.
+        asked.catch(() => {});
+        made.set(index, asked);
+      }
+      return asked;
+    };
     stopCurrent = () => {
       audio.pause();
       audio.removeAttribute("src");
-      for (const url of urls) URL.revokeObjectURL(url);
+      for (const asked of made.values())
+        void asked.then(
+          (url) => URL.revokeObjectURL(url),
+          () => {},
+        );
     };
-    let next: Promise<string> | null = null;
+    let playing = 0;
     const play = async (index: number, url: string): Promise<void> => {
-      if (mine !== turn) {
-        URL.revokeObjectURL(url);
-        return;
-      }
-      urls.push(url);
-      const following = pieces[index + 1];
-      // The next piece is fetched while this one plays: no gap between them.
-      next = following === undefined ? null : fetchPiece(following);
-      next?.catch(() => {});
+      if (mine !== turn) return;
+      playing = index;
+      // The next pieces are made while this one plays: no gap between them.
+      for (let ahead = 1; ahead <= AHEAD; ahead++) make(index + ahead);
       audio.src = url;
       audio.volume = volume();
       await audio.play();
     };
     audio.onended = () => {
-      const index = urls.length;
       if (mine !== turn) return;
+      const index = playing + 1;
+      const next = make(index);
       if (!next) {
         stopCurrent?.();
         finish(mine);
@@ -258,7 +338,26 @@ export function registerReadAloud(
       finish(mine, failed("the audio couldn't be played"));
     };
     try {
-      await play(0, await fetchPiece(pieces[0] ?? ""));
+      await ensureServer();
+      // A server just started is still loading its model: asked again until it answers.
+      const until = Date.now() + SERVER_START_MS;
+      for (;;) {
+        try {
+          const first = fetchPiece(pieces[0] ?? "");
+          made.set(0, first);
+          await play(0, await first);
+          break;
+        } catch (err) {
+          const refused = /can't connect/i.test(err instanceof Error ? err.message : String(err));
+          if (mine !== turn) return "";
+          if (!refused || !text("agent.readAloud.server").trim() || Date.now() > until) throw err;
+          if (!server.id)
+            throw new Error(
+              `the voice server ${server.exit ?? "isn't running"}${server.output.trim() ? `: ${server.output.trim().slice(-400)}` : ""}`,
+            );
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+      }
     } catch (err) {
       throw failed(err);
     }
@@ -317,6 +416,8 @@ export function registerReadAloud(
     const r = route();
     if (r.kind === "setup") throw new Error(`Read aloud isn't set up: ${r.why}`);
     const mine = ++turn;
+    // A program of the person's own makes its sound itself: when it starts isn't known.
+    preparing.value = r.kind !== "command";
     reading.value = key;
     last = { engine: r.kind };
     try {
@@ -324,21 +425,69 @@ export function registerReadAloud(
         r.kind === "system"
           ? await speakSystem(speechChunks(said, SYSTEM_PIECE), r.voice, mine)
           : r.kind === "provider"
-            ? await speakService(speechChunks(said, SERVICE_PIECE), r, mine)
+            ? await speakService(speechPieces(said, SERVICE_FIRST, SERVICE_PIECE), r, mine)
             : await speakCommand(said, r.command, mine);
       last = { engine };
+      if (mine === turn) preparing.value = false;
       return { engine, characters: said.length };
     } catch (err) {
       if (mine === turn) {
         const end = stopCurrent;
         stopCurrent = null;
         end?.();
+        preparing.value = false;
         reading.value = null;
       }
       last = { engine: r.kind, error: err instanceof Error ? err.message : String(err) };
       throw err;
     }
   };
+
+  /**
+   * Answers read without a press (D505): every finished answer of the chat in front
+   * (agent.readAloud.auto), or a chat's next one, once (agent.readAloud.next).
+   */
+  const once = new Set<string>();
+  const statuses = new Map<string, string>();
+  const readFinished = (chat: ReturnType<SessionManager["require"]>) => {
+    const asked = once.delete(chat.id);
+    if (settings.peek<boolean>("agent.readAloud.enabled") === false) return;
+    const auto =
+      settings.peek<boolean>("agent.readAloud.auto") === true && sessions.active.peek() === chat.id;
+    if (!asked && !auto) return;
+    // The answer of the turn that just ended: nothing older is read again.
+    const from = chat.items.findLastIndex((i) => i.type === "user");
+    const answer = chat.items.findLast(
+      (i, index) => index > from && i.type === "assistant" && i.text.trim().length > 0,
+    );
+    if (answer?.type !== "assistant") return;
+    void speak(answer.text, readingKey(chat.id, answer.id)).catch((err) =>
+      notifications.show("error", err instanceof Error ? err.message : String(err), {
+        title: "Read aloud",
+      }),
+    );
+  };
+  sub.add(
+    effect(() => {
+      // A chat opened later is watched too: the count changes with each one.
+      sessions.members.value;
+      sessions.listVersion.value;
+      const open = sessions.all();
+      for (const chat of open) {
+        const now = chat.status.value;
+        const before = statuses.get(chat.id);
+        statuses.set(chat.id, now);
+        if (before !== undefined && before !== "idle" && now === "idle")
+          untracked(() => readFinished(chat));
+      }
+      for (const id of [...statuses.keys()])
+        if (!open.some((chat) => chat.id === id)) {
+          statuses.delete(id);
+          once.delete(id);
+        }
+      return undefined;
+    }),
+  );
 
   const sessionInput = s.string().describe("Session id (default: the active session)").optional();
   sub.add(
@@ -347,24 +496,64 @@ export function registerReadAloud(
       title: "Read the answer aloud",
       category: "Agent",
       description:
-        "Reads text aloud: `text` (Markdown is fine; code blocks are named, not read), or an answer of a chat (`item`, by default the chat's latest answer). Uses what Settings > Read aloud names: this computer's own voices by default (agent.readAloud.voice picks one, agent.readAloud.voices lists them), a speech service (agent.readAloud.provider = a provider id with an OpenAI-compatible /audio/speech, plus agent.readAloud.model and agent.readAloud.voice), or a program of the person's own (provider \"command\", agent.readAloud.command; the text arrives on its standard input). Returns once speaking has started; anything already being read stops. ide://agent/readAloud says what would be used and what is being read.",
+        "Reads text aloud: `text` (Markdown is fine; code blocks are named, not read), or an answer of a chat (`item`, by default the chat's latest answer). Uses what Settings > Read aloud names: this computer's own voices by default (agent.readAloud.voice picks one, agent.readAloud.voices lists them), a speech service (agent.readAloud.provider = a provider id with an OpenAI-compatible /audio/speech, plus agent.readAloud.model and agent.readAloud.voice), or a program of the person's own (provider \"command\", agent.readAloud.command; the text arrives on its standard input). `last: 2` reads the chat's last two answers, oldest first. To have a chat's next finished answer read by itself use agent.readAloud.next, and for every answer the setting agent.readAloud.auto. Returns once speaking has started; anything already being read stops. ide://agent/readAloud says what would be used and what is being read.",
       input: s.object({
         text: s.string().describe("Text to read instead of an answer").optional(),
         session: sessionInput,
         item: s.string().describe("The answer's item id (default: the latest answer)").optional(),
+        last: s
+          .number()
+          .describe("Read this many of the chat's latest answers, oldest first (1 to 20)")
+          .optional(),
       }),
       effects: ["network", "exec"],
-      run: async ({ text: given, session, item }) => {
+      run: async ({ text: given, session, item, last: count }) => {
         if (settings.peek<boolean>("agent.readAloud.enabled") === false)
           throw new Error("Read aloud is off (the setting agent.readAloud.enabled).");
         if (given !== undefined) return speak(given, "text");
         const chat = sessions.require(session);
+        if (count !== undefined && item === undefined) {
+          const answers = chat.items
+            .filter((i) => i.type === "assistant" && i.text.trim().length > 0)
+            .slice(-Math.min(20, Math.max(1, Math.floor(count))));
+          const newest = answers[answers.length - 1];
+          if (!newest) throw new Error("There is no answer to read in that chat.");
+          return {
+            ...(await speak(
+              answers.map((i) => (i.type === "assistant" ? i.text : "")).join("\n\n"),
+              readingKey(chat.id, newest.id),
+            )),
+            items: answers.map((i) => i.id),
+          };
+        }
         const answer = item
           ? chat.items.find((i) => i.id === item)
           : chat.items.findLast((i) => i.type === "assistant" && i.text.trim().length > 0);
         if (answer?.type !== "assistant" || !answer.text.trim())
           throw new Error("There is no answer to read in that chat.");
         return { ...(await speak(answer.text, readingKey(chat.id, answer.id))), item: answer.id };
+      },
+    }),
+  );
+  sub.add(
+    dispatcher.register({
+      id: "agent.readAloud.next",
+      title: "Read the next answer aloud",
+      category: "Agent",
+      description:
+        "Has a chat's next finished answer read aloud by itself, once: call it during a turn and that turn's final answer is read when it ends (`off: true` takes it back). For every answer of the chat in front, set agent.readAloud.auto instead. Answers already there are read with agent.readAloud.",
+      input: s.object({
+        session: sessionInput,
+        off: s.boolean().describe("Don't read the next answer after all").optional(),
+      }),
+      effects: ["write"],
+      run: ({ session, off }) => {
+        if (settings.peek<boolean>("agent.readAloud.enabled") === false)
+          throw new Error("Read aloud is off (the setting agent.readAloud.enabled).");
+        const chat = sessions.require(session);
+        if (off) once.delete(chat.id);
+        else once.add(chat.id);
+        return { session: chat.id, next: !off };
       },
     }),
   );
@@ -421,6 +610,16 @@ export function registerReadAloud(
           speed: speed(),
           volume: volume(),
           reading: now === null ? null : now === "text" ? { text: true } : { session, item },
+          ...(now !== null && { preparing: preparing.peek() }),
+          auto: settings.peek<boolean>("agent.readAloud.auto") === true,
+          next: [...once],
+          ...(text("agent.readAloud.server").trim() && {
+            server: {
+              running: server.id !== null,
+              ...(server.exit && { ended: server.exit }),
+              ...(server.output.trim() && { output: server.output.trim().slice(-600) }),
+            },
+          }),
           ...(last && { last }),
         };
       },
@@ -431,12 +630,15 @@ export function registerReadAloud(
     effect(() => {
       for (const key of ["enabled", "provider", "model", "voice", "command", "speed", "volume"])
         settings.get<unknown>(`agent.readAloud.${key}`);
+      const serverCommand = (settings.get<string>("agent.readAloud.server") ?? "").trim();
       untracked(() => {
         if (reading.peek() !== null) stop();
+        // Another program, or none: the one running was the old setting's.
+        if (server.id && server.command !== serverCommand) stopServer();
       });
       return undefined;
     }),
   );
 
-  return { reading };
+  return { reading, preparing };
 }

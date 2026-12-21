@@ -1,0 +1,174 @@
+// D505: reading starts soon. A service is first sent a sentence or two, and the rest in larger
+// pieces made while the first ones play; a voice server the person names is started by the
+// IDE at the first reading (which waits for it to come up) and kept running for the next.
+// Answers read without a press: a chat's next one, the last two, every one.
+{
+  "name": "read-aloud-fast-d505",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "workspace.setTrust", "input": { "trusted": true }, "expect": { "state": "trusted" } },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.providers",
+        "value": [
+          {
+            "id": "voices",
+            "name": "Voices",
+            "kind": "openai",
+            "baseUrl": "http://127.0.0.1:11999/speech/v1"
+          },
+          { "id": "mine", "name": "Mine", "kind": "openai", "baseUrl": "http://127.0.0.1:11994/v1" }
+        ]
+      }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "layout.focusAgent" },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.provider", "value": "voices" } },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.model", "value": "mock-tts" } },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.voice", "value": "amy" } },
+    // Three pieces: a short first one (80 characters), then two made ahead while it plays.
+    {
+      "run": "agent.readAloud",
+      "input": {
+        "text": "Here is the short answer.\n\nThen the long explanation goes on for a while, and on. Then the long explanation goes on for a while, and on. Then the long explanation goes on for a while, and on. Then the long explanation goes on for a while, and on. Then the long explanation goes on for a while, and on. Then the long explanation goes on for a while, and on. Then the long explanation goes on for a while, and on. Then the long explanation goes on for a while, and on. Then the long explanation goes on for a while, and on. Then the long explanation goes on for a while, and on."
+      },
+      "expect": { "engine": { "$contains": "mock-tts" } },
+      "timeoutMs": 20000
+    },
+    { "state": "ide://agent/readAloud", "expect": { "preparing": false } },
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "node ../setup/speech-stub.mjs asked", "timeoutMs": 20000 },
+      "expect": { "output": { "$contains": "sizes: 80 384 109" } },
+      "print": true,
+      "timeoutMs": 30000
+    },
+    { "run": "agent.readAloud.stop", "expect": { "stopped": true } },
+
+    // ---- Answers read without a press ----
+    {
+      "run": "agent.send",
+      "input": { "message": "cli e2e: markdown", "wait": true },
+      "expect": { "answer": { "$contains": "Title" } },
+      "timeoutMs": 60000
+    },
+    { "state": "ide://agent/readAloud", "expect": { "reading": null, "auto": false } },
+    // The next answer, once.
+    { "run": "agent.readAloud.next", "input": {}, "expect": { "next": true } },
+    {
+      "run": "agent.send",
+      "input": { "message": "cli e2e: markdown", "wait": true },
+      "expect": { "answer": { "$contains": "Title" } },
+      "timeoutMs": 60000
+    },
+    {
+      "state": "ide://agent/readAloud",
+      "expect": { "reading": { "item": { "$exists": true } }, "next": { "$length": 0 } },
+      "timeoutMs": 8000
+    },
+    // The speaker under that answer is Stop.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Stop reading\"]" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    { "run": "agent.readAloud.stop", "expect": { "stopped": true } },
+    // A voice that takes a moment: until its sound starts, Stop says it is getting ready.
+    { "run": "settings.set", "input": { "key": "agent.readAloud.voice", "value": "slow" } },
+    { "run": "agent.readAloud.next", "input": {}, "expect": { "next": true } },
+    {
+      "run": "agent.send",
+      "input": { "message": "cli e2e: markdown", "wait": true },
+      "expect": { "answer": { "$contains": "Title" } },
+      "timeoutMs": 60000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Stop reading\"].is-preparing" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 3000
+    },
+    { "state": "ide://agent/readAloud", "expect": { "preparing": true } },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Stop reading\"]:not(.is-preparing)" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 8000
+    },
+    { "run": "agent.readAloud.stop", "expect": { "stopped": true } },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.voice", "value": "amy" } },
+    // The last two answers, in one reading.
+    {
+      "run": "agent.readAloud",
+      "input": { "last": 2 },
+      "expect": { "items": { "$length": 2 } },
+      "timeoutMs": 20000
+    },
+    { "run": "agent.readAloud.stop", "expect": { "stopped": true } },
+    // Every answer.
+    { "run": "settings.set", "input": { "key": "agent.readAloud.auto", "value": true } },
+    {
+      "run": "agent.send",
+      "input": { "message": "cli e2e: markdown", "wait": true },
+      "expect": { "answer": { "$contains": "Title" } },
+      "timeoutMs": 60000
+    },
+    {
+      "state": "ide://agent/readAloud",
+      "expect": { "reading": { "item": { "$exists": true } }, "auto": true },
+      "timeoutMs": 8000
+    },
+    { "run": "settings.set", "input": { "key": "agent.readAloud.auto", "value": false } },
+    { "run": "agent.readAloud.stop" },
+
+    // ---- A voice server the IDE starts and keeps running ----
+    { "run": "settings.set", "input": { "key": "agent.readAloud.provider", "value": "mine" } },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.readAloud.server",
+        "value": "node ../setup/speech-stub.mjs serve 11994"
+      }
+    },
+    { "state": "ide://agent/readAloud", "expect": { "server": { "running": false } } },
+    // The first reading starts it and waits until it answers.
+    {
+      "run": "agent.readAloud",
+      "input": { "text": "Hello." },
+      "expect": { "engine": { "$contains": "Mine" } },
+      "timeoutMs": 30000
+    },
+    {
+      "state": "ide://agent/readAloud",
+      "expect": { "server": { "running": true, "output": { "$contains": "voice server ready" } } },
+      "print": true
+    },
+    { "state": "ide://agent/readAloud", "expect": { "reading": null }, "timeoutMs": 8000 },
+    // The next one finds it running.
+    {
+      "run": "agent.readAloud",
+      "input": { "text": "Again." },
+      "expect": { "engine": { "$contains": "Mine" } },
+      "timeoutMs": 10000
+    },
+    // Its setting cleared: it is stopped.
+    { "run": "settings.set", "input": { "key": "agent.readAloud.server", "value": "" } },
+    { "wait": 1500 },
+    {
+      "run": "agent.readAloud",
+      "input": { "text": "Gone." },
+      "expectError": "can't connect",
+      "timeoutMs": 20000
+    }
+  ]
+}

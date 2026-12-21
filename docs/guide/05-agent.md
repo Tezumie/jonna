@@ -768,13 +768,22 @@ button is **Stop** meanwhile. Code blocks are named, not read, and links are sai
   `agent.readAloud.provider`. Any server with an OpenAI-compatible `/audio/speech` works:
   OpenAI with its key, or one you run yourself (Kokoro, Piper and others behind such an
   endpoint), added as a provider. Set its model and voice below; OpenAI needs neither.
+  A model on your computer answers fastest when its server stays up: put the command that
+  starts it in `agent.readAloud.server` and the IDE starts it the first time something is
+  read, then keeps it running until the window closes. The first reading waits while it
+  loads; the next ones start at once.
 - **A program of your own:** set the provider to `command` and `agent.readAloud.command` to a
   program that takes the text on its standard input and plays it. **Stop** ends it.
+- **Read every answer aloud** (`agent.readAloud.auto`) reads each finished answer of the chat
+  in front by itself. You can also ask the agent: "read your next message aloud", "read your
+  last two messages aloud".
+- While a voice is getting ready, a line runs around the Stop button until the sound starts.
 - You can ask the agent to set a voice up for you, or to read something aloud.
 
 | Setting | Default | Description |
 |---|---|---|
 | `agent.readAloud.enabled` | `true` | Show the speaker under answers. |
+| `agent.readAloud.auto` | `false` | Read every finished answer of the chat in front aloud. |
 | `agent.readAloud.provider` | `""` | What speaks. Empty or `system`: this computer's voices. A provider's id: its `/audio/speech`. `command`: your program. |
 | `agent.readAloud.voice` | `""` | The voice: a system voice's name (or a part), or the service's voice. |
 | `agent.readAloud.model` | `""` | The service's text-to-speech model. Empty: gpt-4o-mini-tts on OpenAI. |
@@ -782,6 +791,7 @@ button is **Stop** meanwhile. Code blocks are named, not read, and links are sai
 | `agent.readAloud.volume` | `1` | How loud, 0 to 1. |
 | `agent.readAloud.instructions` | `""` | How to say it, for models that take directions. |
 | `agent.readAloud.command` | `""` | With the provider `command`: the program that speaks. |
+| `agent.readAloud.server` | `""` | The command that starts a voice server on this computer, for the provider above; started on first use and kept running. |
 
 ## Commit messages and other AI features
 

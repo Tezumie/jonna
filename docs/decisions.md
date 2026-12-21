@@ -98,6 +98,7 @@ unless noted.
 | · Read aloud under answers (system voices, a service, a program); dictation's own program, hint and replacements | D502 |
 | · A new chat starts in the middle: the greeting and a taller box, which travels down on the first message | D503 |
 | · The background tasks' card stays with its turn once finished, and can be dismissed | D504 |
+| · Read aloud starts sooner: a short first piece, pieces made ahead, a voice server kept running | D505 |
 
 ## Seeded from PLAN §19
 
@@ -18349,3 +18350,50 @@ long after its tasks had finished it still sat above the message box, under ever
 
 **Checked.** `bgchip-d504` (last row when finished, above the next message after it,
 Dismiss clears), `chat-start-d503` with a typed message, the background-task scripts.
+
+## D505 — Read aloud starts sooner
+
+**Seen.** A voice model set up as a program (`agent.readAloud.command`) took seconds before
+the first word of every answer: the program starts and loads its model each time. A service
+was also asked for 900 characters before anything played.
+
+**What others do** (speech services' own guidance and voice apps): send the first sentence
+alone so audio starts at once, make the following pieces while the first plays, and keep the
+model loaded between readings.
+
+**Decided.**
+
+- **A short first piece** (`speechPieces` in `core/agent/speak.ts`): a service is first sent
+  as many whole sentences as fit in 120 characters, then pieces of up to 400 (was 900 each).
+  The time to the first word is the time to make a sentence or two, whatever the answer's
+  length.
+- **Pieces made ahead:** while one plays, the next two are asked for (was one), so a slow
+  model doesn't leave gaps between them.
+- **A voice server kept running** (`agent.readAloud.server`, user scope, guarded with the
+  other read-aloud settings): the command that starts a server on this computer for the
+  provider named in `agent.readAloud.provider`. The IDE starts it at the first reading and
+  keeps it until the window closes or the setting changes, so the model is loaded once. The
+  first reading asks again while the server refuses connections (up to 90 seconds, or until
+  the program ends, whose last output is then the error). `ide://agent/readAloud` says
+  whether it runs and its last output. Started on use, not at startup: nothing runs for
+  someone who never presses the speaker.
+- **The button says it is getting ready** (`ReadAloud.preparing`, `preparing` in
+  `ide://agent/readAloud`): from the press until the sound starts, a line runs around Stop
+  (`.icon-button.is-preparing`; a still outline with reduced motion). Not for a program of
+  the person's own, which makes its sound itself: when it starts isn't known.
+- **Read without a press:** `agent.readAloud.auto` (off by default) reads every finished
+  answer of the chat in front; `agent.readAloud.next` has a chat's next finished answer read
+  once (an agent asked to "read your next message aloud" calls it during its turn);
+  `agent.readAloud { "last": n }` reads the last n answers in order. Only the turn's own
+  answer is read, and only the chat in front reads by itself: chats working in the background
+  would talk over each other.
+- Not done: streaming one response's audio as it is made. The audio element needs a whole
+  file per piece; short pieces get the same start without a player of our own.
+- The agent guide's voice topic says to prefer the kept server to `command` for a model that
+  takes seconds to load.
+
+**Checked.** `speak` unit tests (the first piece, the pieces joined give the text back);
+`read-aloud-fast-d505` (request sizes 80, 384, 109 for one answer; a server that comes up
+after 1.5 s is started, waited for, reused, and stopped when its setting is cleared);
+`read-aloud-d502`, `read-aloud-system-d502`. Not measured: a real voice model's time to the
+first word.

@@ -72,6 +72,10 @@ with the state paths and the test commands below, then tell the user what you se
 ## Read aloud (text to speech)
 State: ide://agent/readAloud (what would speak now, or what is missing; what is being read).
 Try it: agent.readAloud { "text": "Hello." }; agent.readAloud.stop.
+Asked to read things aloud: agent.readAloud reads an answer already there (or { "last": 2 }
+for the last two, or { "text": … } for anything else); agent.readAloud.next, called during
+your turn, has this turn's final answer read when it ends ("read your next message aloud");
+"read every message aloud" is the setting agent.readAloud.auto.
 - agent.readAloud.enabled: the speaker button under answers (on by default).
 - agent.readAloud.provider chooses what speaks:
   - "" or "system": the computer's own voices. Nothing to install. agent.readAloud.voices lists
@@ -83,6 +87,9 @@ Try it: agent.readAloud { "text": "Hello." }; agent.readAloud.stop.
     { "id", "name", "kind": "openai", "baseUrl": "http://127.0.0.1:<port>/v1" } to
     agent.providers, and name its model and voice. A service that needs a key: ask the user to
     run "Set model provider API key…"; never ask them to paste a key into the chat.
+    To have the IDE start that server itself and keep it running (the model stays loaded, so
+    speaking starts at once), put the command that starts it in agent.readAloud.server.
+    Prefer this to "command" for a model that takes seconds to load.
   - "command": the program in agent.readAloud.command. It gets the text on standard input
     (plain text) and must play the sound itself; Stop ends it. It runs in the user's shell
     (PowerShell on Windows) with SPEECH_VOICE, SPEECH_SPEED and SPEECH_VOLUME set. Use this for

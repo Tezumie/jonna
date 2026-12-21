@@ -91,6 +91,8 @@ export interface ItemHost {
   readAloud(): boolean;
   /** The id of this chat's answer being read aloud, or null. */
   reading(): string | null;
+  /** That reading is still being prepared: no sound yet (D505). */
+  readingPreparing(): boolean;
   idle(): boolean;
   /** The conversation's last item (only it can be retried or continued). */
   lastItemId(): string | undefined;
@@ -213,7 +215,7 @@ export function signature(item: Item, host: ItemHost, options: RenderOptions = {
   const mode = `${options.step ? "s" : ""}${options.hideThinking ? "h" : ""}${options.thinkingOnly ? "t" : ""}`;
   switch (item.type) {
     case "assistant":
-      return `${mode}|${item.text.length}|${item.thinking.length}|${galleryKey(item.media)}|${item.streaming}|${host.expanded.has(item.id)}|${host.answers.get(item.id) ?? ""}|${host.idle()}|${item.model ?? ""}|${host.canRetry()}|${options.step ? "" : speakerKey(host.session, item)}|${repliesKey(host, item.id)}|${host.readAloud() ? (host.reading() === item.id ? "r" : "q") : ""}`;
+      return `${mode}|${item.text.length}|${item.thinking.length}|${galleryKey(item.media)}|${item.streaming}|${host.expanded.has(item.id)}|${host.answers.get(item.id) ?? ""}|${host.idle()}|${item.model ?? ""}|${host.canRetry()}|${options.step ? "" : speakerKey(host.session, item)}|${repliesKey(host, item.id)}|${host.readAloud() ? (host.reading() === item.id ? (host.readingPreparing() ? "p" : "r") : "q") : ""}`;
     case "user":
       return `${host.editing === item.id}|${host.idle()}|${repliesKey(host, item.id)}`;
     case "notice":
@@ -431,6 +433,19 @@ const actionButton = (glyph: IconName, label: string, run: () => void): HTMLElem
   on(b, "click", run);
   return b;
 };
+
+/**
+ * Stop for an answer being read aloud. Until its sound starts a line runs around the button
+ * (D505): a voice that takes a moment shows that the press was taken.
+ */
+function stopReadingButton(host: ItemHost): HTMLElement {
+  const b = actionButton("square", "Stop reading", () => host.run("agent.readAloud.stop", {}));
+  if (host.readingPreparing()) {
+    b.classList.add("is-preparing");
+    b.setAttribute("aria-busy", "true");
+  }
+  return b;
+}
 
 /**
  * Fork (D422): a new chat from this message on, this one left as it is. Its menu opens at the
@@ -833,7 +848,7 @@ function renderAssistant(
           // same place either way, so the row's other buttons keep theirs.
           host.readAloud()
             ? host.reading() === item.id
-              ? actionButton("square", "Stop reading", () => host.run("agent.readAloud.stop", {}))
+              ? stopReadingButton(host)
               : actionButton("volume-2", "Read aloud", () =>
                   host.run("agent.readAloud", { session: host.session.id, item: item.id }),
                 )
