@@ -363,6 +363,8 @@ export function showMoreMenu(
       { label: "Configure agents…", icon: "bot", run: run("agent.showAgentConfig") },
       // Tokens, cost and limits across chats (D201).
       { label: "Usage", icon: "gauge", run: run("agent.showUsage") },
+      // What the IDE keeps on this computer (D499).
+      { label: "Storage…", icon: "archive", run: run("storage.show") },
       // D253: a message for this chat's agent later, or on repeat.
       {
         label: "Schedule a message…",

@@ -57,6 +57,8 @@ mod remote;
 mod screenshot;
 mod search;
 mod speech;
+#[cfg(feature = "desktop")]
+mod storage;
 mod store;
 mod sync;
 mod team;
@@ -496,6 +498,9 @@ macro_rules! all_commands {
                 update::update_check,
                 update::update_install,
                 ipc::diagnostics::app_relaunch,
+                ipc::storage::storage_measure,
+                ipc::storage::storage_clear_worktrees,
+                ipc::storage::storage_clear_cache,
                 ipc::browser::aux_window_close,
                 ipc::browser::browser_window_open,
                 ipc::browser::browser_window_send,
@@ -978,6 +983,12 @@ pub fn run() {
                 ));
             }
             let dirs = store::AppDirs::resolve(app.handle(), cli.user_data_dir.as_deref())?;
+            // "Clear cache and restart" (D499): before the web view and this session's log open.
+            let cleared = storage::clear_marked(
+                &dirs.data,
+                &ipc::storage::web_dirs(app.handle(), &dirs.data),
+                &dirs.logs,
+            );
             if cli.test_script.is_some() {
                 // A hung test run must still fail CI.
                 let timeout = std::time::Duration::from_secs(cli.test_timeout_s);
@@ -996,6 +1007,13 @@ pub fn run() {
             // The session log first, so a panic from here on is in it (D204).
             let version = app.package_info().version.to_string();
             let session = open_session(&dirs, &cli, &version);
+            if let Some(bytes) = cleared {
+                session.log.write(
+                    "info",
+                    "app",
+                    &format!("Cleared caches and old logs: {bytes} bytes."),
+                );
+            }
             let state = AppState::new(dirs, cli, process_start_ms, session);
             // The browser pane as a debugging target (D204): WebView2 reads its extra arguments
             // when the first webview is created, below.

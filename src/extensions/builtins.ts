@@ -23,6 +23,7 @@ import { quickOpenExtension } from "./quickOpen/index";
 import { remoteExtension } from "./remote/index";
 import { searchExtension } from "./search/index";
 import { settingsExtension } from "./settings/index";
+import { storageExtension } from "./storage/index";
 import { syncExtension } from "./sync/index";
 import { tasksExtension } from "./tasks/index";
 import { teamExtension } from "./team/index";
@@ -64,6 +65,7 @@ export function builtinExtensions(
     remoteExtension,
     testingExtension,
     accountsExtension,
+    storageExtension,
     // Sync only in a build that has it (product.json, docs/own-services.md): without it, no
     // tab, command, setting, status bar item or ide://sync is registered.
     ...(hasSync() ? [syncExtension] : []),

@@ -1,0 +1,168 @@
+// D499: Storage. The IDE measures what it keeps on this computer and shows it on the Storage
+// page (one bar, a row per kind with details, the worktrees' package folders, Clear cache and
+// restart, Open folder, Refresh); the settings have a Manage button for it; the chat's details
+// warn with Manage once the size is past storage.warnAtGb, and the chat's menu opens it too.
+// Also: Ctrl+F in a view with a search field of its own puts the cursor there.
+{
+  "name": "storage-d499",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    { "state": "ide://storage", "expect": { "measured": false } },
+    {
+      "run": "storage.refresh",
+      "expect": {
+        "measured": true,
+        "folder": { "$exists": true },
+        "total": { "$gte": 1 },
+        "gettingFull": false,
+        "groups": [{ "id": "chats" }, { "id": "extensions" }, { "id": "files" }, { "id": "app" }],
+        "worktrees": { "$length": 0 },
+        "clearIdleWorktrees": false
+      },
+      "timeoutMs": 60000
+    },
+    // Nothing idle: nothing is cleared, and nobody is asked.
+    {
+      "run": "storage.clearWorktreePackages",
+      "expect": { "cleared": false, "bytes": 0 },
+      "timeoutMs": 60000
+    },
+
+    // ---- The page ----
+    { "run": "storage.show", "expect": { "tabId": { "$exists": true } } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".storage-page .storage-row", "limit": 20 },
+      "expect": { "$length": 7 },
+      "timeoutMs": 60000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".storage-page .storage-row:first-of-type .storage-legend > li" },
+      "expect": { "$length": 4 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".storage-page .storage-total", "html": 200, "limit": 1 },
+      "expect": [{ "html": { "$contains": "B" } }]
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".storage-page button[data-command]", "html": 300, "limit": 10 },
+      "expect": [
+        { "html": { "$contains": "Clear folders" } },
+        { "html": { "$contains": "Clear cache and restart" } },
+        { "html": { "$contains": "Open folder" } },
+        { "html": { "$contains": "Refresh" } }
+      ],
+      "timeoutMs": 60000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".storage-page button[data-command][disabled]", "html": 300 },
+      "expect": [{ "html": { "$contains": "Clear folders" } }]
+    },
+    // A group's details open to its parts.
+    { "run": "dev.click", "input": { "selector": ".storage-details[data-group='app'] > summary" } },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".storage-details[data-group='app'][open] .storage-legend > li",
+        "html": 300,
+        "limit": 1
+      },
+      "expect": [{ "html": { "$contains": "storage-legend-size" } }]
+    },
+    { "wait": 300 },
+    { "run": "workbench.screenshot" },
+    { "run": "dev.setWindowSize", "input": { "width": 520, "height": 480 } },
+    { "wait": 400 },
+    { "run": "workbench.screenshot" },
+    { "run": "dev.setWindowSize", "input": { "width": 1280, "height": 800 } },
+    { "wait": 300 },
+
+    // The switch writes the setting.
+    {
+      "run": "dev.click",
+      "input": { "selector": ".storage-page .agent-page-switch" }
+    },
+    { "state": "ide://storage", "expect": { "clearIdleWorktrees": true }, "timeoutMs": 5000 },
+    { "run": "settings.set", "input": { "key": "storage.clearIdleWorktrees", "value": false } },
+
+    // Clear cache and restart: a test run only leaves the mark for the next start.
+    { "run": "storage.clearCacheAndRestart", "expect": { "restarting": false, "marked": true } },
+
+    // ---- The settings: Manage beside the size the warning starts at ----
+    { "run": "settings.open", "input": { "query": "@id:storage.warnAtGb" } },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".setting-row[data-key='storage.warnAtGb'] .setting-action",
+        "html": 200
+      },
+      "expect": [{ "html": { "$contains": "Manage" } }],
+      "timeoutMs": 10000
+    },
+    { "run": "workbench.screenshot" },
+
+    // ---- The chat's details warn once it is past the size ----
+    { "run": "agent.newSession" },
+    { "run": "agent.toggleDetails", "input": { "show": true } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-details-row.is-storage" },
+      "expect": { "$length": 0 }
+    },
+    { "run": "settings.set", "input": { "key": "storage.warnAtGb", "value": 0.000001 } },
+    { "state": "ide://storage", "expect": { "gettingFull": true }, "timeoutMs": 5000 },
+    {
+      "state": "ide://agent/details",
+      "expect": { "environment": { "storage": { "bytes": { "$gte": 1 } } } },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-details-row.is-storage", "html": 600 },
+      "expect": [{ "html": { "$contains": "Storage getting full" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot" },
+    // 0 never warns.
+    { "run": "settings.set", "input": { "key": "storage.warnAtGb", "value": 0 } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-details-row.is-storage" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+
+    // ---- Ctrl+F in a view with its own search field goes to that field ----
+    { "run": "help.showDocs" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".docs-body" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 10000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": "input[type='search']:focus" },
+      "expect": { "$length": 0 }
+    },
+    // A click on the page's text leaves the keys with the document: still this view's field.
+    { "run": "dev.click", "input": { "selector": ".docs-body" } },
+    {
+      "run": "dev.type",
+      "input": { "selector": "body", "key": "f", "code": "KeyF", "ctrl": true }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": "input[type='search'][aria-label='Search the guide']:focus" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    // The Storage page has no search field: the key does nothing there.
+    { "run": "storage.show" },
+    { "run": "workbench.focusViewSearch", "expect": { "focused": false } }
+  ]
+}

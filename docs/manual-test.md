@@ -4985,3 +4985,26 @@ In an installed release with a newer version out:
 3. When it ends the row moves to Finished and the chat's answer has only the agent's own words.
 4. Ask for two subagents at once: two rows. Stop the chat while they run: both end as stopped.
 5. A task list the subagent keeps doesn't replace the chat's plan.
+
+## D499 — Storage, and Ctrl+F in views with a search field
+
+1. Command palette → **Storage: Manage storage on this computer…**: the page opens in the
+   floating window with a total, one bar in four colors with its legend, and a row for Chats,
+   the two worktree rows, Extensions and tools, File history and trash, App data. **Details**
+   under a row lists its parts with sizes.
+2. **Refresh** says "Checking…" and then "Checked just now". **Open folder** shows the data
+   folder in the file manager.
+3. Settings → search "storage": **Space the IDE uses on this computer** has a number and a
+   **Manage** button that opens the page.
+4. Set that number to 0.001: a chat's details (Environment card) end with **Storage getting
+   full**, the size and **Manage**. Set it to 0: the row goes. Reset the setting.
+5. A chat's menu (⋯) → **Storage…** opens the page.
+6. With an agent worktree whose `node_modules` is older than 7 days: the row names the size,
+   **Clear folders** asks and deletes it; the worktree and its changes are still there. In the
+   main checkout nothing is ever deleted.
+7. **Clear cache and restart…** asks, restarts, and the App data row is smaller afterwards. You
+   are still signed in and chats are there. The session log says "Cleared caches and old logs".
+8. Make the window small: the rows wrap and nothing is cut off.
+9. Ctrl+F with the focus in Settings, Customize, the documentation, Keyboard shortcuts or
+   Extensions: the cursor is in that view's search field. In an editor, a terminal and a
+   Markdown preview Ctrl+F opens their own Find as before.

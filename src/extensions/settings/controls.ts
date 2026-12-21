@@ -296,7 +296,7 @@ export function settingRow(
     "div",
     { class: "setting-row", "data-key": info.key },
     h("div", { class: "setting-text" }, title, description, note),
-    h("div", { class: "setting-control" }, control),
+    h("div", { class: "setting-control" }, control, actionButton(info, store, exec)),
   );
 
   store.add(
@@ -374,6 +374,23 @@ export function settingRow(
 }
 
 /** The team's default for `key`, when it sets one that may apply (undefined: none). */
+/** The button a setting's `action` asks for (Manage: the page the setting belongs to). */
+function actionButton(
+  info: SettingInfo,
+  store: DisposableStore,
+  exec: (command: string, input: Record<string, unknown>) => unknown,
+): HTMLElement | null {
+  if (!info.action) return null;
+  const { label, command } = info.action;
+  const button = h(
+    "button",
+    { class: "button button-secondary button-sm setting-action", type: "button" },
+    label,
+  );
+  store.add(on(button, "click", () => exec(command, {})));
+  return button;
+}
+
 function teamDefault(settings: WorkbenchServices["settings"], key: string): unknown {
   const schema = settings.registry.get(key);
   const value = settings.model.inspect(key, "team");

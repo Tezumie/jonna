@@ -92,6 +92,7 @@ unless noted.
 | · The title bar's logo is a menu; find in an open chat | D496 |
 | · Other apps use the IDE over MCP with one line that stays right: the binary finds the running window; allowed apps are remembered | D497 |
 | · An external agent's subagents are runs in the Background tasks view | D498 |
+| · Storage: what the IDE keeps on this computer, clearing it; Ctrl+F in views with a search field | D499 |
 
 ## Seeded from PLAN §19
 
@@ -18099,3 +18100,62 @@ show as before until they say which step a subagent's work belongs to.
 subagent with two steps, one failed, one whose update has no mark, words and a plan of its own:
 one finished run with its counts, none of it in the chat or the plan). Not tried with the real
 Claude Code here.
+
+## D499 — Storage: what the IDE keeps on this computer, and Ctrl+F in views with a search field
+
+**Asked.** The owner wanted the Claude desktop app's Storage dialog for the IDE (the reference:
+a total with one bar, a row per kind with Details, Clear folders for idle worktrees with a
+switch that does it automatically, Clear cache and restart, Open folder, Refresh), a Manage
+button for it in the settings, a warning with Manage at the bottom of a chat's Environment card
+once the size is large, and a way to it from the chat's menu. And, as a side note, Ctrl+F in a
+view with a search field of its own should go to that field.
+
+**Decided.**
+
+- **Measured in Rust** (`src-tauri/src/storage`), on a blocking thread: the data folder by part,
+  the web view's folders outside it (WebView2's profile on Windows is beside the data folder,
+  813 MB on the owner's machine), and the package and build folders of the agent's worktrees.
+  Links aren't followed. The frontend groups and names the parts (`core/storage/report.ts`):
+  chats, extensions and tools, file history and trash, app data with caches and logs.
+- **The page** (`extensions/storage`, view type `storage`) opens in the floating window like
+  Usage and Customize (added to `workbench.floatingWindow.views`' default). Commands:
+  `storage.show`, `storage.refresh`, `storage.clearWorktreePackages`,
+  `storage.clearCacheAndRestart`, `storage.openFolder`. State: `ide://storage`.
+- **Clear folders** deletes only what a project's tools make again: `node_modules`, a `target`
+  beside a `Cargo.toml`, a `venv` / `.venv` that has `pyvenv.cfg`, `__pycache__` and the caches
+  of Next, Nuxt, Turbo, Parcel, Gradle, pytest, mypy and ruff. Not `dist` or `build`: people
+  keep files there. Only in linked worktrees the agent's records name (`.git` is a file), so a
+  repository's own folder can never be cleared. Idle is 7 days since anything at the worktree's
+  top level changed. It asks first when a person runs it.
+- **Automatically** is a setting, `storage.clearIdleWorktrees`, off by default: it deletes for
+  good. When on, the check that measures (90 seconds after the window opens, then every 6
+  hours) clears and says what it cleared in a notification.
+- **Clear cache and restart** leaves a marker and restarts; the next start deletes the web
+  view's cache folders (by name: `Cache`, `Code Cache`, `GPUCache`, shader caches,
+  `CacheStorage`, `ScriptCache`) and earlier sessions' logs before a window opens, since the
+  web view holds its caches open while it runs. Cookies, local storage and IndexedDB are left:
+  sign-ins and page data stay. Another window of the IDE still running keeps what it holds.
+- **The warning** starts at `storage.warnAtGb`, default 5 (0: never). Claude's shows around
+  2.5 GB; here installed extensions alone are 2.2 GB on the owner's machine, so 2.5 would warn
+  always. It is the last row of the Environment card (`environment.storage` in
+  `ide://agent/details`), with Manage.
+- **Manage in the settings**: a setting's schema can name a button (`action: { label, command }`)
+  shown beside its control; `storage.warnAtGb` has one. A search for "storage" finds it.
+- **The chat's menu** has Storage… under Usage.
+- **Ctrl+F** (`workbench/viewSearch.ts`): where nothing else took the key (an editor's Find, the
+  terminal's, a preview's or a viewer's), the cursor goes to the visible search field of the
+  view the key was pressed in, its text selected. It never crosses into another view. Also the
+  command `workbench.focusViewSearch`.
+
+**Left out.** Deleting chats, extensions or history from the page: each has its own place
+(the Chats list, Extensions, Local history) with its own confirmations. Emptying the trash from
+here could come later.
+
+**No new dependency.**
+
+**Checked.** Rust: `storage/tests.rs` (sizes, parts, web folders not counted twice, only a
+linked worktree cleared and only its package folders, caches cleared only when marked). Unit:
+`core/storage/report.test.ts`. UI: `storage-d499` (measure, the page and its buttons, also in a
+small window, the switch, the settings' Manage, the warning on and off, Ctrl+F in the guide).
+Not tried here: a real restart that clears the cache (a test run never restarts), and clearing
+a real agent worktree from the page.

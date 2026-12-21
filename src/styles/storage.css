@@ -1,0 +1,168 @@
+/* The Storage page (D499, extensions/storage/view.ts) on the AI pages' layout (ai-setup.css):
+   rows divided by a line, sizes at the right, one bar in the chart colors. */
+@layer extensions {
+  .storage-page {
+    gap: 0;
+  }
+  .storage-page > .ai-header {
+    margin-bottom: var(--space-6);
+  }
+  .storage-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-6) 0;
+    border-top: 1px solid var(--border-default);
+  }
+  .storage-row-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-6);
+  }
+  .storage-row-text {
+    min-width: 0;
+  }
+  .storage-row-title {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+  .storage-row-note {
+    margin: 0;
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+  }
+  .storage-row-head > .button,
+  .storage-row-head > .agent-page-switch {
+    flex: none;
+  }
+  .storage-size {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .storage-row-action {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .storage-bar {
+    display: flex;
+    gap: var(--space-px);
+    height: var(--space-3);
+    overflow: hidden;
+    border-radius: var(--radius-xs);
+    background: var(--bg-chip);
+  }
+  .storage-bar-thin {
+    height: var(--space-2);
+  }
+  .storage-bar-part {
+    display: block;
+    min-width: 0;
+    background: currentColor;
+  }
+  .storage-color-1 {
+    color: var(--chart-1);
+  }
+  .storage-color-2 {
+    color: var(--chart-2);
+  }
+  .storage-color-3 {
+    color: var(--chart-3);
+  }
+  .storage-color-4 {
+    color: var(--chart-4);
+  }
+  .storage-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-8);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--fg-default);
+    font-size: var(--text-sm);
+  }
+  .storage-legend > li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--fg-default);
+  }
+  .storage-dot {
+    width: var(--space-3);
+    height: var(--space-3);
+    border-radius: var(--radius-xs);
+    background: var(--fg-subtle);
+  }
+  .storage-color-1 > .storage-dot {
+    background: var(--chart-1);
+  }
+  .storage-color-2 > .storage-dot {
+    background: var(--chart-2);
+  }
+  .storage-color-3 > .storage-dot {
+    background: var(--chart-3);
+  }
+  .storage-color-4 > .storage-dot {
+    background: var(--chart-4);
+  }
+  .storage-legend-size {
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .storage-details {
+    display: flex;
+    flex-direction: column;
+  }
+  .storage-details > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: fit-content;
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    list-style: none;
+  }
+  .storage-details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .storage-details > summary:hover {
+    color: var(--fg-default);
+  }
+  .storage-details > summary .icon {
+    transition: transform var(--motion-fast) var(--ease-standard);
+  }
+  .storage-details[open] > summary .icon {
+    transform: rotate(90deg);
+  }
+  .storage-details[open] > summary {
+    margin-bottom: var(--space-4);
+  }
+  .storage-details > .storage-bar {
+    margin-bottom: var(--space-4);
+  }
+
+  .storage-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-4);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--border-default);
+  }
+
+  /* The settings row's Manage button, after the control. */
+  .setting-control:has(> .setting-action) {
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .setting-control > .setting-action {
+    flex: none;
+  }
+}

@@ -540,6 +540,14 @@ or file system root; those four only as themselves); `downloadsFolderOf`, `insid
 config and hooks, SSH — with the reason; `commandTouchesConfig(line)` (the same paths in a
 command line, `codex mcp add`, `--dangerously-…` flags).
 
+## storage/
+
+`report.ts` (D499): what the backend measured (`StorageReport`) grouped and named for the
+Storage page (`summarize`: chats, extensions and tools, file history and trash, app data),
+`sizeLabel`, a bar's `shares`, the worktrees idle 7 days with packages to clear
+(`idleWorktrees`), and the size the chat's details warn at (`warnBytes`, `isGettingFull`).
+Tested.
+
 ## state/
 
 The state tree agents read (PLAN §7). `StateTree.register(path, { description, get })`,

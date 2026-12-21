@@ -11,6 +11,7 @@ import { clipboardIpc } from "../core/ipc/system";
 import { chordFromEvent } from "../core/keybindings/index";
 import { type Disposable, DisposableStore } from "../core/lifecycle/index";
 import { type MenuItem, showContextMenu } from "../ui/Menu";
+import { focusViewSearch } from "./viewSearch";
 
 /** Chords (normalized like keybinding rules) that a browser would act on. */
 export const BROWSER_ACCELERATORS: ReadonlySet<string> = new Set([
@@ -61,11 +62,30 @@ export const BROWSER_ACCELERATORS: ReadonlySet<string> = new Set([
 
 export function suppressBrowserDefaults(target: Window = window): Disposable {
   const store = new DisposableStore();
+  // Where the pointer last went down: a click on a page that takes no focus (text, a card)
+  // leaves the keys with the document, and Ctrl+F still means that page's search field.
+  let lastPressed: Element | null = null;
+  store.add(
+    on(
+      target,
+      "pointerdown",
+      (e) => {
+        lastPressed = e.target instanceof Element ? e.target : null;
+      },
+      { capture: true },
+    ),
+  );
   store.add(
     on(target, "keydown", (e) => {
       if (e.defaultPrevented) return;
-      const chord = chordFromEvent(e);
-      if (chord && BROWSER_ACCELERATORS.has(chord.replace(/^meta\+/, "ctrl+"))) e.preventDefault();
+      const chord = chordFromEvent(e)?.replace(/^meta\+/, "ctrl+");
+      // Find, where nothing else took it: the view's own search field (D499).
+      if (chord === "ctrl+f") {
+        const at = e.target instanceof Element ? e.target : null;
+        const inView = at && at !== at.ownerDocument.body ? at : lastPressed;
+        focusViewSearch(inView?.isConnected ? inView : null);
+      }
+      if (chord && BROWSER_ACCELERATORS.has(chord)) e.preventDefault();
     }),
   );
   store.add(

@@ -534,6 +534,15 @@ export class ChatDetails implements Disposable {
       setTooltip(r, "Output style · Change", "agent.setOutputStyle");
       body.push(r);
     }
+    // The IDE's own files take a lot of this computer (D499): said last, with a way to manage it.
+    if (env.storage) {
+      const r = row("archive", "Storage getting full", `${env.storage.label} · Manage`, {
+        action: "storage",
+      });
+      r.classList.add("is-storage");
+      setTooltip(r, "Space the IDE uses on this computer · Manage", "storage.show");
+      body.push(r);
+    }
     return { card: "environment" as const, summary: env.folder?.name ?? env.model, body };
   }
 
@@ -1246,6 +1255,7 @@ ${x.repeat} · next ${describeNext(x.next, now)}`,
     else if (a === "connector") run("agent.mcpServerActions", { server: el.dataset.name });
     else if (a === "mode") this.showModes(el);
     else if (a === "outputStyle") run("agent.setOutputStyle", {});
+    else if (a === "storage") run("storage.show", {});
     else if (a === "branch") run("git.checkout", {});
     else if (a === "contextLength") this.showLengths(el);
     else if (a === "autoCompact") this.showAutoCompact(el);

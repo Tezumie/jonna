@@ -700,6 +700,20 @@ folder is reported once, the result cap and the one `Done` count across them.
 (app data/config/logs from the identifier in `product.json`; per-workspace state at
 `workspaces/<sha256(canonical root)>/state.json`).
 
+## storage/
+
+What the IDE keeps on this computer (D499). `measure(data, web, worktrees)`: the data folder's
+sizes by part (`chats.history`, `extensions.installed`, `files.trash`, `app.logs`…; `data_part`,
+`agent_part`), the web view's own folders outside it (`WebDirs`: cache folders by name, the rest
+as page data), saved chats, and for each worktree given its package and build folders
+(`package_dirs`: `node_modules`, a `target` beside `Cargo.toml`, a `venv` with `pyvenv.cfg`, tool
+caches; never `dist` or `build`) and when it was last touched. `clear_worktree_packages` deletes
+those folders only in a linked worktree (`is_linked_worktree`: `.git` is a file), never in a
+repository's own folder. `mark_clear` / `clear_marked`: "Clear cache and restart" leaves a marker
+and the next start deletes the web view's caches and earlier sessions' logs before a window
+opens. Commands (desktop only, `ipc/storage.rs`): `storage_measure`, `storage_clear_worktrees`,
+`storage_clear_cache`. Tests: `storage/tests.rs`.
+
 ## diagnostics/
 
 Alpha support (D204). `log.rs`: the session log, one file per run in

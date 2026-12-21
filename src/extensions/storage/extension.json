@@ -1,0 +1,45 @@
+{
+  "id": "builtin.storage",
+  "version": "0.1.0",
+  "displayName": "Storage",
+  "description": "What the IDE keeps on this computer: sizes by kind, clearing idle worktrees' packages and the web cache.",
+  "activation": ["*"],
+  "contributes": {
+    "commands": [
+      { "id": "storage.show", "title": "Manage storage on this computer…", "category": "Storage" },
+      { "id": "storage.refresh", "title": "Check storage sizes", "category": "Storage" },
+      {
+        "id": "storage.clearWorktreePackages",
+        "title": "Clear packages and build files in idle worktrees",
+        "category": "Storage"
+      },
+      {
+        "id": "storage.clearCacheAndRestart",
+        "title": "Clear cache and restart…",
+        "category": "Storage"
+      },
+      { "id": "storage.openFolder", "title": "Open the storage folder", "category": "Storage" }
+    ],
+    "settings": {
+      "storage.warnAtGb": {
+        "type": "number",
+        "default": 5,
+        "minimum": 0,
+        "maximum": 1000,
+        "scope": "user",
+        "title": "Space the IDE uses on this computer",
+        "description": "The chat's details say that storage is getting full, with a Manage button, once the IDE uses this many gigabytes on this computer (chats, extensions, caches and logs; not your projects). 0 never warns. Manage opens the Storage page: sizes by kind and what can be cleared.",
+        "action": { "label": "Manage", "command": "storage.show" },
+        "order": 1
+      },
+      "storage.clearIdleWorktrees": {
+        "type": "boolean",
+        "default": false,
+        "scope": "user",
+        "title": "Clear packages and build files automatically",
+        "description": "Deletes installed packages and build output (node_modules, a Rust target, Python virtual environments, tool caches) in agents' worktrees that nothing touched for 7 days or more, for good, including files saved in those folders by hand. The worktrees and their changes stay; a project's tools make the folders again. A notification says what was cleared.",
+        "order": 2
+      }
+    }
+  }
+}

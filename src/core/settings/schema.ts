@@ -31,6 +31,11 @@ export interface SettingSchema {
   section?: string;
   /** The row's title, when the one derived from the key reads badly ("Cache TTL"). */
   title?: string;
+  /**
+   * A button beside the control that runs a command (D499: Manage opens the Storage page), so
+   * the page a setting belongs to is found from the settings.
+   */
+  action?: { label: string; command: string };
   /** Still read, but not shown in the settings editor (replaced by another setting). */
   deprecated?: boolean;
   /** Words the settings search finds with `@tag:` ("experimental", "accessibility"…). */

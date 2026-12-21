@@ -25,6 +25,7 @@ import {
 } from "../../workbench/screenshot";
 import { scrollMemory } from "../../workbench/scrollMemory";
 import type { WorkbenchServices } from "../../workbench/services";
+import { focusViewSearch } from "../../workbench/viewSearch";
 import type { SectionState } from "../../workbench/views";
 import type { Workbench } from "../../workbench/workbench";
 import { registerAppearance } from "./appearance";
@@ -183,6 +184,19 @@ export function createWorkbenchExtension(
           throw new Error(`${want} is in a window of its own: move it back to take its picture.`);
         return el;
       };
+      sub.add(
+        dispatcher.register({
+          id: "workbench.focusViewSearch",
+          title: "Focus the view's search field",
+          category: "View",
+          description:
+            "Puts the cursor in the search field of the view that has focus (Customize, the documentation, Settings, Keyboard shortcuts, Extensions and other views with a field of their own) and selects its text. Ctrl+F does this in such a view when nothing else takes the key (an editor's Find, the terminal's, a preview's). Returns whether the view has a search field.",
+          input: s.empty(),
+          effects: [],
+          agent: "hidden",
+          run: () => ({ focused: focusViewSearch(document.activeElement) }),
+        }),
+      );
       sub.add(
         dispatcher.register({
           id: "workbench.screenshot",

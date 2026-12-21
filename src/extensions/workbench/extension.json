@@ -202,6 +202,11 @@
         "category": "Notifications"
       },
       {
+        "id": "workbench.focusViewSearch",
+        "title": "Focus the view's search field",
+        "category": "View"
+      },
+      {
         "id": "workbench.screenshot",
         "title": "Take screenshot of the IDE",
         "category": "Window"
@@ -518,10 +523,11 @@
           "releaseNotes",
           "agent.customize",
           "agent.usage",
-          "sync"
+          "sync",
+          "storage"
         ],
         "title": "Open in the floating window",
-        "description": "Views that open in the floating window (a window over the IDE's own, with Move back into the layout, Maximize and Close) instead of as a tab: by default the settings, the keyboard shortcuts and their reference, the guide, the release notes, Customize, Usage and Sync. Once such a page is moved into the layout, the pages opened from it open in the layout too. View type ids, as ide://layout lists them under viewTypes; an empty list opens everything as tabs. Any tab's menu has Move into floating window.",
+        "description": "Views that open in the floating window (a window over the IDE's own, with Move back into the layout, Maximize and Close) instead of as a tab: by default the settings, the keyboard shortcuts and their reference, the guide, the release notes, Customize, Usage, Sync and Storage. Once such a page is moved into the layout, the pages opened from it open in the layout too. View type ids, as ide://layout lists them under viewTypes; an empty list opens everything as tabs. Any tab's menu has Move into floating window.",
         "order": 3.35
       },
       "workbench.menuIcons": {

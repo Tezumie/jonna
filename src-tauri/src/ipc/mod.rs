@@ -27,6 +27,8 @@ pub mod settings;
 pub mod share;
 pub mod skills;
 pub mod speech;
+#[cfg(feature = "desktop")]
+pub mod storage;
 pub mod sync;
 pub mod team;
 pub mod viewers;

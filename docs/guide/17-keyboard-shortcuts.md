@@ -219,6 +219,7 @@ editor, the terminal), the table says so.
 | Alt+Left / Alt+Right | Go back / go forward |
 | Ctrl+Shift+M | Show problems |
 | Ctrl+F / Ctrl+H | Find / replace (in the editor) |
+| Ctrl+F | In a view with a search field of its own (Settings, Customize, the documentation, Keyboard shortcuts, Extensions): the cursor goes to that field |
 | F3 / Shift+F3 | Find next / previous |
 | Alt+Enter | Select all matches of Find |
 | Ctrl+Shift+F, Ctrl+Shift+H | Search in files |

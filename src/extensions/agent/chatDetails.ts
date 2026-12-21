@@ -36,8 +36,10 @@ import { basename, samePath } from "../../core/paths/index";
 import { product } from "../../core/product";
 import { type ReadonlySignal, signal, untracked } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
+import { sizeLabel } from "../../core/storage/report";
 import type { WorkbenchServices } from "../../workbench/services";
 import { locationLabel } from "../../workbench/workspace";
+import { storageWarning } from "../storage/status";
 import { backgroundProcesses } from "./backgroundProcesses";
 import { agentOwnModel, chatModelKey } from "./chatAgentModel";
 import { isThisWorkspace } from "./chatWorkspace";
@@ -78,6 +80,11 @@ export interface ChatDetailsData {
     mode: { id: string; label: string };
     /** The output style in use (D356); "" for Default. */
     outputStyle: string;
+    /**
+     * What the IDE keeps on this computer, once that is past `storage.warnAtGb` (D499): the
+     * card's last row says so, with Manage. Null below it.
+     */
+    storage: { bytes: number; label: string } | null;
   };
   context:
     | (ContextBreakdown & {
@@ -447,6 +454,7 @@ export function registerChatDetails(
       .sort((a, b) => a.next - b.next)
       .map((x) => ({ id: x.id, label: x.label, repeat: describeRepeat(x.repeat), next: x.next }));
     const steps = session.plan.value;
+    const storageFull = storageWarning(services);
     return {
       environment: {
         where: "This computer",
@@ -466,6 +474,8 @@ export function registerChatDetails(
           label: custom ? (custom.agent?.label ?? custom.name) : (MODE_LABELS[mode] ?? mode),
         },
         outputStyle: outputStyleLabel(settings.get<string>("agent.outputStyle")),
+        storage:
+          storageFull === null ? null : { bytes: storageFull, label: sizeLabel(storageFull) },
       },
       context,
       changes,

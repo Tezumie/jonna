@@ -128,6 +128,37 @@ After an update, the IDE opens **What's new** with the release notes once your f
 **Help → About** shows the version, the update channel, your system, the webview's version and
 the IDE's data folder; **Copy** puts them on the clipboard.
 
+## Storage
+
+**Storage: Manage storage on this computer…** shows the space the IDE uses on this computer (not
+your projects): a total, one bar, and a row for each kind. The page also opens from **Manage** in
+Settings (search for "storage") and from **Storage…** in a chat's menu.
+
+- **Chats**: conversation history, attached files and media, checkpoints.
+- **Extensions and tools**: installed extensions and what they keep, external agents, dictation
+  models. This is usually the largest part.
+- **File history and trash**: earlier versions of files you saved, and what you deleted from the
+  Explorer.
+- **App data, caches and logs**: the web cache, browser panes, window layouts, logs.
+
+**Details** under a row lists its parts. **Refresh** measures again; **Open folder** shows the
+data folder in your file manager.
+
+What you can clear from the page:
+
+- **Clear folders** deletes installed packages and build output (`node_modules`, a Rust
+  `target`, Python virtual environments, tool caches) in agents' worktrees that nothing touched
+  for 7 days. The worktrees and their changes stay, and the project's tools make the folders
+  again. Files saved in those folders by hand are deleted with them.
+- **Clear packages and build files automatically** does the same by itself (off unless you turn
+  it on) and tells you what it cleared.
+- **Clear cache and restart…** restarts the IDE and clears its web cache and the logs of earlier
+  sessions. Sign-ins, settings and chats are kept.
+
+Once the IDE uses more than 5 GB, the Environment card of a chat's details says **Storage
+getting full** with the size and **Manage**. The setting **Space the IDE uses on this computer**
+(`storage.warnAtGb`) changes that size; 0 never warns.
+
 ## Reset things
 
 | To reset | Do this |
