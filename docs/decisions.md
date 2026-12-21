@@ -96,6 +96,7 @@ unless noted.
 | · The changed-files card: bars, letters, an inset hover, Undo | D500 |
 | · Sync never deletes its state over keys that look lost, finds its way back from keys still held; no window inside another app's container | D501 |
 | · Read aloud under answers (system voices, a service, a program); dictation's own program, hint and replacements | D502 |
+| · A new chat starts in the middle: the greeting and a taller box, which travels down on the first message | D503 |
 
 ## Seeded from PLAN §19
 
@@ -18302,3 +18303,25 @@ agent able to set either up when asked.
 `read-aloud-d502` (the button, a service, a program, Stop, off, dictation through a service
 with a hint and through a program) and `read-aloud-system-d502` (Windows: the voices listed,
 one picked, a text read to its end, silently).
+
+## D503 — A new chat starts in the middle
+
+**Asked.** The empty chat had its greeting near the top and the message box at the bottom, far
+apart. The owner wanted it as chat apps have it: the greeting and a larger box together in the
+middle, and the box moving down when the first message is sent, quickly but not at once.
+
+**Decided.**
+
+- The chat view has `is-fresh` while it has nothing in it (no messages, no message waiting for
+  a folder). Then the log ends with the greeting (larger, centered) and a spacer under the
+  message box (`.agent-main::after`) grows as tall as the log, so greeting and box sit in the
+  middle together; the box's input is three lines tall.
+- The first message removes the class. The spacer's `flex-grow` and the input's `min-height`
+  have a transition (`--motion-deliberate`), so the box travels to its usual place and shrinks
+  to a line; nothing is measured or animated in script. No motion with reduced motion on.
+- The setup card (no model yet) is centered the same way. In a panel narrower than 320 px the
+  greeting keeps its earlier size.
+
+**Checked.** `chat-start-d503`: where the greeting and the box are in a fresh chat, in a
+560 × 380 window, and after the first message. Screenshots looked at. The movement itself was
+not watched by me (a test reads positions before and after): the owner's to judge.

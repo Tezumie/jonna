@@ -5056,3 +5056,10 @@ In an installed release with a newer version out:
 6. Dictation: set `agent.voice.replacements` to `{ "jason": "JSON" }`, dictate "jason": the
    box gets JSON.
 7. Turn **Read aloud** off: the speakers are gone.
+
+## D503 — A new chat starts in the middle
+
+1. Start a new chat: the greeting and a three-line message box sit together in the middle.
+2. Type a message and send it: the box travels down to the bottom in about a third of a
+   second and is one line tall again; the conversation is above it.
+3. Make the window small, and try the chat in a narrow side panel: greeting and box still fit.

@@ -1,0 +1,78 @@
+// D503: a chat with nothing in it yet. The greeting and a taller message box sit in the middle
+// of the view (in a small window too); the first message sends the box down to its usual
+// place under the conversation.
+{
+  "name": "chat-start-d503",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "layout.focusAgent" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view.is-fresh", "limit": 3 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    // The greeting right above the box, the box near the middle (the window is 800 high) and
+    // three lines tall.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view.is-fresh .agent-empty-title", "limit": 1 },
+      "expect": [{ "box": [{ "$gte": 0 }, { "$gte": 200, "$lte": 420 }] }],
+      "print": true
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view.is-fresh .agent-box", "limit": 1 },
+      "expect": [
+        { "box": [{ "$gte": 0 }, { "$gte": 280, "$lte": 460 }, { "$gte": 300 }, { "$gte": 70 }] }
+      ],
+      "print": true
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // A small window: both still fit.
+    { "run": "dev.setWindowSize", "input": { "width": 560, "height": 380 } },
+    { "wait": 400 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view.is-fresh .agent-box", "limit": 1 },
+      "expect": [{ "box": [{ "$gte": 0 }, { "$gte": 80, "$lte": 260 }] }],
+      "print": true
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view.is-fresh .agent-empty-title", "limit": 1 },
+      "expect": [{ "box": [{ "$gte": 0 }, { "$gte": 40 }] }],
+      "print": true
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "dev.setWindowSize", "input": { "width": 1280, "height": 800 } },
+    { "wait": 400 },
+
+    // The first message: the box goes down and is one line again.
+    {
+      "run": "agent.send",
+      "input": { "message": "cli e2e: markdown", "wait": true },
+      "expect": { "answer": { "$contains": "Title" } },
+      "timeoutMs": 60000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view.is-fresh", "limit": 3 },
+      "expect": { "$length": 0 }
+    },
+    { "wait": 600 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view .agent-box", "limit": 1 },
+      "expect": [
+        { "box": [{ "$gte": 0 }, { "$gte": 640 }, { "$gte": 300 }, { "$lte": 50 }] }
+      ],
+      "print": true
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

@@ -970,6 +970,9 @@ export class AgentView implements DockView, FindableView {
     // Waiting for a folder (D121): the request itself, not the empty-state help, sits above the
     // folder card so the card fits on screen.
     const pending = this.session.folderRequest.peek();
+    // A chat with nothing in it yet (D503): the greeting and a taller box sit in the middle;
+    // the first message sends the box down to its usual place (the class's transition).
+    this.element.classList.toggle("is-fresh", nodes.length === 0 && !pending);
     if (nodes.length === 0)
       nodes.push(
         pending

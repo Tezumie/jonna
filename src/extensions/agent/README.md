@@ -470,6 +470,9 @@ Charts and diagrams are ```mermaid in the answer and math is `$…$`, drawn by t
   `"command"` (`agent.voice.command`: the recording saved as a WAV by `speechIpc.recordingSave`,
   `{file}` in the command, its output the text), `agent.voice.prompt` (a service's hint) and
   `agent.voice.replacements` (`applyReplacements`, any engine).
+- A fresh chat (D503): `is-fresh` on the view while it has nothing in it; the greeting and a
+  taller box in the middle (`agent-composer.css`: a spacer after the box, `.agent-main::after`),
+  and a transition down on the first message.
 - Read aloud (D502): `readAloud.ts`, with `core/agent/speak.ts` (tested: `speakRoute`,
   `speechText` — an answer without its Markdown, code blocks named — and `speechChunks`). The
   speaker in an answer's row (`view/items.ts`; Stop while that answer is read:

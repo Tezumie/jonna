@@ -443,19 +443,67 @@
     color: var(--fg-subtle);
   }
   .agent-empty {
-    margin-top: 10vh;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: var(--space-3);
     color: var(--fg-muted);
+    text-align: center;
   }
   .agent-empty-title {
-    font-size: var(--text-xl);
+    font-size: var(--text-3xl);
+    line-height: var(--text-3xl-lh);
     font-weight: 600;
     color: var(--fg-default);
   }
   .agent-empty-actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: var(--space-2);
+  }
+  /* A chat with nothing in it yet (D503): the greeting and the box in the middle of the view.
+     The space under the box is this spacer, as tall as the log above while the chat is fresh;
+     the first message takes it away, and the box travels down to its place. */
+  .agent-main::after {
+    content: "";
+    flex: 0 1 0px;
+    min-height: 0;
+    transition: flex-grow var(--motion-deliberate) var(--ease-standard);
+  }
+  .agent-view.is-fresh > .agent-main::after {
+    flex-grow: 1;
+  }
+  .agent-view.is-fresh > .agent-main > .agent-log {
+    flex-basis: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding-bottom: var(--space-5);
+  }
+  .agent-view.is-fresh > .agent-main > .agent-log > .agent-column {
+    width: 100%;
+    container-type: inline-size;
+  }
+  /* A narrow panel: the greeting at the size it had before, so it stays a line or two. */
+  @container (max-width: 320px) {
+    .agent-empty-title {
+      font-size: var(--text-xl);
+      line-height: var(--text-xl-lh);
+    }
+  }
+  /* Room for a few lines from the start; it shrinks to one as the box goes down. */
+  .agent-input {
+    transition: min-height var(--motion-deliberate) var(--ease-standard);
+  }
+  .agent-view.is-fresh .agent-input {
+    min-height: 66px;
+    align-self: stretch;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .agent-main::after,
+    .agent-input {
+      transition: none;
+    }
   }
 }
