@@ -453,7 +453,8 @@
   .agent-empty-title {
     font-size: var(--text-3xl);
     line-height: var(--text-3xl-lh);
-    font-weight: 600;
+    /* Large already: regular weight, or it shouts (the owner's call). */
+    font-weight: 400;
     color: var(--fg-default);
   }
   .agent-empty-actions {
