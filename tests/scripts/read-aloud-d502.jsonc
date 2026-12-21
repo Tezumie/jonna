@@ -112,7 +112,10 @@
       "expect": { "output": { "$contains": "how: 1.5 calm" } },
       "timeoutMs": 30000
     },
-    { "run": "dev.click", "input": { "selector": ".agent-msg-actions [data-key=\"Stop reading\"]" } },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-msg-actions [data-key=\"Stop reading\"]" }
+    },
     { "state": "ide://agent/readAloud", "expect": { "reading": null }, "timeoutMs": 5000 },
     {
       "run": "dev.inspectDom",

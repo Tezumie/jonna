@@ -68,9 +68,7 @@
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-view .agent-box", "limit": 1 },
-      "expect": [
-        { "box": [{ "$gte": 0 }, { "$gte": 640 }, { "$gte": 300 }, { "$lte": 50 }] }
-      ],
+      "expect": [{ "box": [{ "$gte": 0 }, { "$gte": 640 }, { "$gte": 300 }, { "$lte": 50 }] }],
       "print": true
     },
     { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
