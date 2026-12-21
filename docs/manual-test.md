@@ -5091,3 +5091,10 @@ In an installed release with a newer version out:
 1. Set **What speaks** to a local server's address (`http://127.0.0.1:<port>/v1`) and a voice:
    reading uses it without a provider entry. An address on another computer says why not.
 2. While the voice gets ready, a piece of the Stop icon's square runs around the square.
+
+## D508 — One voice server; saved chats
+
+1. With a kept voice server set, read aloud in the main window and in a chat's own window:
+   one server process runs, and both read.
+2. Switch between saved chats: the message box stays at the bottom. A new chat still starts
+   in the middle, and the first message sends the box down.

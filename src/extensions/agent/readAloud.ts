@@ -113,6 +113,11 @@ export function registerReadAloud(
   let turn = 0;
   let stopCurrent: (() => void) | null = null;
   let commandSeq = 0;
+  /**
+   * Part of every program's id (D508): each window's page counts from one, and two pages
+   * naming their programs alike took each other's place in the list of what runs.
+   */
+  const page = crypto.randomUUID().slice(0, 8);
   let last: { engine: string; error?: string } | null = null;
 
   const text = (key: string) => settings.peek<string>(key) ?? "";
@@ -237,7 +242,7 @@ export function registerReadAloud(
     }
     if (server.id && server.command === command) return;
     stopServer();
-    const id = `read-aloud-server-${++serverSeq}`;
+    const id = `read-aloud-server-${page}-${++serverSeq}`;
     const cwd = workspace.root.peek() ?? (await scratchIpc.dir("speech"));
     server.id = id;
     server.command = command;
@@ -340,9 +345,11 @@ export function registerReadAloud(
       finish(mine, failed("the audio couldn't be played"));
     };
     try {
-      await ensureServer();
-      // A server just started is still loading its model: asked again until it answers.
-      const until = Date.now() + SERVER_START_MS;
+      // The server is asked first and started only when nothing answers there (D508): another
+      // window, or the person, may have it running already, and a second copy can't have the
+      // port. One just started is still loading its model: asked again until it answers.
+      let started = false;
+      let until = 0;
       for (;;) {
         try {
           const first = fetchPiece(pieces[0] ?? "");
@@ -352,7 +359,14 @@ export function registerReadAloud(
         } catch (err) {
           const refused = /can't connect/i.test(err instanceof Error ? err.message : String(err));
           if (mine !== turn) return "";
-          if (!refused || !text("agent.readAloud.server").trim() || Date.now() > until) throw err;
+          if (!refused || !text("agent.readAloud.server").trim()) throw err;
+          if (!started) {
+            started = true;
+            await ensureServer();
+            until = Date.now() + SERVER_START_MS;
+            continue;
+          }
+          if (Date.now() > until) throw err;
           if (!server.id)
             throw new Error(
               `the voice server ${server.exit ?? "isn't running"}${server.output.trim() ? `: ${server.output.trim().slice(-400)}` : ""}`,
@@ -367,7 +381,7 @@ export function registerReadAloud(
   };
 
   const speakCommand = async (said: string, command: string, mine: number): Promise<string> => {
-    const id = `read-aloud-${++commandSeq}`;
+    const id = `read-aloud-${page}-${++commandSeq}`;
     let output = "";
     // With no folder open, a folder of the IDE's own: a program needs somewhere to run.
     const cwd = workspace.root.peek() ?? (await scratchIpc.dir("speech"));

@@ -470,6 +470,10 @@
     content: "";
     flex: 0 1 0px;
     min-height: 0;
+  }
+  /* Only when the first message was just sent (D508): a saved chat that fills in doesn't
+     travel. */
+  .agent-view.is-traveling > .agent-main::after {
     transition: flex-grow var(--motion-deliberate) var(--ease-standard);
   }
   .agent-view.is-fresh > .agent-main::after {
@@ -498,6 +502,8 @@
      and a tall input would be measured as tall text and stay so. */
   .agent-box {
     min-height: 0;
+  }
+  .agent-view.is-traveling .agent-box {
     transition:
       border-color var(--motion-fast) var(--ease-standard),
       min-height var(--motion-deliberate) var(--ease-standard);
@@ -509,8 +515,8 @@
     align-self: flex-start;
   }
   @media (prefers-reduced-motion: reduce) {
-    .agent-main::after,
-    .agent-box {
+    .agent-view.is-traveling > .agent-main::after,
+    .agent-view.is-traveling .agent-box {
       transition: border-color var(--motion-fast) var(--ease-standard);
     }
   }

@@ -126,6 +126,8 @@ export interface AgentViewHost {
 
 /** A reply quiet this long while the turn runs shows the work line under it (D163). */
 const QUIET_MS = 1500;
+/** How long the box of a fresh chat may take to travel down (the motion, and a margin). */
+const TRAVEL_MS = 500;
 /** Past this many characters a streaming reply re-renders at most every LONG_EVERY_MS. */
 const LONG_STREAM = 20_000;
 const LONG_EVERY_MS = 250;
@@ -154,6 +156,9 @@ export class AgentView implements DockView, FindableView {
   private readonly cache = new Map<string, { el: HTMLElement; sig: string; at?: number }>();
   private readonly itemHost: ItemHost;
   private readonly bgChip: BackgroundChip;
+  /** The saved transcript, if any, has been read: an empty chat is a new one (D508). */
+  private loaded = false;
+  private travelTimer: ReturnType<typeof setTimeout> | undefined;
   /**
    * The conversation's last item when the chip's tasks were last seen finished (D504): the
    * chip stays under that turn and scrolls away with it, instead of following the chat's end.
@@ -379,6 +384,13 @@ export class AgentView implements DockView, FindableView {
     const loop = this.store.add(new LoopStrip(session.id, host.run));
     // What the chat has working in the background (D326): a chip under the conversation.
     this.bgChip = this.store.add(new BackgroundChip(session.id, host.run, () => this.schedule()));
+    this.store.add(toDisposable(() => clearTimeout(this.travelTimer)));
+    void session.hydrating
+      .catch(() => false)
+      .then(() => {
+        this.loaded = true;
+        this.schedule();
+      });
     this.workflows = this.store.add(new WorkflowCards(session.id, host.run));
     // The branch of the worktree the chat works in (D337).
     const worktreeChip = this.store.add(new WorktreeChip(session.id, host.run));
@@ -387,6 +399,16 @@ export class AgentView implements DockView, FindableView {
         session,
         send: (text) => {
           this.stick = true;
+          // The first message of a fresh chat: the box travels down (D503). Only then: a saved
+          // chat that fills in, or a card that appears, moves it at once (D508).
+          if (this.element.classList.contains("is-fresh")) {
+            this.element.classList.add("is-traveling");
+            clearTimeout(this.travelTimer);
+            this.travelTimer = setTimeout(
+              () => this.element.classList.remove("is-traveling"),
+              TRAVEL_MS,
+            );
+          }
           host.run("agent.send", { session: session.id, message: text });
         },
         stop: () => host.run("agent.stop", { session: session.id }),
@@ -990,8 +1012,9 @@ export class AgentView implements DockView, FindableView {
     const pending = this.session.folderRequest.peek();
     // A chat with nothing in it yet (D503): the greeting and a taller box sit in the middle;
     // the first message sends the box down to its usual place (the class's transition).
-    this.element.classList.toggle("is-fresh", nodes.length === 0 && !pending);
-    if (nodes.length === 0)
+    // Not while a saved chat is still being read: it is empty only for that moment (D508).
+    this.element.classList.toggle("is-fresh", nodes.length === 0 && !pending && this.loaded);
+    if (nodes.length === 0 && this.loaded)
       nodes.push(
         pending
           ? h(

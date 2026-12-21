@@ -3,6 +3,40 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## 0.1.32
+
+- **Read aloud.** A speaker under each answer reads it to you (code blocks are named, not
+  read); it turns into Stop while it reads. It uses your computer's own voices to start with:
+  nothing to download, nothing sent anywhere. Settings → **Read aloud** picks a voice, speed
+  and volume, or another voice altogether: a speech service, a voice model running on your
+  computer, or a program of your own.
+- **It starts on the first sentence,** whatever the answer's length, and a voice model on your
+  computer can stay loaded between readings (**Voice server to keep running**). While a voice
+  gets ready, a line runs around the Stop button.
+- **Read by itself:** **Read every answer aloud** reads each finished answer of the chat in
+  front. You can also ask the agent: "read your next message aloud", "read your last two
+  messages aloud".
+- **Dictation has more choices:** a program of your own as the transcriber, a hint for the
+  service (names and terms it should know), and replacements for words it keeps getting wrong.
+- **The agent can set a voice up for you.** Ask it ("set up a local voice for read aloud"); it
+  has a guide to what the IDE needs.
+- **A new chat starts in the middle of the panel,** with a larger greeting and message box; on
+  your first message the box travels down to its place.
+- **The changed-files card** shows a bar of added and removed lines per file, A and D for new
+  and deleted files, and **Undo** for a turn's changes. Closed, it still says how much changed.
+- **Storage:** a page (**Manage** in Settings, or a chat's menu) shows what the IDE keeps on
+  this computer, and can clear the package folders of idle worktrees and the cache. A chat's
+  details warn once it has grown large.
+- **Ctrl+F in a view with its own search field** (the chat list, extensions, settings) goes to
+  that field.
+- **An external agent's subagents** are listed in the Background tasks view with their own
+  steps, not as steps in the chat.
+- **The background tasks' card** stays with the turn that ran them once they finish, and has a
+  × to put it away.
+- **Sync** no longer forgets this computer when its keys can't be read for a moment; it finds
+  its way back from the keys it still has.
+- A table's header line matches its outline.
+
 ## 0.1.31
 
 - **Other apps can use the IDE.** Help → **Connect another app…** gives Claude Desktop, Claude

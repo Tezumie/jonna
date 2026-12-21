@@ -100,6 +100,7 @@ unless noted.
 | · The background tasks' card stays with its turn once finished, and can be dismissed | D504 |
 | · Read aloud starts sooner: a short first piece, pieces made ahead, a voice server kept running | D505 |
 | · A local voice server is named by its address; the loading line follows the Stop icon's square | D506 |
+| · One voice server for all windows; a saved chat doesn't flash the new chat's layout | D508 |
 
 ## Seeded from PLAN §19
 
@@ -18420,3 +18421,29 @@ on the Stop icon's own square.
 
 **Checked.** `speak` unit tests (addresses here and elsewhere), `read-aloud-fast-d505` with the
 server named by its address, a screenshot of the square.
+
+## D508 — One voice server for all windows; a saved chat doesn't flash the new chat's layout
+
+(D507 was started and set aside at the owner's word; the number stays unused.)
+
+**Seen.** Read aloud failed with the kept server's own error ("[Errno 22] Invalid argument"):
+two copies of the server ran under one IDE. Two pages had each started one, both as
+`read-aloud-server-1`, since each page counts from one; the list of what runs is keyed by
+that id, so one took the other's place, and the copy that had the port was left writing its
+log to a pipe nobody read. And: switching to a saved chat showed the message box in the
+middle for a moment, then travelling down.
+
+**Decided.**
+
+- The server is asked first and started only when nothing answers at its address: another
+  window, or the person, may have it running. One per computer, whoever started it.
+- Read aloud's program ids carry a random part per page (`read-aloud-server-<page>-<n>`,
+  `read-aloud-<page>-<n>`).
+- A chat is fresh (D503) only once its saved transcript has been read (`AgentView.loaded`,
+  from `session.hydrating`): until then it shows neither the greeting nor the tall box.
+- The box travels only when a first message was just sent (`.is-traveling`, set by the
+  composer's send for the motion's time); any other way out of the fresh layout is at once.
+
+**Checked.** `read-aloud-fast-d505` (a server already running is used; one is started when
+nothing answers), `chat-start-d503`. Not reproduced by a script: two windows reading aloud,
+and the flash on a slow load.
