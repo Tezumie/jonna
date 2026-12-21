@@ -5063,3 +5063,12 @@ In an installed release with a newer version out:
 2. Type a message and send it: the box travels down to the bottom in about a third of a
    second and is one line tall again; the conversation is above it.
 3. Make the window small, and try the chat in a narrow side panel: greeting and box still fit.
+
+## D504 — The background tasks' card when finished
+
+1. Have the agent use a subagent (or run a background command) and let it finish: the card
+   under the answer says what completed and has a × beside it.
+2. Send another message: it and its answer appear under the card, which scrolls up with the
+   earlier turn.
+3. Press ×: the card goes, and the Background tasks view lists nothing finished.
+4. While a background task runs, the card is the last row and has no ×.

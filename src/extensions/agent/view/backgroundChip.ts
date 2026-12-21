@@ -16,6 +16,8 @@ export class BackgroundChip implements Disposable {
   readonly element: HTMLElement;
   /** There is something to show (the conversation puts the chip in its column). */
   visible = false;
+  /** Something is still working: the chip stays under the conversation's end (D504). */
+  running = false;
   private readonly store = new DisposableStore();
   private readonly title = h("span", { class: "agent-bgchip-title" });
   private readonly detail = h("span", { class: "agent-bgchip-detail" });
@@ -27,15 +29,25 @@ export class BackgroundChip implements Disposable {
     /** Visibility changed: the conversation redraws. */
     changed: () => void,
   ) {
-    this.element = h(
+    const open = h(
       "button",
       { class: "agent-bgchip", type: "button", "data-session": session },
       this.status,
       h("span", { class: "agent-bgchip-text" }, this.title, this.detail),
       h("span", { class: "agent-bgchip-chevron" }, icon("chevron-right")),
     );
-    setTooltip(this.element, "Background tasks", "agent.showBackgroundTasks");
-    this.store.add(on(this.element, "click", () => run("agent.showBackgroundTasks", { session })));
+    setTooltip(open, "Background tasks", "agent.showBackgroundTasks");
+    this.store.add(on(open, "click", () => run("agent.showBackgroundTasks", { session })));
+    // Once nothing runs, the card can be put away (D504): the finished runs are cleared, as
+    // the view's own Clear does.
+    const dismiss = h(
+      "button",
+      { class: "icon-button agent-bgchip-dismiss", type: "button", "aria-label": "Dismiss" },
+      icon("x"),
+    );
+    setTooltip(dismiss, "Dismiss", "agent.clearBackgroundTasks");
+    this.store.add(on(dismiss, "click", () => run("agent.clearBackgroundTasks", { session })));
+    this.element = h("div", { class: "agent-bgchip-row" }, open, dismiss);
     let shownIcon: "working" | "serving" | "idle" | null = null;
     this.store.add(
       effect(() => {
@@ -50,11 +62,12 @@ export class BackgroundChip implements Disposable {
             : "idle";
         this.title.textContent = lines?.title ?? "";
         this.detail.textContent = lines?.detail ?? "";
-        this.element.classList.toggle("is-running", running);
-        this.element.classList.toggle(
+        open.classList.toggle("is-running", running);
+        open.classList.toggle(
           "has-failed",
           tasks.some((t) => t.status === "failed"),
         );
+        dismiss.hidden = running;
         if (shownIcon !== look) {
           shownIcon = look;
           this.status.replaceChildren(
@@ -63,8 +76,9 @@ export class BackgroundChip implements Disposable {
               : icon(look === "serving" ? "server" : "list-checks"),
           );
         }
-        if (this.visible !== !!lines) {
+        if (this.visible !== !!lines || this.running !== running) {
           this.visible = !!lines;
+          this.running = running;
           changed();
         }
         return undefined;

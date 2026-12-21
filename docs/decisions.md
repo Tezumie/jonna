@@ -97,6 +97,7 @@ unless noted.
 | · Sync never deletes its state over keys that look lost, finds its way back from keys still held; no window inside another app's container | D501 |
 | · Read aloud under answers (system voices, a service, a program); dictation's own program, hint and replacements | D502 |
 | · A new chat starts in the middle: the greeting and a taller box, which travels down on the first message | D503 |
+| · The background tasks' card stays with its turn once finished, and can be dismissed | D504 |
 
 ## Seeded from PLAN §19
 
@@ -18325,3 +18326,26 @@ middle, and the box moving down when the first message is sent, quickly but not 
 **Checked.** `chat-start-d503`: where the greeting and the box are in a fresh chat, in a
 560 × 380 window, and after the first message. Screenshots looked at. The movement itself was
 not watched by me (a test reads positions before and after): the owner's to judge.
+
+## D504 — The background tasks' card stays with its turn once finished
+
+**Seen.** The card under a conversation ("1 subagent · 1 completed") was always the last row:
+long after its tasks had finished it still sat above the message box, under every new answer.
+
+**Decided.**
+
+- While something runs, the card is at the conversation's end, as before: that is where one
+  looks for what is working.
+- Once all of it is finished, the card stays where the conversation ended at that moment
+  (`AgentView.chipAfter`, the last item's id): the next message goes under it, and it scrolls
+  away with the turn that ran the tasks. Something starting again brings it back to the end.
+  The place is the view's, not saved: after a restart a card still listed starts at the end.
+- **Dismiss** (×) beside the card when nothing runs: `agent.clearBackgroundTasks`, as the
+  Background tasks view's Clear. The card is a row now (`.agent-bgchip-row`: the button and
+  Dismiss); the button keeps its class.
+- D503's box: its extra height in a fresh chat is the box's (`min-height` on `.agent-box`),
+  not the input's. The input sizes itself from its text, and a tall input was measured as
+  tall text and kept that height after the first message.
+
+**Checked.** `bgchip-d504` (last row when finished, above the next message after it,
+Dismiss clears), `chat-start-d503` with a typed message, the background-task scripts.

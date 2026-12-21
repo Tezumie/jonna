@@ -470,6 +470,9 @@ Charts and diagrams are ```mermaid in the answer and math is `$…$`, drawn by t
   `"command"` (`agent.voice.command`: the recording saved as a WAV by `speechIpc.recordingSave`,
   `{file}` in the command, its output the text), `agent.voice.prompt` (a service's hint) and
   `agent.voice.replacements` (`applyReplacements`, any engine).
+- The background tasks' card (`view/backgroundChip.ts`): the last row while something runs;
+  once finished it stays under the turn it ended with (`AgentView.chipAfter`) and has Dismiss
+  (`agent.clearBackgroundTasks`), D504.
 - A fresh chat (D503): `is-fresh` on the view while it has nothing in it; the greeting and a
   taller box in the middle (`agent-composer.css`: a spacer after the box, `.agent-main::after`),
   and a transition down on the first message.

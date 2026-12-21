@@ -4,13 +4,24 @@
    ellipsize, times and buttons keep their room). Tokens only. */
 @layer extensions {
   /* ---- The chip under the conversation ---- */
+  /* The chip and, once nothing runs, its Dismiss (D504). */
+  .agent-bgchip-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    max-width: 100%;
+    margin: var(--space-3) 0;
+  }
+  .agent-bgchip-dismiss {
+    flex: none;
+  }
   .agent-bgchip {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: var(--space-3);
     box-sizing: border-box;
-    max-width: 100%;
-    margin: var(--space-3) 0;
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);

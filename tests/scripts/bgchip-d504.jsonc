@@ -1,0 +1,72 @@
+// D504: the background tasks' card once its tasks are finished. It stays under the turn it
+// ended with (a new message goes below it, so it scrolls away with that turn), and its
+// Dismiss clears the finished tasks. Against tests/fixtures/mock-ollama.mjs (pkgGScripted).
+{
+  "name": "bgchip-d504",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "settings.set", "input": { "key": "agent.autoCompact", "value": false } },
+    { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "layout.focusAgent" },
+    {
+      "run": "agent.send",
+      "input": { "message": "pkgG quick work" },
+      "expect": { "answer": "PkgG quick done." },
+      "timeoutMs": 30000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "running": { "$length": 0 }, "finished": { "$length": 3 } },
+      "timeoutMs": 15000
+    },
+    // All finished: the card has Dismiss, and it is the conversation's last row.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-column .agent-bgchip-row .agent-bgchip-dismiss" },
+      "expect": [{ "display": { "$not": "none" } }],
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-column > .agent-bgchip-row:last-child" },
+      "expect": { "$length": 1 }
+    },
+    // The next turn goes under it: the card stays with the turn that ran the tasks.
+    {
+      "run": "agent.send",
+      "input": { "message": "cli e2e: markdown", "wait": true },
+      "expect": { "answer": { "$contains": "Title" } },
+      "timeoutMs": 60000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-column > .agent-bgchip-row + .agent-user-wrap" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-column > .agent-bgchip-row:last-child" },
+      "expect": { "$length": 0 }
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // Dismiss: the finished tasks are cleared and the card goes.
+    { "run": "dev.click", "input": { "selector": ".agent-column .agent-bgchip-dismiss" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-column .agent-bgchip-row" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    { "state": "ide://agent/background", "expect": { "finished": { "$length": 0 } } }
+  ]
+}
