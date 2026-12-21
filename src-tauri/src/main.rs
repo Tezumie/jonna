@@ -32,6 +32,10 @@ fn main() {
     if let Some(code) = ide_lib::cli_forward() {
         std::process::exit(code);
     }
+    // Started by a packaged app (Windows): a window never runs inside its container (D501).
+    if ide_lib::refuse_app_package() {
+        std::process::exit(1);
+    }
     // Started by `npm run dev`: what npm set for its script isn't passed on to projects.
     ide_lib::forget_npm_launcher();
     // Started from another editor's terminal: its variables aren't passed on (D192).

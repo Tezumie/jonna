@@ -745,7 +745,10 @@ taking the accounts server as `base`.
   holds, removed, reset), `prepare` / `setup` (saved before sent, so it can be picked up
   again), `join`, `review` (starts checking a waiting computer), `join_with_recovery`,
   `approve`, `remove`, `new_recovery_key`, the sealed list of trusted devices and its
-  copy and counter kept here, new keys after a removal. State in
+  copy and counter kept here, new keys after a removal. Keys that look lost put the state
+  aside and delete nothing; with no state but both keys held, `way_back` makes the state
+  again when the account lists a device under this computer's key and the trusted list
+  names it (D501). State in
   `<data>/sync/local.json`; the device key and the keyring are secrets (`sync-device-key`,
   `sync-keyring`).
 - `records.rs` — sealed records with versions: `get`, `put` (done, conflict, or "check the
@@ -868,6 +871,10 @@ and watched again at the next `set_dirs` (the old watch is on the folder that is
 
 ## Single files
 
+- `app_package.rs` — Windows (D501): whether this run is inside another app's container (a
+  package identity, or a new file in `%APPDATA%` landing somewhere else), and the message a
+  window start ends with there (`refuse_inside`; `lib.rs` `refuse_app_package`, not with
+  `--user-data-dir`).
 - `aux_window.rs` — a tab in a window of its own (D101): the main webview opens `about:blank` and
   fills it; any other `window.open` from the IDE is denied.
 - `cli.rs` — command-line arguments (tested): `[folder]` (or an existing `*.code-workspace`

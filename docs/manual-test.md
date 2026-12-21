@@ -5025,3 +5025,15 @@ In an installed release with a newer version out:
 5. While the agent works, and on a card with files waiting for review, there is no Undo (the
    card has Reject there).
 6. Close and reopen the IDE: the undone cards still say undone.
+
+## D501 — Sync after its state file is lost; starting inside another app
+
+1. With sync on: close the IDE, delete `<data>/sync` (the folder), start the IDE and open
+   Sync. It is on, under the same computer name, without joining again; the account page
+   still lists one entry for this computer.
+2. With sync on: close the IDE and remove the two `sync-` entries from `<data>/secrets.json`
+   only (keep the keychain's). Start the IDE: Sync says the keys are lost and what was kept;
+   `<data>/sync/local.json` still exists. Put the entries back and restart: sync is on again.
+3. Windows: start the IDE from a terminal inside a packaged app (one whose `%APPDATA%` is its
+   own copy). A message says it was started from inside another app and how to start it; no
+   window opens. With `--user-data-dir <folder>` it starts as usual.

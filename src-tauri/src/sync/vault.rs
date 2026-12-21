@@ -731,7 +731,11 @@ impl Vault {
         let secrets = self.secrets_file();
         if !local.device_id.is_empty() && secrets::lost(&secrets, DEVICE_SECRET) {
             if secrets::lost(&secrets, KEYRING_SECRET) {
-                self.forget()?;
+                // Put aside, not deleted (D501): "lost" is also what a run sees that reads
+                // another copy of the secrets file than the one these keys are listed in (the
+                // IDE started inside another app's sandbox on Windows), and deleting the
+                // state then deleted it for the real one too.
+                self.leave(&local, KEYS_LOST)?;
             } else if secrets::get(&secrets, KEYRING_SECRET).is_some() {
                 self.leave(&local, KEYS_LOST)?;
             } else {
@@ -739,6 +743,14 @@ impl Vault {
             }
             local = Local::default();
             notice = Some(KEYS_LOST.to_string());
+        }
+        // The state is gone (or was put aside as lost) while the keys are here after all: this
+        // computer is the device the account lists under that key, and sync goes on (D501).
+        if local.device_id.is_empty() && exists {
+            if let Some(found) = self.way_back(&uid, &server, epoch).await {
+                local = found;
+                notice = None;
+            }
         }
         // Keys put aside earlier: said for as long as they are kept, and deleted after that.
         let mut kept = None;
@@ -790,8 +802,9 @@ impl Vault {
                             return Err(keys_unread());
                         }
                         Err(_) => {
-                            // Approved here, and the keys are gone from where they were kept.
-                            self.forget()?;
+                            // Approved here, and the keys are gone from where they were kept
+                            // (the state is put aside, as above, D501).
+                            self.leave(&local, KEYS_LOST)?;
                             local = Local::default();
                             notice = Some(KEYS_LOST.to_string());
                             state = "off";
@@ -825,6 +838,50 @@ impl Vault {
             lapsed_until,
             kept,
         })
+    }
+
+    /// This computer's state in sync, made again when its file is gone but its keys aren't
+    /// (D501: the sync folder was deleted by a run that saw another copy of the secrets file,
+    /// or by anything else). Nothing is taken on the service's word: this computer must hold
+    /// the private key of a device the account lists as approved, and the account's keys
+    /// held here must open the trusted list, which must name that device with that key.
+    /// What can't be made again is how far the list had counted here: it is taken as it is
+    /// now, as on a computer that joins with the recovery key.
+    async fn way_back(&self, uid: &str, server: &Value, epoch: u64) -> Option<Local> {
+        let stored = self.stored_local();
+        // Put aside for another reason (reset, removed, another account): that has its own
+        // way back (`resume_kept`), with the state that was kept.
+        if stored.aside.as_ref().is_some_and(|a| a.reason != KEYS_LOST) {
+            return None;
+        }
+        let secrets = self.secrets_file();
+        let key = secrets::get(&secrets, DEVICE_SECRET)
+            .and_then(|text| PrivateKey::from_text(&text).ok())?;
+        let ring = self.keyring().ok()?;
+        let public = key.public();
+        let (device_id, device_name, key_version) = own_device(server, &public)?;
+        let record = records::get(&self.api, &ring, TRUSTED.0, TRUSTED.1)
+            .await
+            .ok()?
+            .filter(|r| !r.deleted && !r.unreadable)?;
+        let list = parse_trusted(record.text.as_deref())?;
+        if !names_device(&list, &device_id, &public) {
+            return None;
+        }
+        let mut local = Local {
+            base: self.api.base().to_string(),
+            uid: uid.to_string(),
+            epoch,
+            device_id,
+            device_name,
+            joined: true,
+            key_version,
+            ..Default::default()
+        };
+        self.take_list(&mut local, &list, record.generation.unwrap_or(0))
+            .ok()?;
+        self.save_local(&local).ok()?;
+        Some(local)
     }
 
     /// The devices as the service lists them, with the pairing code for the ones in a check.
@@ -1751,6 +1808,30 @@ fn rotation_plan(
     plan
 }
 
+/// The approved device the account lists under `public` (its id, name and the version of the
+/// keys it was handed): which device this computer is, when only its key says so.
+fn own_device(server: &Value, public: &str) -> Option<(String, String, u64)> {
+    let mut mine = server["devices"].as_array()?.iter().filter(|d| {
+        d["publicKey"].as_str() == Some(public) && d["status"].as_str() == Some("approved")
+    });
+    let device = mine.next()?;
+    // Two devices under one key is nothing this app makes: not guessed at.
+    if mine.next().is_some() {
+        return None;
+    }
+    let id = device["id"].as_str().filter(|id| !id.is_empty())?;
+    Some((
+        id.to_string(),
+        device["name"].as_str().unwrap_or("").to_string(),
+        device["wrapKeyVersion"].as_u64().unwrap_or(0),
+    ))
+}
+
+/// Whether the trusted list names device `id` with the key `public`.
+fn names_device(list: &Trusted, id: &str, public: &str) -> bool {
+    list.devices.iter().any(|(i, k)| i == id && k == public)
+}
+
 fn parse_trusted(text: Option<&str>) -> Option<Trusted> {
     let v = serde_json::from_str::<Value>(text?).ok()?;
     Some(Trusted {
@@ -2045,6 +2126,58 @@ mod tests {
         vault.save_local(&waiting).unwrap();
         vault.leave(&waiting, "removed").unwrap();
         assert!(vault.kept().is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_computer_whose_state_file_is_gone_is_the_device_listed_under_its_key() {
+        let server = json!({ "devices": [
+            { "id": "d1", "name": "Laptop", "status": "approved", "publicKey": "K1", "wrapKeyVersion": 3 },
+            { "id": "d2", "name": "Desk", "status": "pending", "publicKey": "K2" },
+            { "id": "d3", "name": "Twin a", "status": "approved", "publicKey": "K3" },
+            { "id": "d4", "name": "Twin b", "status": "approved", "publicKey": "K3" },
+            { "id": "", "name": "No id", "status": "approved", "publicKey": "K5" },
+        ]});
+        assert_eq!(
+            own_device(&server, "K1"),
+            Some(("d1".to_string(), "Laptop".to_string(), 3))
+        );
+        // Waiting, unknown, listed twice, or without an id: not this computer.
+        for key in ["K2", "K9", "K3", "K5", ""] {
+            assert_eq!(own_device(&server, key), None, "{key}");
+        }
+        assert_eq!(own_device(&json!({}), "K1"), None);
+        // And the trusted list must say the same of it.
+        let list = Trusted {
+            devices: vec![pair("d1", "K1")],
+            ..Default::default()
+        };
+        assert!(names_device(&list, "d1", "K1"));
+        assert!(!names_device(&list, "d1", "K2"));
+        assert!(!names_device(&list, "d2", "K1"));
+    }
+
+    #[test]
+    fn keys_that_look_lost_put_the_state_aside_and_delete_nothing() {
+        let (vault, dir) = temp_vault("lost");
+        let local = Local {
+            base: "https://accounts.example".into(),
+            uid: "u1".into(),
+            device_id: "d1".into(),
+            joined: true,
+            trusted_n: 4,
+            ..Default::default()
+        };
+        vault.save_local(&local).unwrap();
+        std::fs::write(vault.sync_file("front.json"), "{}").unwrap();
+        // The secrets file this run reads lists no keys at all.
+        assert!(secrets::lost(&vault.secrets_file(), DEVICE_SECRET));
+        vault.leave(&local, KEYS_LOST).unwrap();
+        assert!(vault.local().device_id.is_empty());
+        let (kept, aside) = vault.kept().unwrap();
+        assert_eq!(aside.reason, KEYS_LOST);
+        assert_eq!((kept.device_id.as_str(), kept.trusted_n), ("d1", 4));
+        assert!(vault.sync_file("front.json").exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -94,6 +94,7 @@ unless noted.
 | · An external agent's subagents are runs in the Background tasks view | D498 |
 | · Storage: what the IDE keeps on this computer, clearing it; Ctrl+F in views with a search field | D499 |
 | · The changed-files card: bars, letters, an inset hover, Undo | D500 |
+| · Sync never deletes its state over keys that look lost, finds its way back from keys still held; no window inside another app's container | D501 |
 
 ## Seeded from PLAN §19
 
@@ -18199,3 +18200,51 @@ sits right under that line with the same totals in its header, so the line would
 Escape leaves everything, confirmed Undo removes the files, the card says undone, no Undo
 left, a small window), `agent-m6-52`, `agent`. Not tried here: Undo with an external agent's
 turn, and a locked file on Windows.
+
+## D501 — Sync lost this computer: a run inside another app's container deleted its state
+
+**Seen.** The owner's computer was still listed on the account page, but the IDE showed "Join
+sync from this computer". On disk: `<data>/sync/local.json` gone (the folder held only a
+`lease.json` written seconds later), while both keys were still in the OS keychain and listed
+in `secrets.json`.
+
+**Cause.** The day before, the installed IDE had been started once from a shell inside a
+packaged Windows app (an MSIX app's helper processes and what they start). Such a process has
+no package identity (`GetCurrentPackageFullName` says none), but its `%APPDATA%` is a mix: files
+the container wrote earlier are its own copies, the rest is the real folder, and a deletion goes
+through to the real one. That run read an old private copy of `secrets.json` (no sync entries)
+beside the real `sync/local.json` (joined). `secrets::lost` is true for a key the file doesn't
+list, so `status` took both keys for gone and called `forget`, which removes the sync folder:
+the real one.
+
+**Decided.**
+
+- **Keys that look lost put the state aside; nothing is deleted.** Both places in `status` that
+  called `forget` for lost keys now call `leave(…, "keysLost")`, as the other reasons for sync
+  going off already do: the state stays in `local.json`, marked aside, for the 30 days kept
+  keys are kept. `forget` remains for what holds nothing (a setup that never arrived, a
+  computer that never had the keys, a refused recovery key).
+- **A way back from the keys alone** (`Vault::way_back`): when there is no state here (or it
+  was put aside as lost) and both keys can be read, this computer is the approved device the
+  account lists under its public key, provided the account's keys held here open the trusted
+  list and the list names that device with that key. The state is made again and sync goes
+  on: no new join, no recovery key. Nothing is taken on the service's word. What can't be
+  made again is how far the trusted list had counted here: it is taken as it is now, as on a
+  computer that joins with the recovery key. Not for a state put aside for another reason
+  (reset, removed, another account): those have `resume_kept`.
+- **No window inside another app's container** (`app_package.rs`): at start, without
+  `--user-data-dir`, the IDE asks the file system where a new file in `%APPDATA%` really lands
+  (and for a package identity). Elsewhere than asked: a message box says the IDE was started
+  from inside another app and how to start it properly, and the run ends. The MCP entry's
+  `ide_open` uses the same check (it only asked for a package identity before, which this
+  kind of process doesn't have).
+- **Not done: leaving the container.** `PROC_THREAD_ATTRIBUTE_DESKTOP_APP_POLICY` with the
+  breakaway override starts a program that is still inside (tried from such a shell). Asking
+  the desktop shell to start it would work around the container; not built.
+
+**Checked.** Unit: `own_device`, `names_device`, lost keys put aside with every file kept
+(`sync/vault.rs`), the container check leaves nothing behind (`app_package.rs`). In the app:
+the owner's computer, in the state described above, came back as the same device on the next
+status check of a dev build (state, trusted list and caches made again). The check's answer
+inside a container was confirmed from such a shell (true there). Not tried: the message box
+itself, since that needs the IDE started from inside the container.

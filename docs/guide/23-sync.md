@@ -222,6 +222,12 @@ turn sync back on from the Sync tab if the account lists this computer again, or
 
 If the notice says this computer's sync keys are gone from its keychain, join again from the
 Sync tab: with your recovery key, or by approving this computer on another one that syncs.
+When the keys turn out to be there after all (the keychain answers again), sync comes back on
+by itself as the same computer.
+
+On Windows, the IDE doesn't open when it is started from inside another app that keeps its
+programs in a sandbox of its own (a message says so): in there it would see a mixed-up copy of
+its data. Start it from the Start menu, the taskbar or your own terminal.
 
 ### Where do I manage payment?
 On your account page, in the browser. The editor never asks for a card.

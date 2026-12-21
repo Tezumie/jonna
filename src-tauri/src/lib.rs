@@ -21,6 +21,7 @@ mod accounts;
 mod acp_agents;
 mod agent;
 mod ai;
+mod app_package;
 mod audit;
 #[cfg(feature = "desktop")]
 mod aux_window;
@@ -349,6 +350,25 @@ pub fn mcp_stdio_proxy() -> Option<i32> {
 /// terminal (`npm run dev`), the IDE inherited them, and every program in its own terminals then
 /// believed it was inside VS Code: Claude Code installed its VS Code extension and tried to talk
 /// to that window, git asked VS Code for passwords. They're removed at startup.
+/// Started inside another app's container (Windows, D501), where the data folder is a mix of
+/// that app's copies and the real files: the IDE says so and this run ends. Not for a run with
+/// its own data folder (`--user-data-dir`: test runs), which reads nothing of the user's.
+pub fn refuse_app_package() -> bool {
+    if cli::CliArgs::current().user_data_dir.is_some() {
+        return false;
+    }
+    // The product's name, from product.json (never written into the code).
+    let name = serde_json::from_str::<serde_json::Value>(include_str!("../../product.json"))
+        .ok()
+        .and_then(|v| {
+            v.get("nameShort")
+                .and_then(|n| n.as_str())
+                .map(String::from)
+        })
+        .unwrap_or_else(|| "The IDE".into());
+    app_package::refuse_inside(&name)
+}
+
 pub fn forget_parent_editor() {
     // git's password prompt: only the other editor's (the user's own stays).
     let editor_askpass = std::env::var_os("VSCODE_GIT_ASKPASS_NODE").is_some()

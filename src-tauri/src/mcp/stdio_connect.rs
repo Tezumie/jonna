@@ -204,7 +204,7 @@ impl World for Disk {
         }
         // Started from inside another app's package (Windows), the IDE would read and write
         // that package's copy of its data folder: a second, half-empty profile.
-        if self.user_data_dir.is_none() && in_app_package() {
+        if self.user_data_dir.is_none() && crate::app_package::inside() {
             return Err("The IDE can't be started from this app: the app keeps the programs it starts in a sandbox of its own, where the IDE would get a different data folder. Open the IDE yourself, then try again.".into());
         }
         #[cfg(feature = "desktop")]
@@ -216,25 +216,6 @@ impl World for Disk {
         {
             Err("This program has no window to start.".into())
         }
-    }
-}
-
-/// Whether this process runs with another app's package identity (Windows: a program started by
-/// a packaged app is kept in that app's container, with the app's own copy of `%APPDATA%`).
-fn in_app_package() -> bool {
-    #[cfg(windows)]
-    {
-        use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
-        /// APPMODEL_ERROR_NO_PACKAGE: the process has no package identity.
-        const NO_PACKAGE: u32 = 15700;
-        let mut length = 0u32;
-        // SAFETY: a length of 0 and no buffer asks only whether there is a package.
-        let answer = unsafe { GetCurrentPackageFullName(&mut length, None) };
-        answer.0 != NO_PACKAGE
-    }
-    #[cfg(not(windows))]
-    {
-        false
     }
 }
 
