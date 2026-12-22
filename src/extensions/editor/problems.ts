@@ -223,19 +223,24 @@ export function registerProblems(
           .enum(["full", "message"])
           .describe("Whole line (default) or message only")
           .optional(),
+        quiet: s
+          .boolean()
+          .describe("No notification (a button that shows a check itself)")
+          .optional(),
       }),
       effects: ["write"],
       agent: "hidden",
-      run: async ({ format, ...where }) => {
+      run: async ({ format, quiet, ...where }) => {
         const items = pick(where);
         const text = items
           .map((d) => (format === "message" ? d.message : formatProblem(d, rel)))
           .join("\n");
         await clipboardIpc.writeText(text);
-        services.notifications.show(
-          "info",
-          items.length === 1 ? "Copied the problem." : `Copied ${items.length} problems.`,
-        );
+        if (!quiet)
+          services.notifications.show(
+            "info",
+            items.length === 1 ? "Copied the problem." : `Copied ${items.length} problems.`,
+          );
         return { copied: items.length };
       },
     }),

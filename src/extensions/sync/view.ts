@@ -7,6 +7,7 @@
 // moving between the tab's own pages (as Settings does; `sync.show {page}` does it for others),
 // copying and saving the recovery key (a command's input is written to the audit log), and what
 // the person types back, which the session hands to the command.
+
 import { relativeAge } from "../../core/agent/rooms";
 import type { Json } from "../../core/dock/index";
 import { type Child, h, on } from "../../core/dom/index";
@@ -18,6 +19,7 @@ import { hasPlanPage } from "../../core/ownServices";
 import { product } from "../../core/product";
 import { effect } from "../../core/reactive/index";
 import { shareBook } from "../../core/team/shareBook";
+import { showCopied } from "../../ui/copied";
 import { type IconName, icon } from "../../ui/Icon";
 import { type MenuItem, showContextMenu, showMenu } from "../../ui/Menu";
 import { keepTimesCurrent, timeAttrs } from "../../ui/relativeTimes";
@@ -670,9 +672,10 @@ class SyncView implements DockView, PageKit {
 
   private keyStep(purpose: "setup" | "new", error: string | null): (Node | null)[] {
     const key = this.session.recoveryKey() ?? "";
+    // The button shows a check (D523).
     const copy = async () => {
       await clipboardIpc.writeText(key);
-      this.services.notifications.show("info", "Recovery key copied.", { title: "Sync" });
+      showCopied(copyButton);
     };
     const save = async () => {
       const account = this.session.profile.peek();
@@ -701,12 +704,10 @@ class SyncView implements DockView, PageKit {
       if (saved)
         this.services.notifications.show("success", "Recovery key saved.", { title: "Sync" });
     };
+    const copyButton = this.button("Copy", copy, "secondary", "copy");
     const keyBlock = [
       h("pre", { class: "sync-key", "aria-label": "Recovery key" }, key),
-      this.buttonRow(
-        this.button("Copy", copy, "secondary", "copy"),
-        this.button("Save to file…", save, "secondary", "download"),
-      ),
+      this.buttonRow(copyButton, this.button("Save to file…", save, "secondary", "download")),
     ];
     if (purpose === "new")
       return [

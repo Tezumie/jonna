@@ -115,6 +115,7 @@ unless noted.
 | · The wheel zooms pictures and drawings, a drag moves them; Models in the owner's order | D520 |
 | · Syntax colors outside the editor follow the theme; the background tasks' pill | D521 |
 | · A development build and a test run keep their web view apart from the installed app's | D522 |
+| · A copy button shows a check, not a notification | D523 |
 
 ## Seeded from PLAN §19
 
@@ -18887,3 +18888,26 @@ copied. Chats, settings and keys are not in the web view and are shared as befor
 **Checked.** `cargo clippy` (desktop and host), `cargo test --lib store::`, `browser` and
 `viewers` with the test build: the run folder holds `profile/webview/EBWebView` and is removed
 afterwards.
+
+## D523 — A copy button shows a check, not a notification
+
+**Why.** The owner: a message's copy button "opens a copied notification, can we instead make
+the icon change to a check for a moment then back ... copied notifications aren't needed
+anywhere we have an icon to swap".
+
+**Decided.**
+
+- `showCopied(button)` (ui/copied.ts): the button's icon becomes a check for 1.2 s, then its
+  own again; pressed again meanwhile, the check stays its time again. It returns false when
+  the button has no icon, and the caller notifies as before.
+- Used by: a chat message's Copy, a code block's and a diagram's copy button (in a chat, a
+  subagent's transcript and the cards that draw Markdown), a widget's Copy code, a problem's
+  copy button (the Problems view and a file's problems list; `problems.copy` has `quiet` for
+  them), Sync's recovery key Copy.
+- **Still a notification**: Copy from a menu (a message's right-click menu, the outline, the
+  keyboard shortcuts list, a commit's hash), `problems.copy` run as a command, and buttons
+  with only a label (the MCP connect dialog, the team fingerprint): there is no icon to swap.
+
+**Checked.** `copied-d523` (the check shows, nothing is announced, the icon comes back),
+`agent-widget-m7-77`, `canvas-m6-88`, `code-colors-d510`, `features-m6-28`,
+`chat-start-d503` (the last two failed once on timing and passed again).

@@ -14,6 +14,7 @@ import {
   refreshModelFaces,
   setModelFaceResolver,
 } from "../../ui/AgentFace";
+import { showCopied } from "../../ui/copied";
 import type { DockViewContext } from "../../workbench/dock/views";
 import { AGENT_SETUP } from "./catalog";
 import { chatModelKey, soloAgentOf } from "./chatAgentModel";
@@ -128,8 +129,11 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
           });
         }
       },
-      copy: (text) =>
-        void clipboardIpc.writeText(text).then(() => notifications.show("info", "Copied.")),
+      // A button shows a check (D523); a menu's Copy has no icon to swap and says so.
+      copy: (text, from) =>
+        void clipboardIpc.writeText(text).then(() => {
+          if (!from || !showCopied(from)) notifications.show("info", "Copied.");
+        }),
       root: () => workspace.root.peek() ?? "",
       relative: (path) =>
         workspace.root.peek() ? workspace.relative(path) : relativePath("", path),

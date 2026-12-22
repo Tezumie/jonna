@@ -17,6 +17,7 @@ Reusable DOM components (classes with `dispose()`):
 - `Menu` — menus and context menus (§12.5): hover submenus, disabled and checked items, ←/→.
 - `Notifications` (toasts, §12.11), `Dialog` (modal dialogs, §12.10; `signal` closes one that was
   answered elsewhere; `isModalDialogOpen()` stops keybindings under one, D203), `Sash` (resize handle),
+  `copied.ts` (`showCopied(button)`: a copy button's icon is a check for a moment, D523),
   `Icon` (Lucide sprite), `Tooltip` (§12.8: `setTooltip(el, label, command?)`, `ariaLabel: false`
   for recycled list rows, + one global
   `Tooltips` manager), `HoverCard` (`HoverCards`: an interactive card beside a hovered target,

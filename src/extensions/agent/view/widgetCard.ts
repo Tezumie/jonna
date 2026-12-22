@@ -29,6 +29,7 @@ import {
 } from "../../../core/agent/widgets";
 import { h, on } from "../../../core/dom/index";
 import { DisposableStore } from "../../../core/lifecycle/index";
+import { showCopied } from "../../../ui/copied";
 import { icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
 import { outputOrigin } from "../../editor/notebook/outputFrame";
@@ -469,7 +470,9 @@ function buildCard(
     );
     setTooltip(b, label);
     on(b, "click", () => {
-      if (ids.item) ids.run(command, target());
+      if (!ids.item) return;
+      ids.run(command, target());
+      if (glyph === "copy") showCopied(b);
     });
     return b;
   };

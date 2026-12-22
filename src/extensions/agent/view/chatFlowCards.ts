@@ -88,7 +88,7 @@ export function planCard(
     toggle(): void;
     live: boolean;
     openLink(href: string): void;
-    copy(text: string): void;
+    copy(text: string, from?: HTMLElement): void;
   },
 ): HTMLElement | null {
   const session = host.session;

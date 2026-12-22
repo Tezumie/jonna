@@ -1,0 +1,49 @@
+// D523: a copy button shows a check for a moment instead of a "Copied." notification.
+// Against tests/fixtures/mock-ollama.mjs.
+{
+  "name": "copied-d523",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "agent.newSession", "expect": { "session": { "$exists": true } } },
+    {
+      "run": "agent.send",
+      "input": { "message": "hello" },
+      "expect": { "answer": { "$exists": true } },
+      "timeoutMs": 30000
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-column .icon-button[data-key='Copy message']" }
+    },
+    // The button holds a check, and nothing was announced.
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-column .icon-button[data-key='Copy message'].is-copied .copied-check"
+      },
+      "expect": { "$length": 1 },
+      "timeoutMs": 1000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".notification", "html": 300 },
+      "expect": { "$not": { "$contains": "Copied" } }
+    },
+    // Then its own icon again.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-column .icon-button[data-key='Copy message'].is-copied" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 4000
+    }
+  ]
+}

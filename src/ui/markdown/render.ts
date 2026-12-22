@@ -11,7 +11,8 @@ import { diagramElement, mathElement } from "./visuals";
 export interface RenderOptions {
   /** Opens a link (the host decides: system browser, editor for file paths…). */
   openLink(href: string): void;
-  copy(text: string): void;
+  /** `from`: the button pressed, which shows a check once copied (D523). */
+  copy(text: string, from?: HTMLElement): void;
   /** Heading level shift: chat answers render `#` as h2 (1, default); file previews as h1 (0). */
   headingShift?: number;
   /** An image's displayable URL (a blob: URL for a workspace file), or null to show its alt text. */
@@ -190,7 +191,7 @@ function blockElement(b: Block, o: RenderOptions): HTMLElement {
       setTooltip(copy, "Copy");
       // Copies what the block shows now (streamed blocks are updated in place).
       copy.addEventListener("click", () =>
-        o.copy(copy.closest(".md-pre")?.querySelector("code")?.textContent ?? b.text),
+        o.copy(copy.closest(".md-pre")?.querySelector("code")?.textContent ?? b.text, copy),
       );
       const code = h("code", null, b.text);
       // "```src/main.rs" parses as lang "src": show (and color by) the file name instead.

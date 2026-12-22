@@ -86,7 +86,7 @@ export interface AgentViewHost {
   /** A command's result (the composer's inline / and @ lists, D389). */
   query(command: string, input?: unknown): Promise<unknown>;
   openLink(href: string): void;
-  copy(text: string): void;
+  copy(text: string, from?: HTMLElement): void;
   root(): string;
   /** A path as the workspace names it (relative; "api/…" in another folder, D251). */
   relative(path: string): string;

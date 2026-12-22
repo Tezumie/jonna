@@ -79,7 +79,7 @@ export interface ItemHost {
   relative(path: string): string;
   run(command: string, input?: unknown): void;
   openLink(href: string): void;
-  copy(text: string): void;
+  copy(text: string, from?: HTMLElement): void;
   /** Expanded tool rows / thoughts (kept across re-renders). */
   expanded: Set<string>;
   rerender(): void;
@@ -275,7 +275,7 @@ export function renderItem(item: Item, host: ItemHost, options: RenderOptions = 
             session: host.session,
             run: (command, input) => host.run(command, input),
             openLink: (href) => host.openLink(href),
-            copy: (text) => host.copy(text),
+            copy: (text, from) => host.copy(text, from),
             open: host.expanded.has(item.id),
             toggle: () => toggle(host, item.id),
             live: host.idle() && host.lastItemId() === item.id,
@@ -426,14 +426,19 @@ function answerAge(at: number): HTMLElement {
   return el;
 }
 
-const actionButton = (glyph: IconName, label: string, run: () => void): HTMLElement => {
+const actionButton = (
+  glyph: IconName,
+  label: string,
+  /** `button`: the one pressed (a copy shows its check on it, D523). */
+  run: (button: HTMLElement) => void,
+): HTMLElement => {
   const b = h(
     "button",
     { class: "icon-button", type: "button", "aria-label": label, "data-key": label },
     icon(glyph),
   );
   setTooltip(b, label);
-  on(b, "click", run);
+  on(b, "click", () => run(b));
   return b;
 };
 
@@ -647,7 +652,7 @@ function renderUser(item: Extract<Item, { type: "user" }>, host: ItemHost): HTML
       { class: "agent-msg-actions is-user" },
       // When it was sent (D493), then the buttons.
       item.at ? answerAge(item.at) : null,
-      actionButton("copy", "Copy message", () => host.copy(item.text)),
+      actionButton("copy", "Copy message", (b) => host.copy(item.text, b)),
       // A new chat from before this message, with it in the box to change (D493).
       item.sideTask || item.auto ? null : forkButton(host, item.id),
       host.idle() && !item.sideTask
@@ -861,7 +866,7 @@ function renderAssistant(
         h(
           "div",
           { class: { "agent-msg-actions": true, "is-latest": answer === "latest" } },
-          actionButton("copy", "Copy message", () => host.copy(item.text)),
+          actionButton("copy", "Copy message", (b) => host.copy(item.text, b)),
           // A new chat from this point, with this agent or another one (D422; it took the
           // place of "Hand to another agent…", D231). Before Retry, which comes and goes: the
           // row is updated in place (morph), where a button keeps its listener, so one that

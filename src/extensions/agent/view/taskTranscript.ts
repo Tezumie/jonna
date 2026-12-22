@@ -13,6 +13,7 @@ import type { Item } from "../../../core/agent/conversation";
 import { h } from "../../../core/dom/index";
 import { clipboardIpc } from "../../../core/ipc/system";
 import type { Disposable } from "../../../core/lifecycle/index";
+import { showCopied } from "../../../ui/copied";
 import { icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
 import type { WorkbenchServices } from "../../../workbench/services";
@@ -91,7 +92,11 @@ export class TaskTranscript implements Disposable {
         else if (!href.startsWith("#") && !/^(file:)?(\\\\|\/\/)/i.test(href))
           run("editor.openFile", { path: workspace.resolve(href.replace(/^file:\/\//, "")) });
       },
-      copy: (text) => void clipboardIpc.writeText(text).catch(() => {}),
+      copy: (text, from) =>
+        void clipboardIpc.writeText(text).then(
+          () => void (from && showCopied(from)),
+          () => {},
+        ),
       expanded: new Set(),
       // A run's transcript has no answers of its own to read aloud.
       readAloud: () => false,

@@ -198,8 +198,8 @@ export function registerWidgets(
     palette: false,
     run: async ({ session, item }) => {
       const w = widgetOf(sessions.require(session), item);
+      // The widget's own button shows a check (D523): no notification.
       await clipboardIpc.writeText(w.code);
-      notifications.show("info", "Copied the widget's code.");
       return { chars: w.code.length };
     },
   });

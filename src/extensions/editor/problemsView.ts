@@ -2,9 +2,11 @@
 // line:column), with a filter box. Enter or click opens the location in a preview tab; the copy
 // button on a hovered row, Ctrl/Cmd+C and the context menu copy problems or send them to the
 // agent (problemActions.ts, D129).
+
 import { h, on, replaceChildren } from "../../core/dom/index";
 import { DisposableStore } from "../../core/lifecycle/index";
 import { effect, type ReadonlySignal } from "../../core/reactive/index";
+import { showCopied } from "../../ui/copied";
 import { fileIcon, type IconName, icon } from "../../ui/Icon";
 import { showContextMenu } from "../../ui/Menu";
 import { setTooltip } from "../../ui/Tooltip";
@@ -232,7 +234,8 @@ class ProblemsView implements DockView {
     copy.addEventListener("mousedown", (e) => e.stopPropagation());
     copy.addEventListener("click", (e) => {
       e.stopPropagation();
-      this.run("problems.copy", targetOf(d));
+      this.run("problems.copy", { ...targetOf(d), quiet: true });
+      showCopied(copy);
     });
     const message = h("span", { class: "problems-message" }, d.message.split("\n")[0] ?? "");
     setTooltip(message, d.message, undefined, { placement: "below" });

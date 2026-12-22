@@ -8,6 +8,7 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - A theme's syntax colors now reach the terminal's command line and a tool call's JSON in a
   chat (they kept the default theme's).
 - Background tasks show as a one-line pill above the message box while they run.
+- A copy button shows a check for a moment in place of a "Copied" notification.
 
 ## 0.1.35
 

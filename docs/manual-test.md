@@ -5222,3 +5222,9 @@ In an installed release with a newer version out:
 1. With the installed copy open, start and stop `npm run dev` and run a UI script: the
    installed copy keeps working. Task Manager shows the development build's web view under
    `...\dev\EBWebView`.
+
+## D523 — Copy buttons
+
+1. In a chat: a message's Copy, a code block's copy button: the icon turns into a check for a
+   moment, no notification. A widget's Copy code and a problem's copy button likewise.
+2. Right-click a message → Copy: still says "Copied."

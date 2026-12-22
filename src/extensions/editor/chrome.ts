@@ -11,6 +11,7 @@ import type { DirEntry } from "../../core/ipc/fs";
 import { type Disposable, DisposableStore } from "../../core/lifecycle/index";
 import { basename, dirname, relativePath, samePath } from "../../core/paths/index";
 import { effect, signal } from "../../core/reactive/index";
+import { showCopied } from "../../ui/copied";
 import { fileIcon, type IconName, icon } from "../../ui/Icon";
 import { type MenuItem, showContextMenu, showMenu } from "../../ui/Menu";
 import { setTooltip } from "../../ui/Tooltip";
@@ -412,7 +413,8 @@ export class FileStatusBar implements Disposable {
         setTooltip(copy, "Copy problem");
         copy.addEventListener("click", (e) => {
           e.stopPropagation();
-          this.host.run("problems.copy", targetOf(d));
+          this.host.run("problems.copy", { ...targetOf(d), quiet: true });
+          showCopied(copy);
         });
         const message = h("span", { class: "file-problem-message" }, d.message);
         setTooltip(message, d.message);

@@ -190,7 +190,7 @@ export function cleanDiagramSvg(svg: string, o: { embeddedImages?: boolean } = {
 /** A ```mermaid block as a drawn diagram, with its source a click away. */
 export function diagramElement(
   source: string,
-  o: { openLink(href: string): void; copy(text: string): void },
+  o: { openLink(href: string): void; copy(text: string, from?: HTMLElement): void },
 ): HTMLElement {
   const body = h("div", { class: "md-diagram-body" });
   const code = h("pre", { class: "md-diagram-source", hidden: true }, h("code", null, source));
@@ -202,7 +202,7 @@ export function diagramElement(
   });
   const copy = h("button", { class: "icon-button", type: "button" }, icon("copy"));
   setTooltip(copy, "Copy the source");
-  copy.addEventListener("click", () => o.copy(source));
+  copy.addEventListener("click", () => o.copy(source, copy));
   // Pan and zoom (D190): Ctrl+wheel or the buttons zoom, dragging moves a zoomed diagram,
   // double-click goes back to fitting the width.
   const view = { scale: 1, x: 0, y: 0 };
