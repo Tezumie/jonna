@@ -123,6 +123,9 @@
     /* The label's own line box is its text's height, so it centers as the arrow and the dots
        do (it sat low, D521). */
     line-height: 1;
+    /* As tall as it was with the text's usual line height. */
+    box-sizing: border-box;
+    min-height: calc(var(--text-sm-lh) + var(--space-2) * 2);
     z-index: 2;
   }
   .agent-jump > .icon {
