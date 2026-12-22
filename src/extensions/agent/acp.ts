@@ -60,6 +60,7 @@ import {
 import type { WorkbenchServices } from "../../workbench/services";
 import { expandArgs } from "../lsp/servers";
 import { type ExternalAgentConfig, helpChoices, helpCommandLine, shellArg } from "./acpAgents";
+import { AgentBackgroundCommands } from "./acpBackground";
 import { TurnWatch } from "./acpChanges";
 import { AgentReviews } from "./acpReviews";
 import { rememberSettings } from "./acpSettingsCache";
@@ -198,6 +199,8 @@ export class AcpBackend {
   private readonly reviews: AgentReviews;
   /** Its subagents, each a run in the Background tasks view (D498). */
   private readonly subagents: AgentSubagents;
+  /** Commands it runs in the background inside itself, listed among the chat's (D524). */
+  private readonly background: AgentBackgroundCommands;
   /** The launching step of each subagent's step: an update of one can come without its mark. */
   private readonly childSteps = new Map<string, string>();
   /** This agent among those the Usage page can ask for plan usage, while it runs. */
@@ -216,6 +219,7 @@ export class AcpBackend {
   ) {
     this.reviews = new AgentReviews(() => session.items, this.tools);
     this.subagents = new AgentSubagents(session.id, config.name);
+    this.background = new AgentBackgroundCommands(session.id, config.name);
   }
 
   /** The subagent that the step `parent` launched (D498). */
@@ -616,6 +620,9 @@ export class AcpBackend {
         this.quietTimer = setTimeout(settle, QUIET_MS);
         return;
       }
+      // Only after it went on by itself: this also runs when nothing was written.
+      // A subagent ending makes it go on too: then it isn't known which ended.
+      if (this.between && !this.subagents.anyRunning()) this.background.wentOn();
       void this.endBetween();
       this.subagents.settle("done", true);
       if (!this.assistant?.streaming) return;
@@ -888,7 +895,11 @@ export class AcpBackend {
           });
       }
       if (parent) this.subagents.changed();
-      else this.subagents.step(f);
+      else {
+        this.subagents.step(f);
+        // An update needn't repeat the step's input: the one kept from its start.
+        this.background.step({ ...f, rawInput: args.input }, item.detail ?? "");
+      }
       this.lastTool =
         item.status === "running" ? item : this.lastTool === item ? undefined : this.lastTool;
     } else if (u.sessionUpdate === "current_mode_update" && this.client?.modes) {
@@ -1692,6 +1703,7 @@ export class AcpBackend {
     this.ideTools = "off";
     ideToolsTransport.delete(this.session.id);
     this.subagents.settle("stopped", true);
+    this.background.stopAll();
     this.quotaReader?.dispose();
     this.quotaReader = undefined;
     this.client?.dispose();

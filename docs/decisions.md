@@ -116,6 +116,7 @@ unless noted.
 | · Syntax colors outside the editor follow the theme; the background tasks' pill | D521 |
 | · A development build and a test run keep their web view apart from the installed app's | D522 |
 | · A copy button shows a check, not a notification | D523 |
+| · An external agent's own background commands are listed | D524 |
 
 ## Seeded from PLAN §19
 
@@ -18911,3 +18912,31 @@ anywhere we have an icon to swap".
 **Checked.** `copied-d523` (the check shows, nothing is announced, the icon comes back),
 `agent-widget-m7-77`, `canvas-m6-88`, `code-colors-d510`, `features-m6-28`,
 `chat-start-d503` (the last two failed once on timing and passed again).
+
+## D524 — An external agent's own background commands are listed
+
+**Why.** The owner asked Claude Code (over ACP) to run something in the background and saw
+"Nothing is working in the background.": "are they actually running or what happened". They
+ran, inside the agent's own process, which the IDE never sees; only commands an agent runs
+through the IDE's terminals were listed (D476).
+
+**Decided.**
+
+- A step whose input has a command and `run_in_background` (core/acp/backgroundCommands.ts)
+  starts a row among the chat's background tasks (acpBackground.ts), so the pill and the
+  Background tasks view show it. The id the agent gave it is read from the step's answer.
+- The process and its output are the agent's. The row's output holds a line saying so and
+  what the agent read of it (a later step naming that id: its `<stdout>` / `<stderr>`).
+- It ends when such a step says so (`<status>` completed, failed, killed, with the exit
+  code), when the agent goes on by itself between turns while it is the chat's only one and
+  no subagent runs (that is what Claude Code does once one finished), and when the agent
+  stops. With several running, each waits for the agent to read it.
+- No Stop: `stoppable: false` on the process, `canStop: false` in `ide://agent/background`,
+  and `agent.stopBackgroundTask` answers `stopped: false`. Ask the agent to stop it.
+- The answer's wording and the tags are Claude Code's today. An agent that says it another
+  way gets a row that runs until the agent stops; nothing else depends on it.
+
+**Checked.** Unit tests for the detection; `acp-parity-d489` (the mock agent starts one, it is
+listed running without Stop, reads it by id, it is done), `acp-m7-6`, `acp-tools-m7-6`,
+`agent-bgtasks-m7-70`, `agent-bgtasks-m7-71`, `agent-m7-2-processes`. Not tried against Claude
+Code itself here.

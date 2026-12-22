@@ -108,6 +108,11 @@ export class AgentSubagents {
     subagentRuns.changed();
   }
 
+  /** A subagent of the agent's still runs. */
+  anyRunning(): boolean {
+    return [...this.children.values()].some((c) => c.run.status === "running");
+  }
+
   /** One of its steps changed (its status, its output). */
   changed(): void {
     subagentRuns.changed();

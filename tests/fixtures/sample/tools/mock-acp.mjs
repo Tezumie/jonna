@@ -381,6 +381,61 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       say("MOCK subagent reported.");
       return done();
     }
+    // D524: a command the agent runs in the background inside itself, as Claude Code's Bash
+    // does: the launch ends at once with the id it gave it; a later step reads it by that id.
+    if (said("parity background start")) {
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "bgc1",
+        title: "node counter.js",
+        kind: "execute",
+        status: "pending",
+        rawInput: {
+          command: "node counter.js",
+          description: "Demo counter",
+          run_in_background: true,
+        },
+      });
+      update(sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId: "bgc1",
+        status: "completed",
+        content: [
+          {
+            type: "content",
+            content: { type: "text", text: "Command running in background with ID: mockbg7." },
+          },
+        ],
+      });
+      say("MOCK background started.");
+      return done();
+    }
+    if (said("parity background read")) {
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "bgc2",
+        title: "Read the counter's output",
+        kind: "other",
+        status: "pending",
+        rawInput: { task_id: "mockbg7", block: false },
+      });
+      update(sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId: "bgc2",
+        status: "completed",
+        content: [
+          {
+            type: "content",
+            content: {
+              type: "text",
+              text: "<status>completed</status>\n<exit_code>0</exit_code>\n<stdout>\nCOUNTER-TICK 60\n</stdout>",
+            },
+          },
+        ],
+      });
+      say("MOCK background read.");
+      return done();
+    }
     if (said("parity picture")) {
       update(sessionId, {
         sessionUpdate: "tool_call",

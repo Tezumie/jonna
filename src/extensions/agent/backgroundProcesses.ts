@@ -20,6 +20,8 @@ export type ProcessStatus = "running" | "exited" | "killed" | "failed";
 export interface BackgroundProcess {
   /** "bg1", "bg2"… (unique while the IDE runs). */
   readonly id: string;
+  /** False: it has no Stop (an external agent's own command, D524). */
+  readonly stoppable?: false;
   readonly session: string;
   readonly command: string;
   /** Workspace-relative folder it runs in ("." the root). */
@@ -71,6 +73,8 @@ export interface ProcessRunner {
     blockedHosts?: string[];
   }>;
   cancel(): Promise<void>;
+  /** False: nothing here can end it (an external agent's own command, D524). */
+  stoppable?: false;
   /** A sandboxed command's refused hosts so far (D372). */
   blockedHosts?(): Promise<string[]>;
 }
@@ -180,6 +184,7 @@ export class BackgroundProcesses {
       urls: [],
       lastOutputAt: Date.now(),
       output: new OutputBuffer(),
+      ...(run.stoppable === false && { stoppable: false as const }),
     };
     this.all.set(id, p);
     // A sandboxed command's refused hosts, while it runs (the foreground ones say so at the end).
@@ -263,7 +268,7 @@ export class BackgroundProcesses {
   /** Ends a process and what it started. False when it isn't running. */
   async kill(id: string): Promise<boolean> {
     const p = this.all.get(id.trim());
-    if (p?.status !== "running") return false;
+    if (p?.status !== "running" || p.stoppable === false) return false;
     p.status = "killed";
     this.bump();
     await p.cancel().catch(() => {});

@@ -273,6 +273,38 @@
     { "wait": 400 },
     { "run": "workbench.screenshot" },
 
+    // ---- D524: a command the agent runs in the background inside itself is listed too ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do a parity background start", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK background started" } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "running": [
+          { "kind": "command", "title": "node counter.js", "status": "running", "canStop": false }
+        ]
+      },
+      "timeoutMs": 5000
+    },
+    // The agent reads it by the id it gave it: what it printed shows, and it is over.
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do a parity background read", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK background read" } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "running": { "$length": 0 },
+        "finished": [{ "kind": "command", "title": "node counter.js", "status": "done" }]
+      },
+      "timeoutMs": 5000
+    },
+
     // ---- A step's picture shows in the chat; its line and raw output are kept ----
     {
       "run": "agent.send",

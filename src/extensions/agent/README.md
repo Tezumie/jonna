@@ -1122,6 +1122,10 @@ chat's files" under "No folder".
   running (`core/acp/turnChanges.ts` `changedByAgent`, the steps' times in `stepWindows`, D403);
   others (the person, a formatter, another agent) are left out with a note. Test:
   `tests/scripts/acp-foreign-changes-m7-117.jsonc`.
+- Its own background commands (`acpBackground.ts`, D524): a step with a command and
+  `run_in_background` (`core/acp/backgroundCommands.ts`) is a row among the chat's background
+  tasks, without Stop; it shows what the agent read of it and ends when the agent says so,
+  goes on by itself, or stops.
 - Subagents (`acpSubagents.ts`, D498): a step that launches one (`core/acp/subagents.ts`
   `subagentLaunch`) starts a run in `subagentRuns`; updates marked with that step
   (`parentCallOf`, `childSteps` in `acp.ts`) go to the run, not the chat; a subagent's plan is

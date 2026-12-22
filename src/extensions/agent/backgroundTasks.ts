@@ -110,7 +110,7 @@ function tasksOf(
       status: commandStatus(p.status, p.exitCode),
       startedAt: p.startedAt,
       endedAt: p.endedAt,
-      canStop: p.status === "running",
+      canStop: p.status === "running" && p.stoppable !== false,
       transcript: false,
       // Up and listening (D367): a server, not a spinner.
       ...(p.status === "running" && !p.monitor && p.urls.length > 0 && { serving: true }),
@@ -252,7 +252,7 @@ export function registerBackgroundTasks(
   sub.add(
     state.register("ide://agent/background", {
       description:
-        "A chat's background tasks (`?session=<id>`, default the active chat; D326): what its Background tasks view lists. Running and finished (newest first), each with kind (subagent, helper, command, monitor, pr), id, title, detail, status (running, done, failed, stopped), start and end, a subagent's tool calls (steps, failed), serving for a command that's up at an address (a server, D367), blockedHosts the command sandbox refused a command or monitor (D372); the chip's two lines. Stop one with agent.stopBackgroundTask, clear finished with agent.clearBackgroundTasks, open the view with agent.showBackgroundTasks.",
+        "A chat's background tasks (`?session=<id>`, default the active chat; D326): what its Background tasks view lists. Running and finished (newest first), each with kind (subagent, helper, command, monitor, pr), id, title, detail, status (running, done, failed, stopped), canStop false for a running one only its agent can stop, start and end, a subagent's tool calls (steps, failed), serving for a command that's up at an address (a server, D367), blockedHosts the command sandbox refused a command or monitor (D372); the chip's two lines. Stop one with agent.stopBackgroundTask, clear finished with agent.clearBackgroundTasks, open the view with agent.showBackgroundTasks.",
       get: ({ params }) => {
         const chat = sessions.find(params.session);
         if (!chat) return null;
@@ -269,6 +269,8 @@ export function registerBackgroundTasks(
           ...(t.steps && { steps: t.steps.total, failedSteps: t.steps.failed }),
           ...(t.serving && { serving: true }),
           ...(t.blockedHosts && { blockedHosts: t.blockedHosts }),
+          // Running without a Stop: an external agent's own (D498, D524).
+          ...(t.status === "running" && !t.canStop && { canStop: false }),
         });
         return {
           session: chat.id,

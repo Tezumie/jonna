@@ -5228,3 +5228,11 @@ In an installed release with a newer version out:
 1. In a chat: a message's Copy, a code block's copy button: the icon turns into a check for a
    moment, no notification. A widget's Copy code and a problem's copy button likewise.
 2. Right-click a message → Copy: still says "Copied."
+
+## D524 — An external agent's own background commands
+
+1. In a chat with Claude Code: "run `ping -n 30 127.0.0.1` in the background". The pill above
+   the message box and the Background tasks view list it as running, without a Stop button.
+2. When it ends and the agent goes on by itself (or reads its output), the row is finished and
+   shows what the agent read.
+3. Stop the chat's agent while one runs: the row says stopped.

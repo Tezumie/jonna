@@ -9,6 +9,7 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   chat (they kept the default theme's).
 - Background tasks show as a one-line pill above the message box while they run.
 - A copy button shows a check for a moment in place of a "Copied" notification.
+- Background commands that Claude Code runs inside itself are listed with a chat's background tasks.
 
 ## 0.1.35
 
