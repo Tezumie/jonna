@@ -205,6 +205,10 @@ impl BrowserService {
             .initialization_script(init_script(popup, name))
             .on_navigation(navigation)
             .on_new_window(new_window);
+        let builder = match crate::store::webview_dir() {
+            Some(dir) => builder.data_directory(dir),
+            None => builder,
+        };
         #[cfg(not(windows))]
         let builder = builder.on_download(downloads::hook(self.shared.clone()));
         let window = builder

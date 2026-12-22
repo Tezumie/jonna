@@ -113,6 +113,42 @@ pub fn simplify_verbatim(s: &str) -> Option<String> {
     None
 }
 
+/// Where this run's web views keep their files, when not in the platform's usual place
+/// (D522). WebView2 runs one browser process per such folder, shared by every program that
+/// uses it: a development build or a test run in the installed app's folder shared its
+/// browser process, and the installed app's window froze when that process went away with
+/// the other program. So a run with its own data folder (`--user-data-dir`) keeps its web
+/// view there, and a development build has a folder of its own beside the installed app's.
+/// An installed copy keeps the usual place (its sign-ins and site data stay).
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+pub fn webview_dir_for(
+    override_dir: Option<&Path>,
+    local: Option<&Path>,
+    development: bool,
+) -> Option<PathBuf> {
+    match override_dir {
+        Some(dir) => Some(dir.join("webview")),
+        None if development => local.map(|l| l.join("dev")),
+        None => None,
+    }
+}
+
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+static WEBVIEW_DIR: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+
+/// Set once at startup, before the first web view.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+pub fn set_webview_dir(dir: Option<PathBuf>) {
+    let _ = WEBVIEW_DIR.set(dir);
+}
+
+/// This run's web view folder (None: the platform's usual one). Every web view of the process
+/// is built with it: they must all be in one folder to share sign-ins and one browser process.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+pub fn webview_dir() -> Option<PathBuf> {
+    WEBVIEW_DIR.get().cloned().flatten()
+}
+
 /// The app's own directories. Their location comes from the bundle identifier in `product.json`.
 #[derive(Debug, Clone)]
 pub struct AppDirs {
@@ -169,6 +205,28 @@ impl AppDirs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn web_view_folder_apart_from_the_installed_apps() {
+        let local = Path::new("local");
+        // An installed copy: the platform's usual place.
+        assert_eq!(webview_dir_for(None, Some(local), false), None);
+        // A development build: beside it.
+        assert_eq!(
+            webview_dir_for(None, Some(local), true),
+            Some(local.join("dev"))
+        );
+        // Its own data folder (test runs, a second profile): inside that, either build.
+        let own = Path::new("profile");
+        assert_eq!(
+            webview_dir_for(Some(own), Some(local), false),
+            Some(own.join("webview"))
+        );
+        assert_eq!(
+            webview_dir_for(Some(own), None, true),
+            Some(own.join("webview"))
+        );
+    }
 
     #[test]
     fn verbatim_prefixes_are_simplified() {

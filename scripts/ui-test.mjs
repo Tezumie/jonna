@@ -274,7 +274,11 @@ for (const script of scripts) {
   // UI_TEST_KEEP=1 keeps the run's folder to look at (its screenshots are in the sample's
   // data folder, under screenshots/).
   if (process.env.UI_TEST_KEEP) console.log(`=== kept: ${work}`);
-  else await rm(work, { recursive: true, force: true }).catch(() => {});
+  // The run's own web view (D522) holds its files a moment after the app exits.
+  else
+    await rm(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }).catch(
+      () => {},
+    );
 }
 const ran = scripts.length - skipped;
 console.log(

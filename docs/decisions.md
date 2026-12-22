@@ -114,6 +114,7 @@ unless noted.
 | · A site stays inside its pane and under floating windows; the picker in DevTools | D519 |
 | · The wheel zooms pictures and drawings, a drag moves them; Models in the owner's order | D520 |
 | · Syntax colors outside the editor follow the theme; the background tasks' pill | D521 |
+| · A development build and a test run keep their web view apart from the installed app's | D522 |
 
 ## Seeded from PLAN §19
 
@@ -18854,3 +18855,35 @@ tokens are unit-tested against the theme); Jump to latest while working.
 
 **Checked.** `agent-bgtasks-m7-70`, `agent-bgtasks-m7-71`, `bgchip-d504`,
 `agent-bg-server-m7-104`, `agent-m7-2-processes`, `agent-monitor-m7-66`.
+
+## D522 — A development build and a test run keep their web view apart from the installed app's
+
+**Seen.** The owner's installed copy froze: its window stayed, with no web view processes
+left under it. On Windows a web view's files live in `<local app data>/<identifier>/EBWebView`,
+and WebView2 runs one browser process per such folder, shared by every program using it. A
+development build (`npm run dev`) and every UI test run have the installed app's identifier,
+so they used its folder and shared its browser process; when the program that had started
+that process ended, the others lost their web view. (`--user-data-dir` moved settings and
+state, not the web view.) No crash record was found: the cause is read from the shared folder
+and the missing processes.
+
+**Decided.**
+
+- `store::webview_dir_for` (tested): a run with its own data folder keeps its web view in
+  `<that folder>/webview`; a development build without one in `<local app data>/dev`; an
+  installed copy stays where it was (its sign-ins and site data are untouched).
+- Every web view of the process is built with that folder (`store::webview_dir()`): the main
+  window, popups, a browser tab's window and embedded site, the agent's page renderer. They
+  must agree to share sign-ins and one browser process. Through the builders, not WebView2's
+  environment variable, which every program the IDE starts would inherit.
+- Storage's web cache figures and "Clear cache" read the same folder.
+- `scripts/ui-test.mjs` retries removing its run folder: the run's own web view holds its
+  files for a moment after the app exits.
+
+**What changes for the owner.** A development build starts with an empty web view once: the
+built-in browser's sign-ins and anything pages kept there are the installed copy's, not
+copied. Chats, settings and keys are not in the web view and are shared as before.
+
+**Checked.** `cargo clippy` (desktop and host), `cargo test --lib store::`, `browser` and
+`viewers` with the test build: the run folder holds `profile/webview/EBWebView` and is removed
+afterwards.

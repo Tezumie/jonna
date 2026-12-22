@@ -5216,3 +5216,9 @@ In an installed release with a newer version out:
    Dismiss.
 3. Background tasks: Stop is a filled square; the finished heading reads "N finished".
 4. Scroll up in a working chat: Jump to latest's text is centered in its pill.
+
+## D522 — Web view folders
+
+1. With the installed copy open, start and stop `npm run dev` and run a UI script: the
+   installed copy keeps working. Task Manager shows the development build's web view under
+   `...\dev\EBWebView`.

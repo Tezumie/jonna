@@ -31,7 +31,12 @@ pub fn on_new_window<R: Runtime>(
         "{AUX_PREFIX}{}",
         COUNTER.fetch_add(1, Ordering::Relaxed) + 1
     );
-    let built = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
+    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url));
+    let builder = match crate::store::webview_dir() {
+        Some(dir) => builder.data_directory(dir),
+        None => builder,
+    };
+    let built = builder
         .window_features(features)
         .title(app.config().product_name.clone().unwrap_or_default())
         .min_inner_size(320.0, 240.0)

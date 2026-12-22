@@ -11,7 +11,8 @@ pub fn web_dirs(app: &tauri::AppHandle, data: &std::path::Path) -> WebDirs {
     let paths = app.path();
     WebDirs::new(
         data,
-        paths.app_local_data_dir().ok(),
+        // This run's own web view folder when it has one (D522).
+        crate::store::webview_dir().or_else(|| paths.app_local_data_dir().ok()),
         paths.app_cache_dir().ok(),
     )
 }

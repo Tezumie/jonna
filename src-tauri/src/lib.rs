@@ -1007,6 +1007,13 @@ pub fn run() {
                 ));
             }
             let dirs = store::AppDirs::resolve(app.handle(), cli.user_data_dir.as_deref())?;
+            // A development build or a run with its own data folder keeps its web view apart
+            // from the installed app's (D522).
+            store::set_webview_dir(store::webview_dir_for(
+                cli.user_data_dir.as_deref(),
+                app.path().app_local_data_dir().ok().as_deref(),
+                cfg!(debug_assertions),
+            ));
             // "Clear cache and restart" (D499): before the web view and this session's log open.
             let cleared = storage::clear_marked(
                 &dirs.data,
@@ -1123,6 +1130,10 @@ pub fn run() {
                     .on_new_window(move |url, features| {
                         aux_window::on_new_window(&handle, url, features)
                     });
+                let builder = match store::webview_dir() {
+                    Some(dir) => builder.data_directory(dir),
+                    None => builder,
+                };
                 // Downloads from a browser tab's frame go to the IDE's list (macOS, Linux; on
                 // Windows `attach_main` below follows them).
                 let builder = browser::downloads::track(

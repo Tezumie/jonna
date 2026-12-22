@@ -77,6 +77,10 @@ impl BrowserService {
             .on_new_window(new_window)
             // The IDE keeps the keyboard until the user clicks into the page.
             .focused(false);
+        let builder = match crate::store::webview_dir() {
+            Some(dir) => builder.data_directory(dir),
+            None => builder,
+        };
         #[cfg(not(windows))]
         let builder = builder.on_download(super::downloads::hook(self.shared.clone()));
         let (position, size) = bounds.physical();

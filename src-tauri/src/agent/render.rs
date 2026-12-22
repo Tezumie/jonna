@@ -102,7 +102,12 @@ pub async fn render(app: &AppHandle, url: &str, timeout_ms: u64) -> Result<Optio
         .map_err(|_| Error::Invalid("render state poisoned".into()))?
         .insert(label.clone(), tx);
     let origin = start.clone();
-    let built = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(start))
+    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(start));
+    let builder = match crate::store::webview_dir() {
+        Some(dir) => builder.data_directory(dir),
+        None => builder,
+    };
+    let built = builder
         .title("")
         .visible(false)
         .focused(false)
