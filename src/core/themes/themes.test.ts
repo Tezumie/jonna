@@ -127,3 +127,31 @@ test("colors that aren't strings (a corrupt stored theme) read as no color, not 
   >;
   assert.deepEqual(readableOnAccent(tokens), {});
 });
+
+test("syntax tokens come from the theme's rules (D521)", async () => {
+  const { scopeColor, syntaxTokens, mapVsCodeTheme } = await import("./importer");
+  const { CLAUDE_DARK } = await import("./claudeDark");
+  const rules = [
+    { scope: "keyword, storage", settings: { foreground: "#111111" } },
+    { scope: ["keyword.control"], settings: { foreground: "#222222" } },
+    { scope: "source.css entity.name.tag", settings: { foreground: "#333333" } },
+    { scope: "string", settings: { fontStyle: "italic" } },
+  ];
+  // The most specific selector wins; a parent selector covers its children.
+  assert.equal(scopeColor(rules, "keyword.control"), "#222222");
+  assert.equal(scopeColor(rules, "keyword.other"), "#111111");
+  assert.equal(scopeColor(rules, "keywords"), undefined);
+  assert.equal(scopeColor(rules, "entity.name.tag"), "#333333");
+  assert.equal(scopeColor(rules, "string"), undefined);
+  assert.equal(scopeColor(undefined, "string"), undefined);
+  assert.deepEqual(syntaxTokens(rules), {
+    "--syntax-keyword": "#111111",
+    "--syntax-operator": "#222222",
+    "--syntax-selector": "#333333",
+  });
+  // The built-in theme no longer keeps Dark+'s syntax colors outside the editor.
+  const mapped = mapVsCodeTheme(CLAUDE_DARK).tokens;
+  assert.equal(mapped["--syntax-string"], "#9ae960");
+  assert.equal(mapped["--syntax-function"], "#6cb8fe");
+  assert.equal(mapped["--syntax-variable"], "#f37b80");
+});

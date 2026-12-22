@@ -214,6 +214,7 @@ class BackgroundTasksView implements DockView {
     const { running, finished } = splitTasks(tasks);
     const now = Date.now();
     const shown = this.showAll ? finished : finished.slice(0, FINISHED_SHOWN);
+    const failed = finished.filter((t) => t.status === "failed").length;
     return h(
       "div",
       { class: "agent-bgtasks-body" },
@@ -240,7 +241,9 @@ class BackgroundTasksView implements DockView {
                 "data-action": "fold-finished",
                 "aria-expanded": String(this.finishedOpen),
               },
-              `Finished (${finished.length})`,
+              // "83 finished · 2 failed" (D521; it was "Finished (83)").
+              `${finished.length} finished`,
+              failed ? h("span", { class: "agent-bgtasks-failed" }, `· ${failed} failed`) : null,
               icon(this.finishedOpen ? "chevron-down" : "chevron-right"),
             ),
             this.finishedOpen

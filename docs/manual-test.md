@@ -5205,3 +5205,14 @@ In an installed release with a newer version out:
 4. Models and providers: the provider tiles first, then local models and agents, then Which
    model does what, then Connected.
 5. DevTools: no select button in the header; the one in Elements lights up while picking.
+
+## D521 — Theme colors, the background pill
+
+1. Claude Dark: type a command in a terminal (a program, a flag, a path, a string): its colors
+   are the theme's (green strings, blue functions), not Dark+'s. Open a tool call in a chat:
+   its JSON likewise. Switch theme: both follow.
+2. Start a background command in a chat: a one-line blue pill with a spinner sits above the
+   message box and stays there while scrolling up. Once finished it turns quiet and has
+   Dismiss.
+3. Background tasks: Stop is a filled square; the finished heading reads "N finished".
+4. Scroll up in a working chat: Jump to latest's text is centered in its pill.

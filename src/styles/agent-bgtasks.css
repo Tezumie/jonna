@@ -3,8 +3,10 @@
    muted text, hairlines, status color only on a failure. Holds up at a narrow width (titles
    ellipsize, times and buttons keep their room). Tokens only. */
 @layer extensions {
-  /* ---- The chip under the conversation ---- */
-  /* The chip and, once nothing runs, its Dismiss (D504). */
+  /* ---- The pill under the conversation ---- */
+  /* One line on the accent's tint (D521; it was a two-line bordered card): a spinner, what
+     runs, how it stands. While something runs it stays in view above the message box however
+     far up the conversation is scrolled; finished, it stays with its turn (D504) with Dismiss. */
   .agent-bgchip-row {
     display: flex;
     align-items: center;
@@ -12,29 +14,43 @@
     max-width: 100%;
     margin: var(--space-3) 0;
   }
+  .agent-bgchip-row:has(.agent-bgchip.is-running) {
+    position: sticky;
+    bottom: var(--space-2);
+    z-index: 1;
+  }
   .agent-bgchip-dismiss {
     flex: none;
   }
   .agent-bgchip {
-    flex: 1;
     min-width: 0;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
     box-sizing: border-box;
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--border-subtle);
+    padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-md);
-    background: var(--bg-surface);
-    color: var(--fg-muted);
+    /* Mixed with the surface, not see-through: the conversation scrolls under it. */
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface));
+    color: var(--accent-text);
     font-size: var(--text-sm);
     line-height: var(--text-sm-lh);
     text-align: left;
-    transition: color var(--motion-fast) var(--ease-standard);
+    transition: background var(--motion-fast) var(--ease-standard);
   }
   .agent-bgchip:hover {
+    background: color-mix(in srgb, var(--accent) 24%, var(--bg-surface));
+  }
+  /* Nothing runs any more: quiet, as the rest of a finished turn. */
+  .agent-bgchip:not(.is-running) {
+    background: var(--bg-hover);
+    color: var(--fg-muted);
+  }
+  .agent-bgchip:not(.is-running):hover {
     color: var(--fg-default);
-    border-color: var(--border-default);
+  }
+  .agent-bgchip.has-failed .agent-bgchip-detail {
+    color: var(--status-danger-fg);
   }
   .agent-bgchip-icon {
     flex: none;
@@ -46,24 +62,26 @@
     height: var(--size-icon-sm);
   }
   .agent-bgchip-text {
-    /* Takes the room, so the chevron sits at the right edge as on the other cards. */
-    flex: 1;
     display: flex;
-    flex-direction: column;
+    align-items: baseline;
+    gap: var(--space-2);
     min-width: 0;
   }
   .agent-bgchip-title {
-    color: var(--fg-default);
+    flex: none;
+    font-weight: 500;
   }
-  .agent-bgchip-title,
   .agent-bgchip-detail {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    opacity: 0.85;
   }
   .agent-bgchip-chevron {
     flex: none;
     display: inline-flex;
+    opacity: 0.7;
   }
 
   /* ---- The view ---- */
@@ -197,6 +215,15 @@
     flex: none;
     color: var(--fg-muted);
     font-variant-numeric: tabular-nums;
+  }
+  /* Stop is a filled square (an outlined one read as a checkbox, D521). */
+  .agent-bgtask-stop .icon {
+    width: calc(var(--size-icon-sm) * 0.75);
+    height: calc(var(--size-icon-sm) * 0.75);
+    fill: currentColor;
+  }
+  .agent-bgtasks-failed {
+    color: var(--status-danger-fg);
   }
   .agent-bgtask-stop,
   .agent-bgtask-chevron {

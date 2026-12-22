@@ -113,6 +113,7 @@ unless noted.
 | · Agents as rows, the team off by default, the Models page reordered, no empty folders in Chats | D518 |
 | · A site stays inside its pane and under floating windows; the picker in DevTools | D519 |
 | · The wheel zooms pictures and drawings, a drag moves them; Models in the owner's order | D520 |
+| · Syntax colors outside the editor follow the theme; the background tasks' pill | D521 |
 
 ## Seeded from PLAN §19
 
@@ -18817,3 +18818,39 @@ picker in DevTools' header sat right above the one Elements already has.
 **Checked.** `viewers`, `browser`, `browser-m7-12`, `setup-m7-6`, `providers-m7-6`,
 `agent-m6-62`, `free-start-m7-15`, `agent-faces-m7-26`, `ui-m7-5`. The wheel and the drag
 themselves are not in a UI script (no wheel helper): by hand, below.
+
+## D521 — Syntax colors outside the editor follow the theme; the background tasks' pill; Jump to latest centered
+
+**Why.** The owner, on Claude Dark: the terminal's command line and a tool call's JSON "look
+like VS Code colors"; the background tasks' card should be "1 line ... with the blue / accent
+background", keeping the spinner on its left; and Jump to latest's text sat low in its pill,
+with more room before it than after.
+
+**Found.** The `--syntax-*` tokens (function, keyword, string, variable, path, operator,
+number, comment, selector) had no source in a theme: `mapVsCodeTheme` mapped `colors` only, so
+under every theme they kept the built-in Dark+ / Light+ values. They color what isn't an
+editor: the terminal's typed command line, a tool call's JSON in a chat, DevTools, the data
+viewers. (The terminal's 16 ANSI colors and the chat's fenced code blocks already followed the
+theme.)
+
+**Decided.**
+
+- `syntaxTokens(tokenColors)` (core/themes/importer.ts, tested): each `--syntax-*` token takes
+  the foreground the theme's TextMate rules give a scope it stands for (`SYNTAX_SOURCES`),
+  picked as TextMate does (`scopeColor`: the most specific selector, a parent covering its
+  children). A theme without a rule for one keeps the base theme's.
+- **The pill**: one line on the accent's tint, the spinner first, then "2 background tasks"
+  and how they stand; it was a two-line bordered card as wide as the column. While something
+  runs it stays in view above the message box (sticky at the conversation's end); finished,
+  it is quiet (no tint) and stays with its turn with Dismiss, as D504 decided.
+- **The Background tasks view**: Stop is a small filled square (the outlined one read as a
+  checkbox); the finished tasks' heading reads "3 finished · 1 failed" (it was "Finished
+  (3)"). Rows still open to their output and steps.
+- **Jump to latest**: the label's line height is its text's, so it centers with the arrow and
+  the dots; the dots get the room the arrow's own box gives the other side.
+
+**Not seen.** The terminal and a tool call's JSON on Claude Dark in the running app (the
+tokens are unit-tested against the theme); Jump to latest while working.
+
+**Checked.** `agent-bgtasks-m7-70`, `agent-bgtasks-m7-71`, `bgchip-d504`,
+`agent-bg-server-m7-104`, `agent-m7-2-processes`, `agent-monitor-m7-66`.

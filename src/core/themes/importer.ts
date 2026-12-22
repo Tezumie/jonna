@@ -8,6 +8,70 @@ import { parseCssColor, type Rgba } from "./color";
 export interface VsCodeTheme {
   type?: "dark" | "light" | "hc" | string;
   colors?: Record<string, string>;
+  /** TextMate rules: the syntax tokens (`--syntax-*`) come from them (D521). */
+  tokenColors?: unknown;
+}
+
+/**
+ * Syntax token → the TextMate scopes it stands for, first found wins. These tokens color what
+ * isn't an editor: a terminal's command line, a tool call's JSON, DevTools. Without a source
+ * they kept the built-in theme's (Dark+'s) colors under any theme.
+ */
+export const SYNTAX_SOURCES: Record<string, readonly string[]> = {
+  "--syntax-function": ["entity.name.function", "support.function"],
+  "--syntax-keyword": ["keyword", "storage.type", "storage"],
+  "--syntax-string": ["string"],
+  "--syntax-variable": ["support.type.property-name", "meta.object-literal.key", "variable"],
+  "--syntax-path": ["entity.name.type", "support.type", "entity.name.class"],
+  "--syntax-operator": ["keyword.control", "keyword.operator", "keyword"],
+  "--syntax-number": ["constant.numeric", "constant"],
+  "--syntax-comment": ["comment"],
+  "--syntax-selector": ["entity.name.tag", "entity.other.attribute-name"],
+};
+
+/**
+ * The foreground a theme's rules give `scope`, as TextMate picks it: the rule whose selector is
+ * the scope or a parent of it ("keyword" for "keyword.control"), the most specific one, a later
+ * rule winning a tie. Selectors with a parent ("source.css entity.name.tag") count by their
+ * last part.
+ */
+export function scopeColor(tokenColors: unknown, scope: string): string | undefined {
+  if (!Array.isArray(tokenColors)) return undefined;
+  let best: { length: number; color: string } | undefined;
+  for (const rule of tokenColors as unknown[]) {
+    if (!rule || typeof rule !== "object") continue;
+    const { scope: selectors, settings } = rule as { scope?: unknown; settings?: unknown };
+    const color = (settings as { foreground?: unknown } | undefined)?.foreground;
+    if (typeof color !== "string" || !COLOR.test(color)) continue;
+    const list =
+      typeof selectors === "string"
+        ? selectors.split(",")
+        : Array.isArray(selectors)
+          ? selectors
+          : [];
+    for (const raw of list) {
+      if (typeof raw !== "string") continue;
+      const selector = raw.trim().split(/\s+/).pop() ?? "";
+      if (!selector || (scope !== selector && !scope.startsWith(`${selector}.`))) continue;
+      if (!best || selector.length >= best.length) best = { length: selector.length, color };
+    }
+  }
+  return best?.color;
+}
+
+/** The `--syntax-*` tokens a theme's rules give (only those it has a rule for). */
+export function syntaxTokens(tokenColors: unknown): Record<string, string> {
+  const tokens: Record<string, string> = {};
+  for (const [token, scopes] of Object.entries(SYNTAX_SOURCES)) {
+    for (const scope of scopes) {
+      const color = scopeColor(tokenColors, scope);
+      if (color) {
+        tokens[token] = color;
+        break;
+      }
+    }
+  }
+  return tokens;
 }
 
 /** Token → VS Code keys, first match wins. */
@@ -156,6 +220,7 @@ export function mapVsCodeTheme(theme: VsCodeTheme): {
   const own = [colors["button.foreground"], colors["badge.foreground"]].find(valid);
   if (tokens["--accent"] && own) tokens["--fg-on-accent"] = own;
   Object.assign(tokens, readableOnAccent(tokens));
+  Object.assign(tokens, syntaxTokens(theme.tokenColors));
   return { kind, tokens };
 }
 

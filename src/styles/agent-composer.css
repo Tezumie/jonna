@@ -120,7 +120,15 @@
     background: var(--bg-overlay);
     box-shadow: var(--shadow-1);
     font-size: var(--text-sm);
+    /* The label's own line box is its text's height, so it centers as the arrow and the dots
+       do (it sat low, D521). */
+    line-height: 1;
     z-index: 2;
+  }
+  .agent-jump > .icon {
+    flex: none;
+    width: var(--size-icon-sm);
+    height: var(--size-icon-sm);
   }
   /* The agent still working (D273): three dots pulse in turn after the label. */
   .agent-jump-dots {
@@ -130,6 +138,8 @@
   }
   .agent-jump.is-working .agent-jump-dots {
     display: inline-flex;
+    /* The arrow has air inside its box; the dots have none: the same room on both sides. */
+    margin-left: var(--space-1);
   }
   .agent-jump-dots > span {
     width: 4px;

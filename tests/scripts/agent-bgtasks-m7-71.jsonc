@@ -52,7 +52,7 @@
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-bgtasks .agent-bgtasks-section-title", "html": 200 },
-      "expect": [{ "html": { "$contains": "Finished (3)" } }],
+      "expect": [{ "html": { "$contains": "3 finished" } }],
       "timeoutMs": 5000
     },
     {

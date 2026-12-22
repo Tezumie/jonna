@@ -470,7 +470,8 @@ Charts and diagrams are ```mermaid in the answer and math is `$…$`, drawn by t
   `"command"` (`agent.voice.command`: the recording saved as a WAV by `speechIpc.recordingSave`,
   `{file}` in the command, its output the text), `agent.voice.prompt` (a service's hint) and
   `agent.voice.replacements` (`applyReplacements`, any engine).
-- The background tasks' card (`view/backgroundChip.ts`): the last row while something runs;
+- The background tasks' pill (`view/backgroundChip.ts`; one line on the accent's tint, sticky
+  above the message box while something runs, D521): the last row while something runs;
   once finished it stays under the turn it ended with (`AgentView.chipAfter`) and has Dismiss
   (`agent.clearBackgroundTasks`), D504.
 - A message's right-click menu (`view/messageMenu.ts`, D514): copy, copy as Markdown,

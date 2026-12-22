@@ -3,6 +3,12 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- A theme's syntax colors now reach the terminal's command line and a tool call's JSON in a
+  chat (they kept the default theme's).
+- Background tasks show as a one-line pill above the message box while they run.
+
 ## 0.1.35
 
 - **Customize is reorganized.** A navigation on the left, as Settings has, groups everything
