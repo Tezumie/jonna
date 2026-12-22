@@ -51,12 +51,14 @@
     background: var(--fg-muted);
     transition: transform var(--motion-fast) ease;
   }
+  /* On is the accent, as every other switch is (.switch in Settings). */
   .agent-page-switch:checked {
-    background: var(--bg-selected);
+    border-color: transparent;
+    background: var(--accent);
   }
   .agent-page-switch:checked::after {
     transform: translateX(12px);
-    background: var(--fg-default);
+    background: var(--fg-on-accent);
   }
   .agent-page-switch:focus-visible {
     outline: 2px solid var(--focus-ring);
@@ -230,6 +232,31 @@
   .customize-head {
     padding-bottom: var(--space-6);
   }
+  /* All / This project / You: what isn't the picked place is hidden (its groups and rows say
+     where they live with data-group or data-scope). */
+  .customize-filter {
+    display: flex;
+    width: fit-content;
+    max-width: 760px;
+    margin: calc(var(--space-2) * -1) auto var(--space-6);
+  }
+  .customize-filter[hidden] {
+    display: none;
+  }
+  .customize-scroll:has(> .customize-head) > .customize-filter {
+    margin-left: max(0px, calc((100% - 760px) / 2));
+  }
+  .customize-body[data-show="project"]
+    :is([data-group], [data-scope]):not(
+      [data-group="project"],
+      [data-group="workspace"],
+      [data-scope="project"],
+      [data-scope="workspace"]
+    ),
+  .customize-body[data-show="user"]
+    :is([data-group], [data-scope]):not([data-group="user"], [data-scope="user"]) {
+    display: none;
+  }
   .customize-head .ai-title {
     margin-bottom: var(--space-1);
   }
@@ -272,17 +299,75 @@
   .customize-body .ai-header:not(:has(.ai-header-actions > *)) {
     display: none;
   }
-  /* Permissions: the name over the patterns' groups, and the three ways of asking. */
-  .page-part {
+  /* Permissions (D516): a card for each kind of action, its patterns as chips inside. */
+  .page-part-lead {
+    margin: 0 0 var(--space-3);
+  }
+  .perm-kind {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    margin-bottom: calc(var(--space-4) * -1);
+    min-width: 0;
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-raised);
   }
-  .page-part-title {
-    margin: 0;
-    font-size: var(--text-md);
-    font-weight: 600;
+  .perm-kind-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+  .perm-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding-left: calc(28px + var(--space-5));
+  }
+  .perm-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    max-width: 100%;
+    height: var(--size-control-sm);
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--bg-chip);
+    color: var(--fg-default);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+    transition: background-color var(--motion-fast);
+  }
+  .perm-chip > code {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .perm-chip:not(.is-static):hover {
+    background: var(--bg-selected);
+  }
+  .perm-chip.is-static {
+    cursor: default;
+  }
+  .perm-chip:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+  /* Allow is the one answer that lets something through: it alone takes the status color. */
+  .perm-chip-answer {
+    color: var(--fg-subtle);
+    font-size: var(--text-xs);
+  }
+  .perm-chip-answer.is-allow {
+    color: var(--status-success-fg);
+  }
+  .perm-kind > .ai-form {
+    padding-left: calc(28px + var(--space-5));
   }
   @container (max-width: 640px) {
     .customize-nav-group,

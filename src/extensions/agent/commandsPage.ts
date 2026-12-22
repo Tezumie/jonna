@@ -205,6 +205,7 @@ export function registerCommandsPage(sub: DisposableStore, services: WorkbenchSe
       keywords: "slash prompts /",
       order: 37,
       group: "can",
+      scopes: true,
       items: async () =>
         (await slashCommands(services))
           .filter((c) => c.path)

@@ -19,7 +19,8 @@ groups the pages by what they are for, and its search box finds a page or someth
 rule, an MCP server, a skill) by name. **Overview** lists what needs you, such as a server
 waiting for a sign-in, and each group at a glance. Every way in, like **Manage providers** or
 **Configure agents…**, opens it at its page; **Agent settings** at the foot of the navigation
-goes to the agent's other settings. [Open Customize](command:agent.customize)
+goes to the agent's other settings. Over Rules, Memory, Skills and Commands, **All / This
+project / You** shows only what lives in that place. [Open Customize](command:agent.customize)
 
 | Page | What it holds |
 |---|---|

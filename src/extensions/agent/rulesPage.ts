@@ -423,6 +423,7 @@ export function registerRulesPage(
       keywords: "agents.md cursor copilot claude instructions scope subagents template",
       order: 30,
       group: "knows",
+      scopes: true,
       items: async () =>
         (await rules.all()).map((r) => ({
           label: r.path,

@@ -78,7 +78,11 @@ export function subagentsSection(
 
   const add = h(
     "button",
-    { class: "button button-secondary ae-sub-new", type: "button", "data-key": "new-subagent" },
+    {
+      class: "button button-ghost button-sm page-add ae-sub-new",
+      type: "button",
+      "data-key": "new-subagent",
+    },
     icon("plus"),
     "New subagent",
   );

@@ -19,6 +19,7 @@ import { isUserCaller } from "../../core/permissions/commandGuards";
 import { effect } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import { type IconName, icon } from "../../ui/Icon";
+import { setTooltip } from "../../ui/Tooltip";
 import type { DockView } from "../../workbench/dock/views";
 import type { WorkbenchServices } from "../../workbench/services";
 import { approveRules, registerApproveGate } from "./approveDecisions";
@@ -27,7 +28,6 @@ import type { McpClients } from "./mcp";
 import {
   addButton,
   cardRow,
-  emptyNote,
   pageButton,
   pageGroup,
   pageHeader,
@@ -150,15 +150,25 @@ class AutoApproveView implements DockView {
             ],
             anchor,
           );
-        return cardRow(st, {
-          attrs: { "data-pattern": pattern, "data-category": category },
-          glyph: icon(glyph),
-          name: h("code", null, pattern),
-          label: pattern,
-          badges: [allow ? "Allow" : "Ask"],
-          open: () => menu(),
-          more: menu,
-        });
+        // A chip in its kind's card (D516): the pattern and what it does; a click opens its menu.
+        const chip = h(
+          "button",
+          {
+            class: "perm-chip",
+            type: "button",
+            "data-pattern": pattern,
+            "data-category": category,
+            "aria-label": `${pattern}: ${allow ? "allow" : "ask"}`,
+          },
+          h("code", null, pattern),
+          h(
+            "span",
+            { class: { "perm-chip-answer": true, "is-allow": allow } },
+            allow ? "Allow" : "Ask",
+          ),
+        );
+        st.add(on(chip, "click", () => void menu(chip)));
+        return chip;
       });
       // What the older lists say still counts: shown, not edited here.
       const legacy =
@@ -168,16 +178,23 @@ class AutoApproveView implements DockView {
               ...(settings.peek<string[]>("agent.deniedCommands") ?? []).map((p) => [p, "Ask"]),
             ]
           : [];
-      const legacyRows = legacy.map(([p, what]) =>
-        cardRow(st, {
-          attrs: { "data-legacy": p ?? "" },
-          glyph: icon(glyph),
-          name: h("code", null, p ?? ""),
-          label: p ?? "",
-          badges: [what ?? ""],
-          details: [what === "Allow" ? "agent.allowedCommands" : "agent.deniedCommands"],
-        }),
-      );
+      const legacyRows = legacy.map(([p, what]) => {
+        const chip = h(
+          "span",
+          { class: "perm-chip is-static", "data-legacy": p ?? "" },
+          h("code", null, p ?? ""),
+          h(
+            "span",
+            { class: { "perm-chip-answer": true, "is-allow": what === "Allow" } },
+            what ?? "",
+          ),
+        );
+        setTooltip(
+          chip,
+          `From ${what === "Allow" ? "agent.allowedCommands" : "agent.deniedCommands"}: edit it in Settings`,
+        );
+        return chip;
+      });
       const open = this.adding === category;
       const pattern = textInput(`${info.title} pattern`, "", info.example);
       const mode = selectInput(
@@ -226,19 +243,29 @@ class AutoApproveView implements DockView {
         },
         { "data-new": category, title: `Add a pattern for ${info.title.toLowerCase()}` },
       );
-      return pageGroup(
-        info.title,
-        rows.length + legacyRows.length,
-        [add],
-        [
-          form,
-          rows.length || legacyRows.length
-            ? h("div", { class: "mcp-list" }, ...rows, ...legacyRows)
-            : form
-              ? null
-              : emptyNote(info.lead),
-        ],
-        { "data-group": category },
+      const count = rows.length + legacyRows.length;
+      return h(
+        "div",
+        { class: "perm-kind", "data-group": category },
+        h(
+          "div",
+          { class: "perm-kind-head" },
+          h("span", { class: "mcp-row-icon" }, icon(glyph)),
+          h(
+            "span",
+            { class: "mcp-row-main" },
+            h(
+              "span",
+              { class: "mcp-row-title" },
+              h("span", { class: "mcp-row-name" }, info.title),
+              count ? h("span", { class: "mcp-group-count" }, String(count)) : null,
+            ),
+            h("span", { class: "mcp-row-detail", title: info.lead }, info.lead),
+          ),
+          add,
+        ),
+        form,
+        count ? h("div", { class: "perm-chips" }, ...rows, ...legacyRows) : null,
       );
     });
     // How much it asks (the composer's access menu sets the same setting), then the patterns
@@ -296,17 +323,20 @@ class AutoApproveView implements DockView {
     this.body.replaceChildren(
       pageHeader("Permissions", null),
       pageGroup("How much it asks", null, [], [modes], { "data-group": "mode" }),
-      h(
-        "div",
-        { class: "page-part" },
-        h("h2", { class: "page-part-title" }, "Exceptions"),
-        h(
-          "p",
-          { class: "ai-section-lead page-part-lead" },
-          "Patterns that are always allowed, or always ask, whatever the choice above.",
-        ),
+      pageGroup(
+        "Exceptions",
+        null,
+        [],
+        [
+          h(
+            "p",
+            { class: "ai-section-lead page-part-lead" },
+            "Patterns that are always allowed, or always ask, whatever the choice above. The most specific one wins.",
+          ),
+          h("div", { class: "mcp-list" }, ...sections),
+        ],
+        { "data-group": "exceptions" },
       ),
-      ...sections,
       pageGroup("Protections", null, [], [h("div", { class: "mcp-list" }, ...protections)], {
         "data-group": "protections",
       }),

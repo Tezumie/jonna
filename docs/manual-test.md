@@ -5166,3 +5166,10 @@ In an installed release with a newer version out:
    face" unfolds the faces.
 6. The search fields of Settings, Docs and Customize, and the browser's address field, are
    the color of what they sit on. The message box's border changes only a little on focus.
+
+## D517 — Customize's pages
+
+1. Any switch that is on in Customize is the accent color.
+2. Permissions: each kind of action is one card; add a pattern and it shows as a chip in its
+   card; click the chip for the other answer or Remove.
+3. Skills, Commands, Rules, Memory: All / This project / You shows only that place's groups.

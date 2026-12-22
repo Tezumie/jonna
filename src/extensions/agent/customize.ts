@@ -61,6 +61,11 @@ export interface CustomizeSection {
   page: Pick<DockViewDescriptor, "create">;
   /** What it holds now, for the count, the search and Needs you. */
   items?: () => Promise<CustomizeItem[]>;
+  /**
+   * Its page lists things by where they live (its groups carry data-group or data-scope:
+   * project / workspace, user, team): the shell shows All, This project and You over it.
+   */
+  scopes?: boolean;
   /** One line for the overview in place of the count ("Chats use …"). */
   summary?: () => string;
 }
@@ -127,6 +132,9 @@ class CustomizeView implements DockView {
   private readonly own: HTMLElement;
   private readonly body: HTMLElement;
   private readonly scroller: HTMLElement;
+  /** All / This project / You, over a page that lists by where things live. */
+  private readonly filter: HTMLElement;
+  private readonly scope = signal<"all" | "project" | "user">("all");
   private readonly searches: HTMLInputElement[] = [];
   private child: { id: string; view: DockView; store: DisposableStore } | null = null;
   private visible = false;
@@ -169,7 +177,48 @@ class CustomizeView implements DockView {
     this.head = h("header", { class: "customize-head" });
     this.own = h("div", { class: "customize-own ai-setup" });
     this.body = h("div", { class: "customize-body" });
-    this.scroller = h("div", { class: "customize-scroll" }, this.head, this.own, this.body);
+    this.filter = h("div", {
+      class: "segmented customize-filter",
+      role: "radiogroup",
+      "aria-label": "Show",
+    });
+    for (const [id, label] of [
+      ["all", "All"],
+      ["project", "This project"],
+      ["user", "You"],
+    ] as const) {
+      const b = h(
+        "button",
+        { class: "segment", type: "button", role: "radio", "data-show": id },
+        label,
+      );
+      this.store.add(
+        on(b, "click", () => {
+          this.scope.value = id;
+        }),
+      );
+      this.filter.append(b);
+    }
+    this.store.add(
+      effect(() => {
+        const scope = this.scope.value;
+        this.body.dataset.show = scope;
+        for (const b of this.filter.children) {
+          const picked = (b as HTMLElement).dataset.show === scope;
+          b.classList.toggle("is-selected", picked);
+          b.setAttribute("aria-checked", String(picked));
+        }
+        return undefined;
+      }),
+    );
+    this.scroller = h(
+      "div",
+      { class: "customize-scroll" },
+      this.head,
+      this.filter,
+      this.own,
+      this.body,
+    );
     this.element = h(
       "div",
       { class: "customize", tabindex: "-1" },
@@ -346,6 +395,8 @@ class CustomizeView implements DockView {
       this.own.replaceChildren();
     }
     const showOwn = !!q || !section;
+    this.filter.hidden = showOwn || !section?.scopes;
+    if (this.filter.hidden) this.scope.value = "all";
     this.own.hidden = !showOwn;
     this.body.hidden = showOwn;
     if (section && this.child?.id !== section.id) queueMicrotask(() => this.mount(section.id));
@@ -564,8 +615,11 @@ class CustomizeView implements DockView {
   }
 
   focus(): void {
+    // Focusing the page inside must not scroll the heading away.
+    const top = this.scroller.scrollTop;
     if (this.child?.view.focus) this.child.view.focus();
     else this.element.focus();
+    this.scroller.scrollTop = top;
   }
 
   serialize(): Json {

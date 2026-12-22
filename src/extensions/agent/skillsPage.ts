@@ -268,6 +268,7 @@ export function registerSkillsPage(
       keywords: "skills SKILL.md claude cursor workflow",
       order: 35,
       group: "can",
+      scopes: true,
       items: async () =>
         (await skills.all()).skills.map((x) => ({ label: x.name, detail: x.description })),
       page: { create: () => new SkillsView(services, skills) },

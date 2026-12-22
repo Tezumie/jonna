@@ -547,11 +547,11 @@
   .ae-sub-master {
     padding: 0;
   }
+  /* Rows as the Customize pages draw theirs (D516): separate raised cards, no outline. */
   .ae-sub-list {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
+    gap: var(--space-2);
     container-type: inline-size;
   }
   .ae-sub-row {
@@ -559,9 +559,8 @@
     align-items: center;
     gap: var(--space-5);
     padding: var(--space-4) var(--space-5);
-  }
-  .ae-sub-row + .ae-sub-row {
-    border-top: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-raised);
   }
   .ae-sub-list.is-off .ae-sub-row:not([data-subagent="explore"]),
   .ae-sub-row.is-off .ae-sub-text {

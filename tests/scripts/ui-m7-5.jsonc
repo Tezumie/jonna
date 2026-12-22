@@ -154,6 +154,15 @@
       "expect": { "$length": 3 },
       "timeoutMs": 3000
     },
+    // D517: the filter by place hides the other place's groups.
+    { "run": "agent.customize", "input": { "section": "skills" } },
+    { "run": "dev.click", "input": { "selector": ".customize-filter [data-show='user']" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".customize-body [data-group='workspace']" },
+      "expect": [{ "display": "none" }],
+      "timeoutMs": 3000
+    },
     { "run": "agent.showHooks" },
     {
       "run": "dev.inspectDom",

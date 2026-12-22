@@ -109,6 +109,7 @@ unless noted.
 | · A message's right-click menu; the default browser by name; pinned chapters | D514 |
 | · A folder whose chats are all pinned isn't listed empty | D515 |
 | · Customize laid out as Settings is; Permissions, Memory, Hooks; the agent page in cards | D516 |
+| · Compact exceptions, a filter by place, blue switches on Customize's pages | D517 |
 
 ## Seeded from PLAN §19
 
@@ -18681,3 +18682,32 @@ file, a dialog, a menu). Search does not look inside files.
 **Checked.** `ui-m7-5` (the navigation, the search, the overview, the model table, Memory,
 Hooks, Permissions, the new agent page), `agents-one-list-m7-35`, `agent-faces-m7-26`,
 `agent-m7-5`, `skills-m7-5`.
+
+## D517 — Customize's pages closer to the mock-up: compact exceptions, a filter by place, blue switches
+
+**Why.** After D516 the owner asked for the individual pages to follow the mock-up further
+where it made sense, and pointed out that a switch that is on in these pages was grey, not
+the accent as everywhere else.
+
+**Decided.**
+
+- **Switches**: the pages' switch (`.agent-page-switch`) is the accent when on, as Settings'
+  `.switch` is. It had been a quiet grey since the pages were written.
+- **Permissions, exceptions**: one list, a card for each kind of action (its icon, name,
+  what a pattern does, Add), with its patterns inside as chips (the pattern and Allow or Ask;
+  a click opens the same menu: the other answer, Remove). Six headed groups with a row per
+  pattern took a screen to say "nothing yet". Allow alone takes the success color: it is the
+  answer that lets something through.
+- **A filter by place** (`scopes` on a section): All, This project, You over Rules, Memory,
+  Skills and Commands. The shell hides the groups and rows of the other place by their
+  `data-group` / `data-scope`; the pages are unchanged.
+- **Subagents** on the Agents page are rows as the other pages draw them (raised cards, the
+  quiet New button), not an outlined table.
+- **Which model does what**: the model chips are one width, so they line up.
+- A page opened from another keeps its heading in view (focusing the page inside scrolled it
+  away).
+
+**Kept.** Agents stay cards with their faces (the mock-up had rows): the cards carry more and
+are the owner's earlier design. The side panel for a row's details is still not built.
+
+**Checked.** `ui-m7-5`, `agent-m7-5`, `skills-m7-5`, `agents-one-list-m7-35`.

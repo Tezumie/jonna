@@ -321,6 +321,7 @@ export function registerMemoryAndHooksPages(
       keywords: "memory notes remember tidy dream",
       order: 32,
       group: "knows",
+      scopes: true,
       page: { create: () => new MemoryView(services) },
       items: async () => {
         const found = await notes(services);

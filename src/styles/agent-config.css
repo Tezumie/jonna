@@ -307,8 +307,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* One width, so the chips line up down the table. */
   .ag-row .ac-model {
-    flex: 0 1 200px;
+    flex: 0 0 200px;
   }
   /* Off: the face fades, the name quiets. */
   .ag-card.is-off .agent-face,
