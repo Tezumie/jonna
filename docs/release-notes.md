@@ -3,7 +3,7 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
-## Next
+## 0.1.37
 
 - **Widgets in chat look like the app**: sliders, buttons, icons and cards come ready-styled,
   so a timer or a table with sliders you ask for fits the theme. Each widget sits in its own
@@ -16,6 +16,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - Code blocks in an answer are colored right away (some stayed plain until a restart).
 - Claude Dark: the terminal's colors are the theme's syntax colors, as bright as in a file.
 - Read aloud shows its loading line again while a slow voice makes the next piece.
+- An empty chat with no model: the two setup cards are quieter and sit apart from the
+  message box.
 
 ## 0.1.36
 
