@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { overlaps, physicalBounds, placement, samePlacement } from "./embedGeometry";
+import { clipped, overlaps, physicalBounds, placement, samePlacement } from "./embedGeometry";
 
 test("the page area in physical pixels, without gaps", () => {
   assert.deepEqual(physicalBounds({ left: 10, top: 20, width: 300, height: 200 }, 1.5), {
@@ -48,4 +48,17 @@ test("placement: hidden without area or while covered", () => {
   assert.equal(samePlacement(null, shown), false);
   // Two hidden placements are the same whatever their bounds.
   assert.equal(samePlacement(placement(null, [], 1, 1), placement(area, [menu], 1, 1)), true);
+});
+
+test("clipped: only what the ancestors show", () => {
+  const stage = { left: 0, top: 40, width: 800, height: 60 };
+  // A pane 30px tall cuts the stage's least height.
+  assert.deepEqual(clipped(stage, [{ left: 0, top: 0, width: 800, height: 70 }]), {
+    left: 0,
+    top: 40,
+    width: 800,
+    height: 30,
+  });
+  assert.deepEqual(clipped(stage, []), stage);
+  assert.equal(clipped(stage, [{ left: 0, top: 0, width: 800, height: 40 }]), null);
 });

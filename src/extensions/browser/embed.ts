@@ -10,7 +10,7 @@ import { browserIpc } from "../../core/ipc/browser";
 import { type Disposable, DisposableStore, toDisposable } from "../../core/lifecycle/index";
 import { effect } from "../../core/reactive/index";
 import type { WorkbenchServices } from "../../workbench/services";
-import { type Box, type Placement, placement, samePlacement } from "./embedGeometry";
+import { type Box, clipped, type Placement, placement, samePlacement } from "./embedGeometry";
 
 /** After the last change the loop keeps checking this many frames, then sleeps. */
 const SETTLE_FRAMES = 30;
@@ -24,9 +24,33 @@ const MAX_PRESS_MS = 10_000;
  */
 const PASS_THROUGH = [".tooltip", ".debug-float"];
 
-/** Overlays of the IDE's page that cover a webview: everything on top of the workbench. */
-function overlayBoxes(doc: Document): Box[] {
+/** The areas `el`'s ancestors cut their content to (anything but overflow: visible). */
+function clipBoxes(el: Element): Box[] {
   const boxes: Box[] = [];
+  for (let p = el.parentElement; p && p !== el.ownerDocument.body; p = p.parentElement) {
+    const style = getComputedStyle(p);
+    if (style.overflowX !== "visible" || style.overflowY !== "visible")
+      boxes.push(p.getBoundingClientRect());
+  }
+  return boxes;
+}
+
+/**
+ * Overlays of the IDE's page that cover a webview: everything on top of the workbench, and the
+ * floating dock windows above the one `slot` is in (D519: a floating window over a docked
+ * browser tab was drawn under the site).
+ */
+function overlayBoxes(doc: Document, slot: Element): Box[] {
+  const boxes: Box[] = [];
+  const own = slot.closest(".dock-floating");
+  for (const float of Array.from(doc.querySelectorAll(".dock-floating"))) {
+    if (float === own) continue;
+    // Floating windows stack in document order: one before the slot's own is under it.
+    if (own && !(own.compareDocumentPosition(float) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+    const style = getComputedStyle(float);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    boxes.push(float.getBoundingClientRect());
+  }
   const visible = (el: Element) => {
     if (PASS_THROUGH.some((sel) => el.matches(sel))) return null;
     const style = getComputedStyle(el);
@@ -206,8 +230,9 @@ export class EmbeddedSite implements Disposable {
     const win = this.slot.ownerDocument.defaultView ?? window;
     const visible =
       this.shown && this.slot.isConnected && win.document.visibilityState !== "hidden";
-    const r = visible ? this.slot.getBoundingClientRect() : null;
-    const covers = r && r.width > 0 ? overlayBoxes(win.document) : [];
+    const whole = visible ? this.slot.getBoundingClientRect() : null;
+    const r = whole && whole.width > 0 ? clipped(whole, clipBoxes(this.slot)) : null;
+    const covers = r ? overlayBoxes(win.document, this.slot) : [];
     return placement(r, covers, win.devicePixelRatio, this.zoom());
   }
 

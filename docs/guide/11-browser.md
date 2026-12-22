@@ -31,10 +31,8 @@ or anywhere else.
 | Reload | Reloads the page (F5 or Ctrl+R); Shift+click reloads without the cache |
 | Address | The page's address (Ctrl+L) |
 | Console counts | The page's errors and warnings; click to open the Console |
-| Select an element | Click an element in the page to inspect it (Ctrl+Shift+C) |
 | DevTools | Shows or hides the developer tools (F12 or Ctrl+Shift+I) |
 | Open in system browser | Opens the address in your default browser |
-| Open in its own window | Moves the page into a window of its own |
 | More (…) | The menu below |
 
 The **More** menu has **Reload without cache**, **Copy address**, **Device size (responsive
@@ -101,8 +99,8 @@ embedding isn't available or fails, sites open in their own window.
 
 ### Pages in their own window
 
-**Open in its own window** in the toolbar, or **Open in a new window (with DevTools)** in the
-More menu, moves the page into a separate window. **Open only the page in a window** keeps the
+**Open in a new window (with DevTools)** in the More menu moves the page into a separate
+window. **Open only the page in a window** keeps the
 toolbar and DevTools in the tab and shows just the page in the window. A page you popped out
 comes back popped out after a restart; **Move back into the main window** (or **Show page in this
 tab**) returns it.
@@ -116,7 +114,7 @@ In a narrow DevTools the tab names turn into icons and the panes stack.
 ### Elements
 
 - The page's DOM as a tree: hover a node to highlight it in the page, expand it to load its
-  children. Press Ctrl+Shift+C (or the select button) and click an element in the page to select
+  children. Press Ctrl+Shift+C (or the select button, first in DevTools' header) and click an element in the page to select
   it.
 - Edit attributes and text, edit a node as HTML, or delete it.
 - Ctrl+F in the tree finds by CSS selector or text; Enter and Shift+Enter move between matches.

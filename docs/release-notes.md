@@ -14,6 +14,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   and each AI feature.
 - **Agents** are a list: one row each, with its model and switch. A new install starts with
   the main agent alone; Plato and Gabby are there, switched off, to turn on or copy from.
+- **Browser tab**: a site no longer draws over the pane below it or over a floating window.
+  The element picker moved into DevTools' header, and the address field has one button.
 - The Chats panel never lists a folder with no chats in it.
 - The new agent page is tidier: the face sits beside the name, and the rest is in cards.
 - Search fields in Settings, Docs and the browser's address bar take their panel's color.

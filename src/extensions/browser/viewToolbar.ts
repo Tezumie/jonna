@@ -1,6 +1,7 @@
 // The browser tab's toolbar (view.ts, split out in D247): back, forward, reload (turning while the page loads), the
-// address field with "open in system browser" and "own window" inside it, the element picker,
-// DevTools with its error / warning badges, More, and the progress line. It only builds the
+// address field with "open in system browser" inside it, DevTools with its error / warning
+// badges, More, and the progress line. The element picker is in DevTools' header and the window
+// of its own in More (D519). It only builds the
 // elements and wires them to the tab's actions; the tab keeps its own state.
 import { h, on } from "../../core/dom/index";
 import type { DisposableStore } from "../../core/lifecycle/index";
@@ -16,11 +17,9 @@ export interface ToolbarActions {
   back(): void;
   forward(): void;
   reload(): void;
-  togglePick(): void;
   /** The DevTools button (it opens on Console when the page has errors). */
   devtools(): void;
   openInSystem(): void;
-  toggleWindow(): void;
   more(anchor: HTMLElement): void;
   /** Whether the page is loading (the reload arrow turns). */
   loading(): boolean;
@@ -30,9 +29,7 @@ export interface Toolbar {
   bar: HTMLElement;
   input: HTMLInputElement;
   counts: HTMLElement;
-  pickButton: HTMLButtonElement;
   devtoolsButton: HTMLButtonElement;
-  popButton: HTMLElement;
   progress: HTMLElement;
 }
 
@@ -63,11 +60,6 @@ export function buildToolbar(s: DisposableStore, actions: ToolbarActions): Toolb
   );
   s.add(on(input, "focus", () => input.select()));
   const counts = h("span", { class: "browser-devtools-badges" });
-  const pickButton = button(
-    "square-dashed-mouse-pointer",
-    "Select an element in the page (Elements)",
-    () => actions.togglePick(),
-  );
   // DevTools carries the console's error / warning counts; with errors it opens on Console.
   const devtoolsButton = h(
     "button",
@@ -82,12 +74,8 @@ export function buildToolbar(s: DisposableStore, actions: ToolbarActions): Toolb
   const systemButton = button("external-link", "Open in system browser", () =>
     actions.openInSystem(),
   );
-  const popButton = button("picture-in-picture-2", "Open in its own window", () =>
-    actions.toggleWindow(),
-  );
   systemButton.classList.add("browser-address-action");
-  popButton.classList.add("browser-address-action");
-  const addressBox = h("div", { class: "browser-addressbox" }, input, systemButton, popButton);
+  const addressBox = h("div", { class: "browser-addressbox" }, input, systemButton);
   s.add(
     on(addressBox, "pointerdown", (e) => {
       if (e.target === addressBox) {
@@ -107,7 +95,6 @@ export function buildToolbar(s: DisposableStore, actions: ToolbarActions): Toolb
     button("arrow-right", "Forward", () => actions.forward()),
     reloadButton,
     addressBox,
-    pickButton,
     devtoolsButton,
     more,
     progress,
@@ -132,5 +119,5 @@ export function buildToolbar(s: DisposableStore, actions: ToolbarActions): Toolb
       return undefined;
     }),
   );
-  return { bar, input, counts, pickButton, devtoolsButton, popButton, progress };
+  return { bar, input, counts, devtoolsButton, progress };
 }

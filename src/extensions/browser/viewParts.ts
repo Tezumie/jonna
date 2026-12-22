@@ -121,15 +121,17 @@ export function moreMenuItems(m: MoreMenuState): MenuItem[] {
           },
         ]
       : []),
+    // The whole tab (toolbar, page, DevTools) in a window of its own: for any page (D519: the
+    // address field's button for it is gone).
+    {
+      label: m.inOwnWindow
+        ? "Move back into the main window"
+        : "Open in a new window (with DevTools)",
+      icon: "picture-in-picture-2" as const,
+      run: () => m.toggleWindow(),
+    },
     ...(a && a.kind !== "external"
       ? [
-          {
-            label: m.inOwnWindow
-              ? "Move back into the main window"
-              : "Open in a new window (with DevTools)",
-            icon: "picture-in-picture-2" as const,
-            run: () => m.toggleWindow(),
-          },
           {
             label: m.popped ? "Show page in this tab" : "Open only the page in a window",
             icon: "app-window" as const,

@@ -111,6 +111,7 @@ unless noted.
 | · Customize laid out as Settings is; Permissions, Memory, Hooks; the agent page in cards | D516 |
 | · Compact exceptions, a filter by place, blue switches on Customize's pages | D517 |
 | · Agents as rows, the team off by default, the Models page reordered, no empty folders in Chats | D518 |
+| · A site stays inside its pane and under floating windows; the picker in DevTools | D519 |
 
 ## Seeded from PLAN §19
 
@@ -18746,3 +18747,37 @@ all archived): no folder name should ever stand over that line.
 `agent-modes-m7-17`, `agents-one-list-m7-35`, `channels-m7-15`, `group-access-m7-27`,
 `group-m7-10`, `m6-96`, `mentions-m7-28`, `team-m7-16`), `ui-m7-5`, `features-m6-23`,
 `chat-order-d513`, `agent-nofolder-m7-130`, `setup-m7-6`.
+
+## D519 — The browser tab: a site stays inside its pane and under floating windows; the picker in DevTools; adding a provider at the top
+
+**Why.** The owner's screenshots: an outside site in a short pane was drawn over the pane
+below it, and over a floating window in front of it; the tab's toolbar had more buttons than
+it needed; and on the Models page "how to add a provider is not intuitive, it's near the
+bottom and could be off screen".
+
+**Decided.**
+
+- **A site stays in its pane.** An outside site is a native webview drawn above the IDE's
+  page, placed over the tab's page area. That area has a least height, so in a short pane it
+  reaches past the pane's edge, where the IDE's own content is cut off but the webview was
+  not. The area is now cut to what its ancestors show (`clipped`, embedGeometry.ts) before the
+  webview is placed; nothing left hides it.
+- **Floating windows cover it.** They are inside the workbench, so they were not among the
+  overlays that hide the webview. A floating window over the page now counts (not the one
+  the tab is in, nor one stacked under it), and the page shows its snapshot meanwhile, as it
+  does under a menu.
+- **The element picker is in DevTools' header**, first, as in Chrome's; it left the tab's
+  toolbar. Its key (Ctrl+Shift+C) and `browser.inspect` are unchanged.
+- **The address field keeps one button**, Open in system browser. "Open in a new window
+  (with DevTools)" is in the More menu, now for any page (it was offered only for local ones
+  there).
+- **Models and providers**: Connected's title line has an Add a provider button that shows
+  the provider tiles right under it (Done closes them); with nothing connected the tiles are
+  the first thing on the page. The tiles are no longer a section further down. This follows
+  D518's reorder, which had put adding below the model table.
+
+**Not seen.** The two webview fixes need a real outside site in a split and a floating
+window: unit-tested (`embedGeometry`), not in a UI script.
+
+**Checked.** `browser`, `browser-m7-12`, `browser-m7-6`, `browser-agent-m7-58`,
+`browser-trusted-m7-90`, `agent-m6-62`, `providers-m7-6`, `setup-m7-6`, `free-start-m7-15`.

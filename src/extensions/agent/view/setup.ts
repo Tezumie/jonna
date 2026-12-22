@@ -62,6 +62,8 @@ export class SetupPanel implements Disposable {
   private draft = { key: "", name: "", url: "", image: "" };
   /** "View more": the presets that aren't featured are shown too (D212). */
   private showMore = false;
+  /** Add a provider (on Connected's title line) was pressed: the tiles show under it (D519). */
+  private showAdd = false;
   /** "View more agents": the ACP registry's gallery (its search and cards) is shown (D216). */
   private showAgents = false;
   /** The highlighted suggestion under the custom form's name box (-1: none). */
@@ -139,13 +141,17 @@ export class SetupPanel implements Disposable {
         ? active.getAttribute("aria-label")
         : null;
     if (typing) this.focusInput = false;
+    // Adding a provider is always at the top (D519): the tiles themselves while nothing is
+    // connected, else a button on Connected's title line that shows them right under it.
     const connected = this.connected();
     const middle = this.deps.middle ?? null;
     const usable = !!connected || !!this.deps.providers.defaultModel();
+    const adding =
+      !connected || this.showAdd || !!this.notice || (!!this.form && this.form.kind !== "rekey");
     const sections = [
       connected,
+      adding ? this.addSection() : null,
       usable ? middle : null,
-      this.addSection(),
       this.localSection(),
       this.agents(),
       usable ? null : middle,
@@ -169,9 +175,28 @@ export class SetupPanel implements Disposable {
   private connected(): HTMLElement | null {
     const list = this.deps.providers.statuses.value.filter((st) => st.id !== OLLAMA_ID);
     if (!list.length) return null;
-    return this.section(
+    const adding = this.showAdd || !!this.notice || (!!this.form && this.form.kind !== "rekey");
+    const add = h(
+      "button",
+      {
+        class: "button button-secondary button-sm ai-add-provider",
+        type: "button",
+        "aria-expanded": String(adding),
+      },
+      icon(adding ? "check" : "plus"),
+      adding ? "Done" : "Add a provider",
+    );
+    on(add, "click", () => {
+      this.showAdd = !adding;
+      if (adding) {
+        this.notice = null;
+        this.form = null;
+      }
+      this.render();
+    });
+    return this.sectionWith(
       "Connected",
-      null,
+      add,
       h(
         "div",
         { class: "ai-list" },

@@ -14,7 +14,6 @@ import { effect } from "../../core/reactive/index";
 import { icon } from "../../ui/Icon";
 import { showMenu } from "../../ui/Menu";
 import { Sash } from "../../ui/Sash";
-import { setTooltip } from "../../ui/Tooltip";
 import type { DockView, DockViewContext } from "../../workbench/dock/views";
 import { stateField } from "../../workbench/dock/views";
 import { captureRect, captureWindow, nextPaint, type Shot } from "../../workbench/screenshot";
@@ -90,7 +89,6 @@ export class BrowserView implements DockView {
   private readonly changed = this.store.add(new Emitter<void>());
   readonly onDidChange = this.changed.event;
   private readonly frame: HTMLIFrameElement;
-  private readonly popButton: HTMLElement;
   private readonly frameBox: HTMLElement;
   private readonly stage: HTMLElement;
   private readonly main: HTMLElement;
@@ -99,7 +97,6 @@ export class BrowserView implements DockView {
   /** Error / warning badges on the DevTools button. */
   private readonly counts: HTMLElement;
   private readonly deviceBar: HTMLElement;
-  private readonly pickButton: HTMLButtonElement;
   private readonly devtoolsButton: HTMLButtonElement;
   readonly devtools: Devtools;
   private readonly devtoolsBox: HTMLElement;
@@ -161,22 +158,18 @@ export class BrowserView implements DockView {
       back: () => void this.history("back"),
       forward: () => void this.history("forward"),
       reload: () => this.reload(),
-      togglePick: () => void this.togglePick(),
       devtools: () => {
         if (!this.options.devtools && problemCounts(this.page).errors > 0)
           this.openDevtools("console");
         else this.toggleDevtools();
       },
       openInSystem: () => this.openInSystem(),
-      toggleWindow: () => this.toggleWindow(),
       more: (anchor) => this.moreMenu(anchor),
       loading: () => this.page.loading.value,
     });
     this.input = toolbar.input;
     this.counts = toolbar.counts;
-    this.pickButton = toolbar.pickButton;
     this.devtoolsButton = toolbar.devtoolsButton;
-    this.popButton = toolbar.popButton;
     const bar = toolbar.bar;
     this.deviceBar = h("div", { class: "browser-devicebar", hidden: true });
     this.frame = h("iframe", {
@@ -211,6 +204,8 @@ export class BrowserView implements DockView {
         side: () => this.options.side,
         toggleDevice: () => this.toggleDeviceBar(),
         deviceOn: () => !this.deviceBar.hidden,
+        togglePick: () => void this.togglePick(),
+        picking: () => this.picking,
       }),
     );
     this.devtools.active = this.options.tab;
@@ -292,7 +287,7 @@ export class BrowserView implements DockView {
     s.add(
       this.page.onPicked(() => {
         this.picking = false;
-        this.pickButton.classList.remove("is-active");
+        this.devtools.syncPick();
       }),
     );
     // DevTools reloads only for a new document (its bridge's "ready", counted by the page, which
@@ -356,7 +351,6 @@ export class BrowserView implements DockView {
     this.listenTo(win);
     if (this.embed.open) return;
     this.page.connected.value = false;
-    this.renderToolbarState();
     // Some engines keep the frame's document alive across the move (no reload, no load event):
     // say hello again so its bridge reports ready to the new parent window.
     setTimeout(() => this.hello(), 50);
@@ -569,7 +563,6 @@ export class BrowserView implements DockView {
     this.frameBox.hidden = false;
     this.page.url.value = shown;
     this.frame.src = src;
-    this.renderToolbarState();
   }
 
   /** Pops the page out into its own window, or brings it back into the tab. */
@@ -626,7 +619,6 @@ export class BrowserView implements DockView {
     }
     const shown = this.address?.kind === "external" ? this.address.url : url;
     this.page.url.value = shown;
-    this.renderToolbarState();
     return true;
   }
 
@@ -677,7 +669,6 @@ export class BrowserView implements DockView {
     }
     if (token !== this.loadToken) return;
     this.page.url.value = shown;
-    this.renderToolbarState();
     const close = h("button", { class: "button button-secondary", type: "button" }, "Close window");
     this.noteActions.clear();
     this.noteActions.add(on(close, "click", () => this.ctx.close()));
@@ -947,14 +938,14 @@ export class BrowserView implements DockView {
 
   async togglePick(on = !this.picking): Promise<void> {
     this.picking = on;
-    this.pickButton.classList.toggle("is-active", on);
+    this.devtools.syncPick();
     if (on) {
       this.openDevtools("elements");
       this.devtools.panel<ElementsPanel>("elements");
     }
     await this.page.call("dom.pick", { on }).catch(() => {
       this.picking = false;
-      this.pickButton.classList.remove("is-active");
+      this.devtools.syncPick();
     });
   }
 
@@ -992,15 +983,6 @@ export class BrowserView implements DockView {
     this.host.run(this.inOwnWindow ? "layout.returnFromWindow" : "layout.moveToNewWindow", {
       tabId: this.ctx.tabId,
     });
-  }
-
-  private renderToolbarState(): void {
-    const out = this.inOwnWindow;
-    this.popButton.classList.toggle("is-active", out);
-    setTooltip(
-      this.popButton,
-      out ? "Move back into the main window" : "Open in a new window (with DevTools)",
-    );
   }
 
   private renderDeviceBar(): void {

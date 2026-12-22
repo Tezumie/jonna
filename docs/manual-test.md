@@ -5183,3 +5183,14 @@ In an installed release with a newer version out:
    Add another provider. With none: Add a provider first.
 4. Archive every chat of the open folder: its name is gone from the Chats panel, no "No
    chats yet" under a folder name.
+
+## D519 — Browser tab, Models
+
+1. Open an outside site in a browser tab, split another tab below it and drag the split up
+   until the browser pane is short: the site never draws over the pane below.
+2. Float a tab (drag it out to a floating window) over the site: the site is not drawn over
+   the floating window.
+3. DevTools' header starts with the element picker; the toolbar has no picker; the address
+   field has one button (system browser); More has "Open in a new window (with DevTools)".
+4. Models and providers with a provider connected: Add a provider on Connected's line shows
+   the tiles under it; Done hides them.

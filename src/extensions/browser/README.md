@@ -1,7 +1,8 @@
 # extensions/browser
 
 The `browser` dock view (D89, D93): toolbar (back, forward, reload, address, console counts,
-device mode, element picker, DevTools, more), the page, and DevTools on a resizable split
+device mode, DevTools, more), the page, and DevTools (the element picker first in its header,
+D519) on a resizable split
 (bottom or side).
 
 - **Local dev servers** (`localhost:5173`…) show in the tab's frame through the preview proxy

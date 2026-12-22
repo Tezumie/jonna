@@ -54,6 +54,9 @@ export interface DevtoolsChrome {
   /** Device size (responsive mode) on/off. */
   toggleDevice(): void;
   deviceOn(): boolean;
+  /** The element picker (click an element in the page to see it in Elements) on/off. */
+  togglePick(): void;
+  picking(): boolean;
 }
 
 export class Devtools {
@@ -67,6 +70,14 @@ export class Devtools {
   private visible = false;
   private deviceButton: HTMLElement | undefined;
   private chrome: DevtoolsChrome | undefined;
+
+  private pickButton: HTMLElement | undefined;
+
+  /** The picker button shows whether picking is on. */
+  syncPick(): void {
+    this.pickButton?.classList.toggle("is-active", this.chrome?.picking() ?? false);
+    this.pickButton?.setAttribute("aria-pressed", String(this.chrome?.picking() ?? false));
+  }
 
   /** The device button shows whether device mode is on. */
   syncDevice(): void {
@@ -133,8 +144,19 @@ export class Devtools {
     this.deviceButton = device;
     setTooltip(device, "Device size (responsive mode)");
     s.add(on(device, "click", () => chrome.toggleDevice()));
+    // The element picker, first in the header as in Chrome's DevTools (D519: it was in the
+    // tab's toolbar).
+    const pick = h(
+      "button",
+      { class: "icon-button dt-icon dt-pick", type: "button", "aria-label": "Select an element" },
+      icon("square-dashed-mouse-pointer"),
+    );
+    this.pickButton = pick;
+    setTooltip(pick, "Select an element in the page (Ctrl+Shift+C)");
+    s.add(on(pick, "click", () => chrome.togglePick()));
     this.chrome = chrome;
     this.syncDevice();
+    this.syncPick();
     const close = h("button", { class: "icon-button dt-icon", type: "button" }, icon("x"));
     setTooltip(close, "Close DevTools");
     s.add(on(close, "click", () => chrome.close()));
@@ -147,6 +169,7 @@ export class Devtools {
         "div",
         { class: "dt-tabs" },
         // Tabs scroll on their own when DevTools is narrow; dock side and close stay visible.
+        pick,
         this.tablist,
         device,
         side,

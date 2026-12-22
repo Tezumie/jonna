@@ -24,6 +24,28 @@ export function physicalBounds(box: Box, devicePixelRatio: number): EmbedBounds 
   };
 }
 
+/**
+ * What of `box` is inside every one of `clips` (the areas its ancestors cut their content to):
+ * the page's stage has a least height, so in a short pane it reaches past the pane's edge, where
+ * the IDE's own content is cut off but a native webview would be drawn (D519). Null when
+ * nothing is left.
+ */
+export function clipped(box: Box, clips: readonly Box[]): Box | null {
+  let left = box.left;
+  let top = box.top;
+  let right = box.left + box.width;
+  let bottom = box.top + box.height;
+  for (const c of clips) {
+    left = Math.max(left, c.left);
+    top = Math.max(top, c.top);
+    right = Math.min(right, c.left + c.width);
+    bottom = Math.min(bottom, c.top + c.height);
+  }
+  return right - left >= 1 && bottom - top >= 1
+    ? { left, top, width: right - left, height: bottom - top }
+    : null;
+}
+
 /** Whether two boxes share any area (touching edges don't count). */
 export function overlaps(a: Box, b: Box): boolean {
   return (
