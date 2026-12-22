@@ -42,6 +42,11 @@ export interface SetupDeps {
   registry: AcpRegistryState;
   /** The chat an agent choice ("Use") applies to; none on the page (the active one then). */
   session?: () => string | undefined;
+  /**
+   * The page's own part (D518, "Which model does what"): after what's connected and before
+   * the ways to add more; last when nothing is connected yet, since adding comes first then.
+   */
+  middle?: HTMLElement;
 }
 
 /** The open form: a preset's key, a connected provider's new key, or a custom server. */
@@ -134,12 +139,16 @@ export class SetupPanel implements Disposable {
         ? active.getAttribute("aria-label")
         : null;
     if (typing) this.focusInput = false;
+    const connected = this.connected();
+    const middle = this.deps.middle ?? null;
+    const usable = !!connected || !!this.deps.providers.defaultModel();
     const sections = [
-      this.header(),
-      this.connected(),
+      connected,
+      usable ? middle : null,
       this.addSection(),
       this.localSection(),
       this.agents(),
+      usable ? null : middle,
     ];
     this.element.replaceChildren(...sections.filter((x): x is HTMLElement => !!x));
     if (typing) {
@@ -156,37 +165,6 @@ export class SetupPanel implements Disposable {
   }
 
   // ---- Page parts ------------------------------------------------------------------------------
-
-  private header(): HTMLElement {
-    const choice = this.deps.providers.defaultModel();
-    const pill = h(
-      "button",
-      { class: "ai-default", type: "button" },
-      h("span", { class: "ai-default-label" }, "Default model"),
-      h("span", { class: "ai-default-value" }, choice ? choice.model : "None yet"),
-      icon("chevron-down"),
-    );
-    setTooltip(pill, "The model new chats use");
-    on(pill, "click", () => void this.run("agent.selectModel"));
-    if (!choice) pill.setAttribute("disabled", "");
-    return h(
-      "header",
-      { class: "ai-header" },
-      h("div", null, h("h1", { class: "ai-title" }, "AI models")),
-      h(
-        "div",
-        { class: "ai-header-actions" },
-        pill,
-        // Providers by hand (D169): agent.providers in the user settings.json; keys stay here.
-        this.button(
-          "Edit in settings.json",
-          "file-json",
-          () => this.run("settings.openJson", { scope: "user" }),
-          "ai-header-button",
-        ),
-      ),
-    );
-  }
 
   private connected(): HTMLElement | null {
     const list = this.deps.providers.statuses.value.filter((st) => st.id !== OLLAMA_ID);
@@ -316,9 +294,18 @@ export class SetupPanel implements Disposable {
       : null;
     toggle?.classList.add("ai-more");
     toggle?.setAttribute("aria-expanded", String(this.showMore));
-    return this.section(
-      "Add a provider",
-      null,
+    // Providers by hand (D169): agent.providers in the user settings.json; keys stay here.
+    const byHand = this.button(
+      "Edit in settings.json",
+      "file-json",
+      () => this.run("settings.openJson", { scope: "user" }),
+      "button button-ghost button-sm page-add ai-by-hand",
+    );
+    return this.sectionWith(
+      this.deps.providers.statuses.value.some((st) => st.id !== OLLAMA_ID)
+        ? "Add another provider"
+        : "Add a provider",
+      byHand,
       this.notice ? h("div", { class: "ai-notice" }, icon("circle-check"), this.notice) : null,
       tiles,
       toggle,
@@ -911,6 +898,25 @@ export class SetupPanel implements Disposable {
       { class: "ai-section" },
       h("h2", { class: "ai-section-title" }, title),
       lead ? h("p", { class: "ai-section-lead" }, lead) : null,
+      ...children,
+    );
+  }
+
+  /** A section with a quiet button at the end of its title's line. */
+  private sectionWith(
+    title: string,
+    action: HTMLElement,
+    ...children: (HTMLElement | null)[]
+  ): HTMLElement {
+    return h(
+      "section",
+      { class: "ai-section" },
+      h(
+        "div",
+        { class: "page-group-head" },
+        h("h2", { class: "ai-section-title" }, title),
+        h("div", { class: "page-group-actions" }, action),
+      ),
       ...children,
     );
   }

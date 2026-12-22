@@ -1015,7 +1015,6 @@ export class AgentEditorView implements DockView {
     const chat = h(
       "button",
       { class: "button button-primary ae-chat", type: "button" },
-      icon("message-square-code"),
       "Chat with it",
     ) as HTMLButtonElement;
     this.parts.chat = chat;

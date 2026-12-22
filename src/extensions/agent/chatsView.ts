@@ -424,15 +424,14 @@ export class ChatsView implements ViewInstance {
     ];
     for (const { key: folder, list } of manualOrder(folders, (f) => f.key, order.folders)) {
       if (!list) {
-        // Every chat of this folder is pinned: they are in Pinned, and an empty folder under
-        // them would only say "No chats yet" (D515).
-        if (!mine.length && conversations.some((r) => r.pinned && !r.archived)) continue;
+        // No chat of this folder to list (none yet, or all pinned or archived, which are under
+        // Pinned and Archived): no folder name over a line that only says so (D515, D518). An
+        // empty panel says it once, below; New chat is at the top.
+        if (!mine.length) continue;
         // A fork sits under the chat it came from (D422), forks of forks under those.
         const rows = forkOrder(arranged(folder, mine)).map(({ row, depth }) =>
           this.chatRow(withThreads(row), visible.has(row.id), depth, folder),
         );
-        if (!rows.length)
-          rows.push(h("div", { class: "ch-empty" }, query ? "No chats match." : "No chats yet."));
         const folded = ChatsView.folded.get(folder) ?? false;
         if (!folded) open += mine.length;
         nodes.push(

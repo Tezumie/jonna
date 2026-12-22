@@ -235,12 +235,13 @@ class AgentConfigView implements DockView {
       h(
         "div",
         { class: "ag-card-head" },
-        agentFace(me.face, { size: 40 }),
+        agentFace(me.face, { size: 32 }),
         h(
           "div",
           { class: "ag-card-title" },
           h("h3", { class: "ag-card-name" }, open),
           h("span", { class: "ag-role" }, "Agent"),
+          h("span", { class: "ag-badge" }, "Main"),
         ),
       ),
       h("p", { class: "ag-card-desc" }, desc),
@@ -248,7 +249,6 @@ class AgentConfigView implements DockView {
         "div",
         { class: "ag-card-foot" },
         this.modelChip("main", mainKey ? `x/${this.label(mainKey)}` : null, "No model yet"),
-        h("span", { class: "ag-badge" }, "Main"),
       ),
     );
     return card;
@@ -383,25 +383,20 @@ class AgentConfigView implements DockView {
       h(
         "div",
         { class: "ag-card-head" },
-        agentFace(faceOf(def.icon, def.name, subagentModel(this.services, def)), { size: 40 }),
+        agentFace(faceOf(def.icon, def.name, subagentModel(this.services, def)), { size: 32 }),
         h(
           "div",
           { class: "ag-card-title" },
           h("h3", { class: "ag-card-name" }, open),
           def.role ? h("span", { class: "ag-role" }, def.role) : null,
+          h("span", { class: "ag-badge" }, agentSourceLabel(def)),
         ),
         this.toggle(`Use ${label}`, enabled, `switch:${def.name}`, (v) =>
           this.run("agent.setSubagent", { name: def.name, enabled: v }),
         ),
       ),
       h("p", { class: "ag-card-desc" }, description),
-      h(
-        "div",
-        { class: "ag-card-foot" },
-        this.subagentModelChip(def),
-        h("span", { class: "ag-badge" }, agentSourceLabel(def)),
-        this.menuButton(def),
-      ),
+      h("div", { class: "ag-card-foot" }, this.subagentModelChip(def), this.menuButton(def)),
     );
     setTooltip(card.querySelector(".ag-card-desc") as HTMLElement, description);
     this.contextMenu(card, def);

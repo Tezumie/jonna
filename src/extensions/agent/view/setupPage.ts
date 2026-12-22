@@ -28,10 +28,10 @@ class SetupPage implements DockView {
   private readonly drawn = this.store.add(new DisposableStore());
 
   constructor(deps: SetupDeps) {
-    this.panel = new SetupPanel(deps);
-    // Under the providers (what a new user looks for first, D516): which model does what.
-    const roles = h("div", { class: "ai-setup ai-setup-more" });
-    this.element = h("div", { class: "ai-page", tabindex: "-1" }, this.panel.element, roles);
+    // Which model does what: after what's connected, or last while nothing is (D516, D518).
+    const roles = h("div", { class: "ai-setup-part" });
+    this.panel = new SetupPanel({ ...deps, middle: roles });
+    this.element = h("div", { class: "ai-page", tabindex: "-1" }, this.panel.element);
     this.store.add(
       effect(() => {
         deps.services.settings.version.value;

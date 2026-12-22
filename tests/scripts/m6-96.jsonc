@@ -3,6 +3,10 @@
 {
   "name": "m6-96",
   "steps": [
+    // The team starts switched off (D518): on for this script.
+    { "state": "ide://agent/subagents", "expect": { "$contains": "planner" }, "timeoutMs": 10000 },
+    { "run": "agent.setSubagent", "input": { "name": "planner", "enabled": true } },
+    { "run": "agent.setSubagent", "input": { "name": "chat", "enabled": true } },
     { "run": "workspace.setTrust", "input": { "trusted": true } },
     {
       "run": "settings.set",

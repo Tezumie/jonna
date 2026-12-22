@@ -7,6 +7,10 @@
 {
   "name": "agents-one-list-m7-35",
   "steps": [
+    // The team starts switched off (D518): on for this script.
+    { "state": "ide://agent/subagents", "expect": { "$contains": "planner" }, "timeoutMs": 10000 },
+    { "run": "agent.setSubagent", "input": { "name": "planner", "enabled": true } },
+    { "run": "agent.setSubagent", "input": { "name": "chat", "enabled": true } },
     { "run": "dev.setWindowSize", "input": { "width": 1300, "height": 860 } },
     { "run": "workspace.setTrust", "input": { "trusted": true }, "expect": { "state": "trusted" } },
     { "run": "agent.showAgentConfig" },

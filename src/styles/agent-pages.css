@@ -257,6 +257,10 @@
     :is([data-group], [data-scope]):not([data-group="user"], [data-scope="user"]) {
     display: none;
   }
+  /* The page's own part among the providers' sections (Which model does what). */
+  .ai-setup-part:empty {
+    display: none;
+  }
   .customize-head .ai-title {
     margin-bottom: var(--space-1);
   }

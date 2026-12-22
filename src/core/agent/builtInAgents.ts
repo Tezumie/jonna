@@ -1,6 +1,7 @@
 // The team every user starts with (D237, D241, D245, D272): beside the main agent (Agent mode, it
-// builds), a planner (Plan mode) and a chat partner (Ask mode), named Plato and Gabby, so #general
-// has people in it from the first run. Each is an agent file's text, written once into the user's
+// builds), a planner (Plan mode) and a chat partner (Ask mode), named Plato and Gabby. Since D518
+// they start switched off (subagents.ts seedTeam): the main agent alone is the default, and the
+// two are there to turn on or to learn from. Each is an agent file's text, written once into the user's
 // agents folder (subagents.ts seedTeam), where it's the user's to edit or delete; Reset to defaults
 // writes them again. The builder, the reviewer and the tester stay as templates in the agent
 // editor. Each shows its model's logo (D270); the faces the first team was written with are kept

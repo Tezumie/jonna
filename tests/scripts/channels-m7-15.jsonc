@@ -7,6 +7,10 @@
 {
   "name": "channels-m7-15",
   "steps": [
+    // The team starts switched off (D518): on for this script.
+    { "state": "ide://agent/subagents", "expect": { "$contains": "planner" }, "timeoutMs": 10000 },
+    { "run": "agent.setSubagent", "input": { "name": "planner", "enabled": true } },
+    { "run": "agent.setSubagent", "input": { "name": "chat", "enabled": true } },
     {
       "run": "settings.set",
       "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }

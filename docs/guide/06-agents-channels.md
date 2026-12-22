@@ -51,6 +51,8 @@ Every folder starts with a team. Each agent is named for what it does and starts
 | **Plato** | Plan | Works out how to make a change, read-only, and hands the plan on. |
 | **Gabby** | Ask | Talks things through, read-only, and hands work on. |
 
+- Plato and Gabby start switched off: turn one on in Customize › Agents to chat with it or
+  have work handed to it.
 - Plato and Gabby are ordinary agents (files in your agents folder): edit, rename or delete them
   on the Agents page. A deleted one doesn't come back.
 - More starting points are templates in **New agent**: Builder, Code reviewer, Test writer, Docs

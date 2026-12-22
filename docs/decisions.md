@@ -110,6 +110,7 @@ unless noted.
 | · A folder whose chats are all pinned isn't listed empty | D515 |
 | · Customize laid out as Settings is; Permissions, Memory, Hooks; the agent page in cards | D516 |
 | · Compact exceptions, a filter by place, blue switches on Customize's pages | D517 |
+| · Agents as rows, the team off by default, the Models page reordered, no empty folders in Chats | D518 |
 
 ## Seeded from PLAN §19
 
@@ -18711,3 +18712,37 @@ the accent as everywhere else.
 are the owner's earlier design. The side panel for a row's details is still not built.
 
 **Checked.** `ui-m7-5`, `agent-m7-5`, `skills-m7-5`, `agents-one-list-m7-35`.
+
+## D518 — Agents as rows, the team off by default, the Models page in the order it is used, no empty folders in Chats
+
+**Why.** The owner, trying D516 and D517: the Agents page of the mock-up (rows) read sleeker
+than the cards; a new install should start with the main agent alone, Plato and Gabby staying
+as examples; the Models page "needs better flow"; the template chips and the Chat with it
+button looked off; and a folder in the Chats panel could still say "No chats yet" (its chats
+all archived): no folder name should ever stand over that line.
+
+**Decided.**
+
+- **Agents are rows**: face, name with its role and where it's from, what it does on one
+  line, then its model, ⋯ and its switch, lined up down the list; New agent is the last row.
+  The markup is the cards' (the same classes and keys, so commands and scripts hold); the
+  row is a grid and the card's head and foot only group it. This reverses D517's "kept".
+- **The team starts off.** When seedTeam writes Plato's and Gabby's files for the first time
+  it also sets them off in `agent.subagents` (only where the user has no choice yet), and
+  Reset to defaults leaves them off. Someone who already has them keeps what they chose.
+  The UI scripts that use the team turn it on first.
+- **Models and providers**, in the order it is used: what's connected, then Which model does
+  what, then the ways to add more (providers, local, agents you have). With nothing
+  connected, adding comes first and the model table last. The Default model button left the
+  header (the table's Chat row is that choice), and Edit in settings.json is a quiet button
+  on the providers' title line; the page has no header row of its own any more.
+- **Chips**: the agent templates ("Start from") are the IDE's chips (the buttons' corners, a
+  fill, no outline) instead of outlined pills. Chat with it has no icon.
+- **Chats**: the open folder is listed only when it has a chat to list; with none (none yet,
+  or all pinned or archived) it is left out, as D515 did for the pinned case. A panel with
+  nothing at all says "No chats yet" once.
+
+**Checked.** The scripts that use the team (`agent-faces-m7-26`, `agent-m7-14`,
+`agent-modes-m7-17`, `agents-one-list-m7-35`, `channels-m7-15`, `group-access-m7-27`,
+`group-m7-10`, `m6-96`, `mentions-m7-28`, `team-m7-16`), `ui-m7-5`, `features-m6-23`,
+`chat-order-d513`, `agent-nofolder-m7-130`, `setup-m7-6`.

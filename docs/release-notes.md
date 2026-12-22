@@ -12,6 +12,9 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   one place), **Memory** (the notes it keeps) and **Hooks**.
 - **Which model does what** is one table under the providers: the chat's model, the backup,
   and each AI feature.
+- **Agents** are a list: one row each, with its model and switch. A new install starts with
+  the main agent alone; Plato and Gabby are there, switched off, to turn on or copy from.
+- The Chats panel never lists a folder with no chats in it.
 - The new agent page is tidier: the face sits beside the name, and the rest is in cards.
 - Search fields in Settings, Docs and the browser's address bar take their panel's color.
 

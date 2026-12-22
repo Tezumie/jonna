@@ -100,19 +100,24 @@
     flex-wrap: wrap;
     gap: var(--space-3);
   }
+  /* Chips as the rest of the IDE draws them (D518): the buttons' corners, a fill and no
+     outline; hover and the picked one change the fill. */
   .ae-template {
     height: var(--size-control-sm);
     padding: 0 var(--space-4);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-full);
+    border: 0;
+    border-radius: var(--radius-sm);
     background: var(--bg-chip);
-    color: var(--fg-default);
+    color: var(--fg-muted);
     font-size: var(--text-sm);
     cursor: pointer;
-    transition: border-color var(--motion-fast);
+    transition:
+      background-color var(--motion-fast),
+      color var(--motion-fast);
   }
   .ae-template:hover {
-    border-color: var(--border-strong);
+    background: var(--bg-selected);
+    color: var(--fg-default);
   }
   /* Describe it…: its icon centred on the label and sized to the chip's small text. */
   .ae-describe {
@@ -126,8 +131,8 @@
     height: var(--size-icon-sm);
   }
   .ae-template[aria-pressed="true"] {
-    border-color: var(--border-strong);
     background: var(--bg-selected);
+    color: var(--fg-default);
   }
 
   /* ---- Face ---- */

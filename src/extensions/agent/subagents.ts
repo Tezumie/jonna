@@ -137,6 +137,8 @@ async function seedTeam(services: WorkbenchServices): Promise<boolean> {
   if (!todo.length) return true;
   await fsIpc.createDir(dirname(dir), basename(dir)).catch(() => {});
   const written: string[] = [];
+  /** Written just now (not found already there). */
+  const fresh: string[] = [];
   for (const a of todo) {
     const path = joinPath(dir, `${a.name}.md`);
     const exists = await fsIpc.stat(path).then(
@@ -147,8 +149,18 @@ async function seedTeam(services: WorkbenchServices): Promise<boolean> {
     else
       await fsIpc
         .write(path, new TextEncoder().encode(a.text))
-        .then(() => written.push(a.name))
+        .then(() => {
+          written.push(a.name);
+          fresh.push(a.name);
+        })
         .catch(() => {});
+  }
+  // A new install starts with the main agent alone (D518): the team is there, switched off,
+  // to turn on or to copy from. One the user already chose something for is left as it is.
+  if (fresh.length) {
+    const choices = { ...subagentChoices(services) };
+    for (const name of fresh) if (!choices[name]) choices[name] = { enabled: false };
+    await services.settings.update("agent.subagents", choices, "user").catch(() => {});
   }
   // Marked once they're there (D244): a failed write is tried again next time.
   if (written.length)
@@ -919,12 +931,12 @@ export function registerSubagents(
       id: "agent.resetAgents",
       title: "Reset agents to defaults",
       category: "Agent",
-      description: `Puts your agents back as a new install has them (D272): every agent in your agents folder goes to the trash, the default team (${BUILT_IN_AGENTS.map((a) => `${a.label}, ${a.role}`).join("; ")}) is written again as it first was, and their model and on/off choices are cleared. Agents in a project's files and Claude Code's aren't touched; the main agent stays as it is.`,
+      description: `Puts your agents back as a new install has them (D272): every agent in your agents folder goes to the trash, the default team (${BUILT_IN_AGENTS.map((a) => `${a.label}, ${a.role}`).join("; ")}) is written again as it first was, switched off as on a new install (D518), and their model choices are cleared. Agents in a project's files and Claude Code's aren't touched; the main agent stays as it is.`,
       input: s.empty(),
       effects: ["destructive"],
       agent: "hidden",
       confirm: () =>
-        `Reset your agents? Every agent you made goes to the trash (Restore from trash brings one back), and changes to the default agents are lost: ${BUILT_IN_AGENTS.map((a) => `${a.label} (${a.role})`).join(" and ")} come back as they first were. Agents in a project's files aren't touched.`,
+        `Reset your agents? Every agent you made goes to the trash (Restore from trash brings one back), and changes to the default agents are lost: ${BUILT_IN_AGENTS.map((a) => `${a.label} (${a.role})`).join(" and ")} come back as they first were, switched off. Agents in a project's files aren't touched.`,
       run: async () => {
         const dir = userAgentsDir(services);
         if (!dir) throw new Error("Your agents folder isn't known yet.");
@@ -941,11 +953,13 @@ export function registerSubagents(
         await fsIpc.createDir(dirname(dir), basename(dir)).catch(() => {});
         for (const a of BUILT_IN_AGENTS)
           await fsIpc.write(joinPath(dir, `${a.name}.md`), new TextEncoder().encode(a.text));
-        // Their models and on/off choices go too: as a new install has them.
+        // Their models and on/off choices go too: as a new install has them, the team
+        // switched off (D518).
         const reset = new Set([...removed, ...BUILT_IN_AGENTS.map((a) => a.name)]);
-        const choices = Object.fromEntries(
+        const choices: Record<string, SubagentChoice> = Object.fromEntries(
           Object.entries(subagentChoices(services)).filter(([name]) => !reset.has(name)),
         );
+        for (const a of BUILT_IN_AGENTS) choices[a.name] = { enabled: false };
         await services.settings.update(
           "agent.subagents",
           Object.keys(choices).length ? choices : undefined,

@@ -5173,3 +5173,13 @@ In an installed release with a newer version out:
 2. Permissions: each kind of action is one card; add a pattern and it shows as a chip in its
    card; click the chip for the other answer or Remove.
 3. Skills, Commands, Rules, Memory: All / This project / You shows only that place's groups.
+
+## D518 — Agents, Models, Chats
+
+1. Customize › Agents: one row per agent (face, name, role, model, switch), New agent last.
+2. A new install (or Reset to defaults): the main agent is on, Plato and Gabby are listed
+   and off.
+3. Models and providers with a provider connected: Connected, Which model does what, then
+   Add another provider. With none: Add a provider first.
+4. Archive every chat of the open folder: its name is gone from the Chats panel, no "No
+   chats yet" under a folder name.
