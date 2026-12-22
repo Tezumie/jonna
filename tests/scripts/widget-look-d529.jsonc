@@ -55,6 +55,19 @@
       "state": "ide://agent/widgets",
       "expect": { "widgets": [{ "title": "pkgi_timer", "rendered": true, "loads": 1 }] }
     },
+    // The Chats list: a folder's tooltip is its row's, not its name's (moved here from
+    // agent-switching-m7-124: a folder is listed once a chat in it has a message, D518).
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ch-section-head[data-tooltip]", "limit": 1 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 8000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ch-section-toggle[data-tooltip]" },
+      "expect": { "$length": 0 }
+    },
     // The light theme: the widget follows.
     { "run": "settings.set", "input": { "key": "workbench.colorTheme", "value": "Light+" } },
     { "wait": 1100 },

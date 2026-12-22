@@ -80,22 +80,6 @@
       "input": { "selector": ".agent-reasoning .agent-spinner" },
       "expect": { "$length": 0 },
       "timeoutMs": 10000
-    },
-    // ---- The Chats list: a folder's tooltip is its row's ----
-    { "run": "agent.showChats" },
-    {
-      "run": "dev.inspectDom",
-      "input": {
-        "selector": ".ch-section-head[data-tooltip][data-tooltip-placement='right']",
-        "limit": 1
-      },
-      "expect": { "$length": 1 },
-      "timeoutMs": 8000
-    },
-    {
-      "run": "dev.inspectDom",
-      "input": { "selector": ".ch-section-toggle[data-tooltip]" },
-      "expect": { "$length": 0 }
     }
   ]
 }

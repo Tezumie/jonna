@@ -124,6 +124,7 @@ unless noted.
 | · Widgets: ready-styled elements, icons, a guide by kind; lent to external agents | D529 |
 | · Auto is the default; Auto changes the IDE without asking | D530 |
 | · Read aloud shows its loading line while it waits for the next piece | D531 |
+| · A chat's code blocks get their colors on the page; the dark theme's terminal colors are its syntax colors | D532 |
 
 ## Seeded from PLAN §19
 
@@ -19112,3 +19113,30 @@ until it plays. A piece already made flips it within the same tick, so nothing f
 
 **Checked.** The three read-aloud scripts pass. The gap itself has no script (the mock makes
 its pieces at once): to be heard with a slow voice.
+
+## D532 — A chat's code blocks get their colors on the page; the dark theme's terminal colors are its syntax colors
+
+**Why.** The owner: an answer's code blocks "weren't syntax highlighted until I closed the IDE";
+and in the terminal "the green looks different" from the same theme's tokens in a file, the
+colors "don't seem as bright".
+
+**Found.**
+
+- A block's colors come a moment after it is drawn (D510). They were put into the block the
+  renderer had made, but the chat merges that into the block already on the page and throws
+  it away: the page's block stayed plain unless something else drew the answer again in time
+  (the scripted chat did; an external agent's last answer often didn't). After a restart the
+  colors were kept, so they showed at once.
+- Claude Dark gave the terminal a duller set for its eight normal colors (green `#7cc47a`
+  against the syntax green `#9ae960`) and the syntax colors only as the bright ones. A shell
+  prompt uses the normal ones.
+
+**Decided.**
+
+- When a block's colors arrive, the view puts a copy into the plain blocks on the page with
+  that text (`colorShownBlocks`).
+- Claude Dark's normal terminal red, green, blue, magenta and cyan are its syntax colors, the
+  yellow its own bright yellow; the bright ones are a step lighter. Other themes bring their
+  own terminal colors, as before.
+
+**Checked.** `code-colors-d510`, and a terminal screenshot shown to the owner.

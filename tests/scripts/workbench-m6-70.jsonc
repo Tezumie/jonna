@@ -28,11 +28,12 @@
       "run": "settings.set",
       "input": { "key": "workbench.view.alwaysShowHeaderActions", "value": true }
     },
-    { "run": "agent.showSetup" },
+    // A page with actions in its header (Usage; the Models page keeps none there since D516).
+    { "run": "agent.showUsage" },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".ai-header-actions", "html": 1500 },
-      "expect": [{ "html": { "$contains": "Edit in settings.json" } }],
+      "input": { "selector": ".ai-header-actions", "limit": 1 },
+      "expect": { "$length": 1 },
       "timeoutMs": 5000
     }
   ]

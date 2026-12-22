@@ -42,6 +42,8 @@
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-column .agent-wrapup", "limit": 2, "html": 600 },
       "expect": [{ "html": { "$contains": "Want me to tidy it up?" } }],
+      // Drawn a frame after the turn ends; a covered window draws late.
+      "timeoutMs": 8000,
       "print": true
     },
     {

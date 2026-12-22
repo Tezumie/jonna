@@ -13,6 +13,9 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - **Background tasks**: the view is headed by its chat's name (click it to show the chat),
   with Stop all and Clear finished.
 - In the agent layout, a terminal opens beside the chat and no longer takes its height.
+- Code blocks in an answer are colored right away (some stayed plain until a restart).
+- Claude Dark: the terminal's colors are the theme's syntax colors, as bright as in a file.
+- Read aloud shows its loading line again while a slow voice makes the next piece.
 
 ## 0.1.36
 

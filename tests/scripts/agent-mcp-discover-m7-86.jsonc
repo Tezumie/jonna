@@ -30,6 +30,13 @@
       "expect": { "answer": { "$contains": "PkgM servers: Mock weather (npx)" } },
       "timeoutMs": 40000
     },
+    // Drawn a frame after the turn ends; a covered window draws late.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-column .rb-mcp-servers", "limit": 1 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 8000
+    },
     {
       "run": "dev.inspectDom",
       "input": {

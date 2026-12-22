@@ -5282,3 +5282,15 @@ In an installed release with a newer version out:
 1. A profile with no `agent.runCommands` set: the chat's access button says Auto.
 2. In Auto, ask the agent to close a tab or move a panel: no "Change the IDE" card.
 3. Turn off "Change the IDE without asking in Auto" in Settings: it asks again.
+
+## D531 — Read aloud between pieces
+
+1. With a voice that takes seconds a piece (a local server), read a long answer aloud: in
+   any silence between pieces the line runs around Stop again.
+
+## D532 — Code block colors; terminal colors
+
+1. Ask an external agent (Claude Code) for a few code blocks in different languages: each is
+   colored a moment after the answer ends, with no restart.
+2. Claude Dark, a Git Bash terminal: the prompt's green is the green of a string in an open
+   file, and the other colors are as bright as the editor's.

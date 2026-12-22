@@ -35,13 +35,14 @@
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-step:nth-child(2) .agent-well .tok-key" },
-      "expect": [{ "color": "rgb(156, 220, 254)" }],
+      // The theme's own syntax colors (D521; Claude Dark here), not Dark+'s.
+      "expect": [{ "color": "rgb(243, 123, 128)" }],
       "timeoutMs": 5000
     },
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-step:nth-child(2) .agent-well .tok-literal" },
-      "expect": [{ "color": "rgb(86, 156, 214)" }]
+      "expect": [{ "color": "rgb(203, 123, 243)" }]
     },
     // Plain output stays plain.
     { "run": "dev.click", "input": { "selector": ".agent-step:nth-child(3) > .agent-step-row" } },

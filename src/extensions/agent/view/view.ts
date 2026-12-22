@@ -143,6 +143,14 @@ const REVEAL_FADE_MS = 400;
 
 export class AgentView implements DockView, FindableView {
   readonly element: HTMLElement;
+
+  /** Puts `nodes` (a block's colors) into the plain code blocks on the page with that text. */
+  private colorShownBlocks(code: string, nodes: readonly Node[]): void {
+    for (const block of this.element.querySelectorAll<HTMLElement>(".md-pre code")) {
+      if (block.firstElementChild || block.textContent !== code) continue;
+      block.replaceChildren(...nodes.map((n) => n.cloneNode(true)));
+    }
+  }
   private readonly store = new DisposableStore();
   private readonly changed = this.store.add(new Emitter<void>());
   readonly onDidChange = this.changed.event;
@@ -217,7 +225,17 @@ export class AgentView implements DockView, FindableView {
         return key?.startsWith(`${session.id}:`) ? key.slice(session.id.length + 1) : null;
       },
       readingPreparing: () => host.readingPreparing.peek(),
-      highlight: (code, lang) => host.codeColors.highlight(code, lang),
+      highlight: (code, lang) => {
+        const colored = host.codeColors.highlight(code, lang);
+        // Colors that come later (D532): the block drawn for them is merged into the one on
+        // the page and thrown away, so they are put into the page's block as well. Without
+        // this a block stayed plain until something else drew its answer again.
+        if (colored && !Array.isArray(colored))
+          void colored.then((nodes) => {
+            if (nodes) this.colorShownBlocks(code, nodes);
+          });
+        return colored;
+      },
       colorsVersion: () => host.codeColors.version.peek(),
       idle: () => session.status.peek() === "idle",
       lastItemId: () => session.items[session.items.length - 1]?.id,
