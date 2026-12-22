@@ -108,6 +108,7 @@ unless noted.
 | · The Chats list arranged by dragging; a dot for work that goes on after a turn | D513 |
 | · A message's right-click menu; the default browser by name; pinned chapters | D514 |
 | · A folder whose chats are all pinned isn't listed empty | D515 |
+| · Customize laid out as Settings is; Permissions, Memory, Hooks; the agent page in cards | D516 |
 
 ## Seeded from PLAN §19
 
@@ -18625,3 +18626,58 @@ stayed in the list with "No chats yet" under it.
 
 **Checked.** `features-m6-23` (pin the only chat: one section, no empty line; unpin: the
 folder is back).
+
+## D516 — Customize laid out as Settings is; Permissions, Memory and Hooks pages; the new agent page in cards
+
+**Why.** The owner found Customize unorganized: nine chips of equal weight, a search that only
+matched chip names, the same choice in several places (the default model in six, permissions
+across the composer, this page and Settings), and no page at all for memory or hooks. Of two
+mock-ups (`customize-redesign.html`, kept outside the repository), the owner chose the one with
+a navigation on the left, "closer to my other settings and docs pages", and asked for the
+navigation to match those, for the new agent page to follow, and for search fields in such
+panels to be their panel's color.
+
+**Decided.**
+
+- **The shell** (`customize.ts`): Settings' own navigation (`.settings-nav`, its search box,
+  items and its icon rail in a narrow tab) with the sections grouped by what they are for:
+  Models; Agents; What it knows (Rules, Memory, Docs); What it can do (Skills, Commands, MCP
+  servers, Plugins, Hooks); What it may do (Permissions). A link to Agent settings closes the
+  list (it was the breadcrumb, D270). The shell draws the page's heading (the section's label
+  and one line), so every page is headed alike; a page's own title stays hidden.
+- **Overview** comes first and is what `agent.customize` opens without a section: Needs you
+  (anything a section flags, such as an MCP server that needs a sign-in or a provider that
+  doesn't answer), then each group at a glance.
+- **Sections say what they hold** (`items()`: a label, a detail, and what the user has to do
+  if anything). The navigation counts them and marks a section that needs the user; the search
+  box looks through them as well as the sections' names, and lists what matches in the page.
+  `ide://agent/customize` lists the sections with their groups.
+- **Models and providers**: the providers first (what a new user looks for), then "Which
+  model does what" (`modelRoles.ts`): the chat's model, the backup at a usage limit, and each
+  AI feature with its switch and model. The AI features left the Agents page, as did the
+  external agents' list (they are with the providers).
+- **Agents** shows the subagents under the agents (they were only on the main agent's page).
+- **Permissions** (was Auto): how much it asks (`agent.runCommands`, the composer's access
+  menu sets the same), the exception patterns as before, then the protections (the sandbox and
+  the three that hold even with full access), which were only in Settings.
+- **Memory** and **Hooks** (`memoryPage.ts`): the project's notes and the user's own (click one
+  to open it), Tidy up, and the three memory switches; the hooks of `agent.hooks` as rows with
+  their event and matcher, Edit opening the setting. `/memory` and `/hooks` open these;
+  `agent.showMemoryPage`, `agent.showHooks`.
+- **The agent editor** is in cards like the pages: who it is (its face beside its name and
+  role, what it does; the faces and colors folded under "Change its face"), Instructions, How
+  it works (model, access, mode, advanced), Where it lives. The main agent's page keeps its
+  layout.
+- **Fields on their panel's color**: the search box of Settings, Docs, the team page and
+  Customize (`.settings-search`) and the browser tab's address field are transparent with only
+  their outline, as the side bar's fields are (D473). D514 had given the address field the
+  inputs' lighter fill, which was not what the owner meant.
+- The message box's border on focus is `--border-strong`, a smaller step than other fields
+  take: on a box that large the usual focus border read as a jump.
+
+**Not done.** The mock-up's side panel for a row's details: rows still open what they did (a
+file, a dialog, a menu). Search does not look inside files.
+
+**Checked.** `ui-m7-5` (the navigation, the search, the overview, the model table, Memory,
+Hooks, Permissions, the new agent page), `agents-one-list-m7-35`, `agent-faces-m7-26`,
+`agent-m7-5`, `skills-m7-5`.

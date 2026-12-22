@@ -88,20 +88,21 @@
     { "run": "agent.customize", "input": { "section": "rules" } },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".customize .customize-chip", "limit": 10 },
-      // Models, Agents, Rules, Skills, Commands, Plugins (D358), Auto-approve, MCP, Docs.
-      "expect": { "$length": 9 },
+      "input": { "selector": ".customize .settings-nav-item[data-section]", "limit": 20 },
+      // D516: Overview, then Models, Agents, Rules, Memory, Docs, Skills, Commands, MCP servers,
+      // Plugins, Hooks, Permissions, in the navigation on the left.
+      "expect": { "$length": 12 },
       "timeoutMs": 5000
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".customize-chip.is-active[data-section='rules']" },
+      "input": { "selector": ".settings-nav-item.is-selected[data-section='rules']" },
       "expect": { "$length": 1 }
     },
     { "run": "agent.showSetup" },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".customize-chip.is-active[data-section='models']" },
+      "input": { "selector": ".settings-nav-item.is-selected[data-section='models']" },
       "expect": { "$length": 1 },
       "timeoutMs": 3000
     },
@@ -114,14 +115,76 @@
     },
     {
       "run": "dev.setValue",
-      "input": { "selector": ".customize-search-input", "value": "openai" }
+      "input": { "selector": ".customize-nav .settings-search-input", "value": "openai" }
     },
+    // The search lists what matches, sections and what they hold, in the page.
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".customize-chip:not([hidden])", "limit": 10 },
+      "input": { "selector": ".customize-own [data-hit='models']", "limit": 10 },
       "expect": { "$length": 1 },
       "timeoutMs": 3000
     },
+    {
+      "run": "dev.setValue",
+      "input": { "selector": ".customize-nav .settings-search-input", "value": "" }
+    },
+    // The overview: each group at a glance, and the new pages (memory, hooks, permissions).
+    { "run": "agent.customize", "input": { "section": "overview" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".customize-own [data-group]", "limit": 10 },
+      "expect": { "$length": 5 },
+      "timeoutMs": 3000
+    },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "agent.showSetup" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".customize-body [data-group='roles'] [data-node='role:chat']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 3000
+    },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "agent.showMemoryPage" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".customize-body[data-section='memory'] [data-setting]", "limit": 5 },
+      "expect": { "$length": 3 },
+      "timeoutMs": 3000
+    },
+    { "run": "agent.showHooks" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".customize-body[data-section='hooks'] [data-edit]" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 3000
+    },
+    { "run": "agent.showAutoApprove" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".customize-body [data-run-mode][aria-checked='true']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 3000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".customize-body [data-protection]", "limit": 6 },
+      "expect": { "$length": 4 }
+    },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "agent.newAgent" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ae-page .ae-part", "limit": 6 },
+      "expect": { "$length": 4 },
+      "timeoutMs": 5000
+    },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "agent.showAgentConfig" },
     { "state": "ide://layout", "expect": { "$contains": "\"viewType\":\"agent.customize\"" } },
     { "run": "settings.open", "input": { "category": "Agent" } },
     {

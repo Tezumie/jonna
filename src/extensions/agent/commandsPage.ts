@@ -201,9 +201,14 @@ export function registerCommandsPage(sub: DisposableStore, services: WorkbenchSe
       id: "commands",
       label: "Commands",
       icon: "square-terminal",
-      detail: "Slash commands: prompt files you run in chat with /name",
+      detail: "Prompt files you run in a chat with /name.",
       keywords: "slash prompts /",
       order: 37,
+      group: "can",
+      items: async () =>
+        (await slashCommands(services))
+          .filter((c) => c.path)
+          .map((c) => ({ label: `/${c.name}`, detail: c.description })),
       page: { create: () => new CommandsView(services) },
     }),
   );

@@ -28,7 +28,7 @@
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".ai-page [data-key='handOff'], .ai-page [data-key='subagents']" },
+      "input": { "selector": ".ai-page [data-key='handOff'], .ai-page [data-key='delegate']" },
       "expect": { "$length": 2 }
     },
     {
@@ -36,7 +36,10 @@
       "input": { "selector": ".ac-preset" },
       "expect": { "$length": 0 }
     },
-    // The AI features outside the chat: a switch and a model each; Edit with AI is off to start.
+    // The AI features outside the chat: a switch and a model each, on the Models page since D516
+    // ("Which model does what"); Edit with AI is off to start.
+    { "run": "agent.showSetup" },
+    { "wait": 500 },
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".ai-page [data-node^='feature:']" },
@@ -54,9 +57,12 @@
       "expect": { "$length": 1 },
       "timeoutMs": 3000
     },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "agent.showAgentConfig" },
+    { "wait": 500 },
     {
       "run": "dev.scroll",
-      "input": { "selector": ".ai-page:has(> .ac-page)", "top": 2000 }
+      "input": { "selector": ".customize-scroll", "top": 2000 }
     },
     { "wait": 1100 },
     { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
@@ -78,6 +84,8 @@
       "timeoutMs": 3000
     },
     // An AI feature's chip: no external agents for Edit with AI.
+    { "run": "agent.showSetup" },
+    { "wait": 500 },
     { "run": "dev.click", "input": { "selector": "[data-key='model:feature:edit']" } },
     {
       "run": "dev.inspectDom",
@@ -94,6 +102,8 @@
       "run": "dev.type",
       "input": { "selector": ".model-picker-search", "key": "Escape", "code": "Escape" }
     },
+    { "run": "agent.showAgentConfig" },
+    { "wait": 500 },
     // Its card is where its name's click area ends (the area above it once opened the editor).
     {
       "run": "dev.inspectDom",
@@ -139,14 +149,14 @@
     {
       "run": "dev.inspectDom",
       "input": {
-        "selector": ".ae-subagents [data-subagent='explore'], .ae-subagents [data-subagent='plan'], .ae-subagents [data-subagent='reviewer'], .ae-subagents [data-subagent='general']"
+        "selector": ".ae-page .ae-subagents [data-subagent='explore'], .ae-page .ae-subagents [data-subagent='plan'], .ae-page .ae-subagents [data-subagent='reviewer'], .ae-page .ae-subagents [data-subagent='general']"
       },
       "expect": { "$length": 4 },
       "timeoutMs": 5000
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".ae-subagents [data-subagent='reviewer'] .ac-model" },
+      "input": { "selector": ".ae-page .ae-subagents [data-subagent='reviewer'] .ac-model" },
       "expect": { "$length": 1 }
     },
     // Subagents are run by the delegate tool; agents are handed the chat (hand_off), not run.
@@ -171,7 +181,7 @@
     { "run": "agent.editAgent", "input": { "name": "agent" } },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".ae-subagents [data-subagent='tester']" },
+      "input": { "selector": ".ae-page .ae-subagents [data-subagent='tester']" },
       "expect": { "$length": 1 },
       "timeoutMs": 5000
     },
@@ -181,7 +191,7 @@
     },
     { "state": "ide://agent/agents", "expect": { "$not": { "$contains": "tester" } } },
     // Its switch: off, not run.
-    { "run": "dev.click", "input": { "selector": ".ae-subagents [data-key='on:tester']" } },
+    { "run": "dev.click", "input": { "selector": ".ae-page .ae-subagents [data-key='on:tester']" } },
     {
       "state": "ide://agent/subagents",
       "expect": { "delegable": { "$not": { "$contains": "tester" } } },
@@ -196,7 +206,7 @@
     { "run": "agent.editAgent", "input": { "name": "agent" } },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".ae-subagents [data-subagent='reviewer'] .ag-badge", "html": 200 },
+      "input": { "selector": ".ae-page .ae-subagents [data-subagent='reviewer'] .ag-badge", "html": 200 },
       "expect": { "$contains": "Project" },
       "timeoutMs": 5000
     },

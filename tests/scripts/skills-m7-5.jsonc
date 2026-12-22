@@ -84,7 +84,7 @@
     { "run": "agent.showSkills" },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".customize-chip.is-active[data-section='skills']" },
+      "input": { "selector": ".settings-nav-item.is-selected[data-section='skills']" },
       "expect": { "$length": 1 },
       "timeoutMs": 5000
     },

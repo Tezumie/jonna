@@ -314,11 +314,33 @@ export function registerMcpPage(
   sub.add(
     addCustomizeSection({
       id: "mcp",
-      label: "MCP",
+      label: "MCP servers",
       icon: "server",
-      detail: "Servers the agent uses: sign-in, sampling, restart, and popular ones to add",
-      keywords: "mcp servers tools gallery oauth",
-      order: 50,
+      detail: "Tools from outside services: sign-in, which tools are on, and popular ones to add.",
+      keywords: "mcp servers tools gallery oauth sampling restart",
+      order: 38,
+      group: "can",
+      items: async () => {
+        const off = disabledServers(services);
+        const statuses = clients.statuses.peek();
+        return mergeServers(await clients.sources()).map((sv) => {
+          const status = statuses.find((x) => x.name === sv.name);
+          const needsSignIn = !off.has(sv.name) && !!status?.needsSignIn;
+          return {
+            label: sv.name,
+            detail: off.has(sv.name)
+              ? "Off"
+              : needsSignIn
+                ? "Needs sign-in"
+                : status?.state === "failed"
+                  ? `Failed${status.error ? `: ${status.error}` : ""}`
+                  : status?.state === "running"
+                    ? `${status.tools} tools`
+                    : "",
+            ...(needsSignIn && { needs: "Sign in" }),
+          };
+        });
+      },
       page: { create: () => new McpPageView(services, clients, sessions) },
     }),
   );

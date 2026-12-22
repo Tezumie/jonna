@@ -185,8 +185,10 @@
     transition: border-color var(--motion-fast) var(--ease-standard);
     cursor: text;
   }
+  /* A quieter step than other fields take (D516, the owner's ask): the box is large, so the
+     fields' own focus border read as a jump. */
   .agent-box:focus-within {
-    border-color: var(--border-input-focus);
+    border-color: var(--border-strong);
   }
   .agent-composer.is-drop-over .agent-box {
     border: 1px dashed var(--accent-secondary);

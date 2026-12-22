@@ -68,6 +68,7 @@ import { registerMcpFeatures } from "./mcpFeatures";
 import { registerMcpPage } from "./mcpPage";
 import { registerMcpSampling } from "./mcpSampling";
 import { memoryFor } from "./memory";
+import { registerMemoryAndHooksPages } from "./memoryPage";
 import { registerModelChoices } from "./modelChoices";
 import { registerNewChatMenu } from "./newChatMenu";
 import { registerOpenedTracking } from "./opened";
@@ -281,6 +282,7 @@ export function activateAgentCore(
     registerCheckpointCommands(sub, services, sessions);
     // The Rules page (D204): edit, turn off, create from templates.
     registerRulesPage(sub, services, registerRules(sub, services, sessions));
+    registerMemoryAndHooksPages(sub, services);
     registerWebFetch(sub, services);
     registerWebSearch(sub, services);
     registerUploadCommands(sub, services, sessions);

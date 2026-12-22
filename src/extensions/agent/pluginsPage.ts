@@ -320,10 +320,12 @@ export function registerPluginsPage(
       id: "plugins",
       label: "Plugins",
       icon: "puzzle",
-      detail:
-        "Claude Code plugins from marketplaces: commands, skills, subagents, hooks, MCP servers",
-      keywords: "plugin marketplace claude install",
-      order: 38,
+      detail: "Bundles from marketplaces: commands, skills, subagents, hooks and MCP servers.",
+      keywords: "plugin marketplace claude code install",
+      order: 39,
+      group: "can",
+      items: async () =>
+        plugins.installed().map((p) => ({ label: p.id, detail: p.enabled ? "" : "Disabled" })),
       page: { create: () => new PluginsView(services, plugins) },
     }),
   );

@@ -9,11 +9,80 @@
   .ae-page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-8);
-    max-width: 640px;
+    gap: var(--space-7);
+    max-width: 760px;
     margin: 0 auto;
-    padding: var(--space-10) var(--space-8) 0;
+    padding: var(--space-6) var(--space-8) 0;
     color: var(--fg-default);
+  }
+
+  /* ---- Cards (D516): a title over a raised card, as Customize's pages group their rows ---- */
+  .ae-part {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .ae-part-title {
+    margin: 0;
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+  .ae-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+    padding: var(--space-6);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-raised);
+  }
+  /* Who it is: its face, then its name and role beside it. */
+  .ae-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+  .ae-identity > .ae-row {
+    flex: 1;
+    min-width: 0;
+  }
+  .ae-face-host {
+    flex: none;
+  }
+  .ae-face.is-compact .ae-face-big {
+    width: 64px;
+    height: 64px;
+    background: var(--bg-chip);
+  }
+  .ae-face.is-compact .ae-face-big .agent-face {
+    width: 44px;
+    height: 44px;
+  }
+  .ae-face-options {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-5);
+    margin-top: var(--space-5);
+  }
+  .ae-face-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .ae-face-options .ae-shuffle {
+    margin-left: 0;
+  }
+  .ae-face-options .ae-face-row,
+  .ae-face-options .ae-faces,
+  .ae-face-options .ae-colors {
+    justify-content: flex-start;
+  }
+  .ae-label-quiet {
+    font-weight: 400;
   }
 
   /* ---- Templates ---- */
@@ -375,6 +444,15 @@
     }
     .ae-row {
       grid-template-columns: 1fr;
+    }
+    .ae-card {
+      padding: var(--space-5);
+    }
+    .ae-identity {
+      flex-direction: column;
+    }
+    .ae-identity > .ae-row {
+      width: 100%;
     }
     .ae-face-top {
       display: flex;

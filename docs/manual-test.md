@@ -5150,3 +5150,19 @@ In an installed release with a newer version out:
 1. Pin a folder's only chat: it is under Pinned and the folder's name is gone from the list.
    Unpin it: the folder is back with the chat.
 2. Hover a pinned chat: the tooltip says which folder it is in.
+
+## D516 — Customize
+
+1. Open Customize: a navigation on the left as Settings has (search, then Overview and the
+   groups), the page on the right. Overview lists what needs you and each group.
+2. Type in the search: sections and the things they hold (a rule, a server, a skill) are
+   listed; clicking one opens its section. Narrow the tab: the navigation becomes icons.
+3. Models and providers: providers first, then "Which model does what" with the chat's model,
+   the backup and each AI feature's switch and model.
+4. Agents: the subagents are listed under the agents. Permissions: the three ways of asking,
+   the exceptions, the protections. Memory: the notes open on a click. Hooks: Edit opens the
+   setting.
+5. New agent: cards for who it is, Instructions, How it works, Where it lives; "Change its
+   face" unfolds the faces.
+6. The search fields of Settings, Docs and Customize, and the browser's address field, are
+   the color of what they sit on. The message box's border changes only a little on focus.

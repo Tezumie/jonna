@@ -33,8 +33,8 @@
     padding-right: 2px;
     border: 1px solid var(--border-default);
     border-radius: var(--radius-sm);
-    /* A field on its pane's color, a shade lighter, as the side bar's inputs are (D514). */
-    background: var(--bg-input);
+    /* The bar's own color with only its outline, as the side bar's fields are (D473, D516). */
+    background: transparent;
     cursor: text;
   }
   .browser-addressbox:focus-within {

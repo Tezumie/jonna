@@ -419,9 +419,15 @@ export function registerRulesPage(
       id: "rules",
       label: "Rules",
       icon: "book-open",
-      detail: "Every rules file the agent follows: scope, subagents, on / off, new from a template",
-      keywords: "agents.md cursor copilot claude instructions",
+      detail: "Instructions the agent always follows: AGENTS.md and the other rules files.",
+      keywords: "agents.md cursor copilot claude instructions scope subagents template",
       order: 30,
+      group: "knows",
+      items: async () =>
+        (await rules.all()).map((r) => ({
+          label: r.path,
+          detail: r.disabled ? "Off" : (r.description ?? ""),
+        })),
       page: { create: () => new RulesView(services, rules) },
     }),
   );

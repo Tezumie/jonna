@@ -568,10 +568,17 @@ Agent ergonomics (D191):
 
 ## Customize (D205)
 
-`customize.ts`: one dock tab (`agent.customize`, singleton, state `{ section }`) for the agent's
-set-up pages, like Cursor's Customize: a search box and chips over the section's page. Sections
-are added with `addCustomizeSection({ id, label, icon, detail, keywords, order, page })` (`page`
-is the old DockViewDescriptor's `create`); they are no longer dock view types of their own.
+`customize.ts`: one dock tab (`agent.customize`, singleton, state `{ section }`) for everything
+that shapes the agent, laid out as Settings is (D516): the navigation on the left (Settings' own
+`.settings-nav`: search, items, icon rail when narrow) with the sections grouped by what they
+are for, the open section's page on the right under a heading the shell draws. Overview (not a
+section, the default) lists what needs the user and each group. Sections are added with
+`addCustomizeSection({ id, label, icon, detail, keywords, order, group, page, items?, summary? })`
+(`page` is the old DockViewDescriptor's `create`; `items()` says what it holds, for the count,
+the search and Needs you); they are not dock view types of their own. `ide://agent/customize`
+lists them. New in D516: memory and hooks (`memoryPage.ts`; `agent.showMemoryPage`,
+`agent.showHooks`), "Which model does what" on models (`modelRoles.ts`), the asking mode and
+the protections on autoApprove (shown as Permissions).
 Sections: models (`view/setupPage.ts`), agents (`agentConfig.ts`), rules (`rulesPage.ts`),
 autoApprove (`autoApprove.ts`), mcp (`mcpPage.ts`), docs (`docsPage.ts`). Every way in
 (`agent.showSetup`, `agent.showAgentConfig`, `agent.showRules`, `agent.showAutoApprove`,

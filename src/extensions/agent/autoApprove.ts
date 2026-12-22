@@ -13,7 +13,7 @@ import {
   CATEGORY_INFO,
 } from "../../core/agent/autoApprove";
 import type { Json } from "../../core/dock/index";
-import { h } from "../../core/dom/index";
+import { h, on } from "../../core/dom/index";
 import { DisposableStore } from "../../core/lifecycle/index";
 import { isUserCaller } from "../../core/permissions/commandGuards";
 import { effect } from "../../core/reactive/index";
@@ -35,9 +35,53 @@ import {
   runCommand,
   selectInput,
   textInput,
+  toggle,
 } from "./view/pageKit";
 
 export { browserDecision, browserUrl, saveAlways, webDecision } from "./approveDecisions";
+
+/** How much the agent asks before a command (`agent.runCommands`), mildest first. */
+export const RUN_MODES: readonly { id: "ask" | "auto" | "full"; label: string; detail: string }[] =
+  [
+    {
+      id: "ask",
+      label: "Ask first",
+      detail: "Asks before each command, except the ones allowed below",
+    },
+    {
+      id: "auto",
+      label: "Run commands",
+      detail: "Runs commands without asking, except risky ones",
+    },
+    { id: "full", label: "Full access", detail: "Never asks, so it can work while you are away" },
+  ];
+
+export function runMode(services: WorkbenchServices): "ask" | "auto" | "full" {
+  const mode = services.settings.peek<string>("agent.runCommands");
+  return mode === "auto" || mode === "full" ? mode : "ask";
+}
+
+/** Switches that hold even with full access, and the sandbox. */
+const PROTECTIONS: readonly { setting: string; label: string; detail: string; icon: IconName }[] = [
+  {
+    setting: "agent.deleteProtection",
+    label: "Ask before deleting files",
+    detail: "Commands that delete (rm, del, git clean…) always ask",
+    icon: "trash-2",
+  },
+  {
+    setting: "agent.browserProtection",
+    label: "Ask before acting in the browser",
+    detail: "Clicking, typing and navigating always ask",
+    icon: "globe",
+  },
+  {
+    setting: "agent.mcpProtection",
+    label: "Ask before every MCP tool",
+    detail: "Each MCP tool call asks, read-only ones too",
+    icon: "server",
+  },
+];
 
 /** Each category's icon on its rows. */
 const CATEGORY_ICONS: Record<ApproveCategory, IconName> = {
@@ -197,13 +241,75 @@ class AutoApproveView implements DockView {
         { "data-group": category },
       );
     });
+    // How much it asks (the composer's access menu sets the same setting), then the patterns
+    // that override it, then what holds whatever the mode (D516: these were on three surfaces).
+    const current = runMode(this.services);
+    const modes = h(
+      "div",
+      { class: "ae-access page-modes", role: "radiogroup", "aria-label": "How much it asks" },
+      ...RUN_MODES.map((m) => {
+        const el = h(
+          "button",
+          {
+            class: "ae-option",
+            type: "button",
+            role: "radio",
+            "aria-checked": String(m.id === current),
+            "data-run-mode": m.id,
+          },
+          h("span", { class: "ae-option-label" }, m.label),
+          h("span", { class: "ae-option-detail" }, m.detail),
+        );
+        st.add(on(el, "click", () => void this.run("agent.setCommandMode", { mode: m.id })));
+        return el;
+      }),
+    );
+    const sandboxed = settings.peek<string>("agent.sandbox") === "auto";
+    const set = (key: string, value: unknown) =>
+      this.run("settings.set", { key, value, scope: "user" });
+    const protections = [
+      cardRow(st, {
+        attrs: { "data-protection": "agent.sandbox" },
+        glyph: icon("shield"),
+        name: "Sandbox its commands",
+        details: ["Writes only in the folder, your secrets hidden, where the system has a sandbox"],
+        end: [
+          toggle(st, "Sandbox its commands", sandboxed, (on) =>
+            set("agent.sandbox", on ? "auto" : "off"),
+          ),
+        ],
+      }),
+      ...PROTECTIONS.map((p) =>
+        cardRow(st, {
+          attrs: { "data-protection": p.setting },
+          glyph: icon(p.icon),
+          name: p.label,
+          details: [p.detail],
+          end: [
+            toggle(st, p.label, settings.peek<boolean>(p.setting) === true, (on) =>
+              set(p.setting, on),
+            ),
+          ],
+        }),
+      ),
+    ];
     this.body.replaceChildren(
-      pageHeader(
-        "Auto-approve",
-        null,
-        // Agent settings is Customize's breadcrumb (D270).
+      pageHeader("Permissions", null),
+      pageGroup("How much it asks", null, [], [modes], { "data-group": "mode" }),
+      h(
+        "div",
+        { class: "page-part" },
+        h("h2", { class: "page-part-title" }, "Exceptions"),
+        h(
+          "p",
+          { class: "ai-section-lead page-part-lead" },
+          "Patterns that are always allowed, or always ask, whatever the choice above.",
+        ),
       ),
       ...sections,
+      pageGroup("Protections", null, [], [h("div", { class: "mcp-list" }, ...protections)], {
+        "data-group": "protections",
+      }),
     );
   }
 
@@ -231,11 +337,13 @@ export function registerAutoApprove(
   sub.add(
     addCustomizeSection({
       id: "autoApprove",
-      label: "Auto",
+      label: "Permissions",
       icon: "shield",
-      detail: "What the agent may do without asking: reads, edits, commands, browser, web, MCP",
-      keywords: "auto-approve permissions allow ask patterns",
-      order: 40,
+      detail: "How much the agent asks before it acts, the exceptions, and the protections.",
+      keywords: "auto-approve permissions allow ask patterns sandbox full access protection",
+      order: 50,
+      group: "may",
+      summary: () => RUN_MODES.find((m) => m.id === runMode(services))?.label ?? "",
       page: { create: () => new AutoApproveView(services) },
     }),
   );

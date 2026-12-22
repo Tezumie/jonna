@@ -331,9 +331,11 @@
     gap: var(--space-3);
     padding: var(--space-5) var(--space-6) var(--space-3);
   }
+  /* On the page's own color with only its outline, as Settings' search is (D516). */
   .keybindings-search {
     flex: 1;
     max-width: 640px;
+    background: transparent;
   }
   .keybindings-columns,
   .keybindings-row {

@@ -150,12 +150,12 @@ export function registerSlashBuiltins(
         })) ?? {}
       );
     },
-    memory: opens("agent.openMemory"),
+    memory: opens("agent.showMemoryPage"),
     agents: opens("agent.showAgentConfig"),
     skills: opens("agent.showSkills"),
     rules: opens("agent.showRules"),
     mcp: opens("agent.showMcpPage"),
-    hooks: opens("settings.open", () => ({ query: "@id:agent.hooks" })),
+    hooks: opens("agent.showHooks"),
     permissions: opens("agent.showAutoApprove"),
     "add-dir": opens("workspace.addFolder"),
     config: opens("settings.open", () => ({ category: "Agent" })),

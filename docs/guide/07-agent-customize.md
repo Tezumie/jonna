@@ -14,22 +14,26 @@ In this page, "the IDE's own folder" is the folder the IDE keeps in your project
 
 ## The Customize page
 
-**Customize** is one tab for setting up the agent. The chips at the top pick a section, and the
-search box finds the section you need ("openai", "subagents", "mcp"). Every way in, like
-**Manage providers** or **Configure agents…**, opens it at its section; "Agent settings ›
-Customize" at the top goes back to the agent's settings. [Open Customize](command:agent.customize)
+**Customize** is one tab for everything that shapes the agent. The navigation on the left
+groups the pages by what they are for, and its search box finds a page or something on it (a
+rule, an MCP server, a skill) by name. **Overview** lists what needs you, such as a server
+waiting for a sign-in, and each group at a glance. Every way in, like **Manage providers** or
+**Configure agents…**, opens it at its page; **Agent settings** at the foot of the navigation
+goes to the agent's other settings. [Open Customize](command:agent.customize)
 
-| Section | What it holds |
+| Page | What it holds |
 |---|---|
-| **Providers** | The AI models page: providers, keys, local models and external agents. Keys are checked before they are saved and stay on this computer, outside your settings; OpenRouter and Gemini have free options. External agents (Claude Code, Codex…) bring their own models and sign-in, and **View more** lists the ACP registry's. See [Set up a model](05-agent.md#set-up-a-model). |
-| **Agents** | The main agent and your agents, the model each runs on (click one to edit it, the **New agent** card adds one), and the [AI features](05-agent.md#commit-messages-and-other-ai-features) outside the chat. The subagents are on the main agent's page. See [Agents and channels](06-agents-channels.md#create-and-edit-agents) and [Subagents](06-agents-channels.md#subagents). |
+| **Models and providers** | Providers, keys, local models and external agents, then **Which model does what**: the chat's model, the backup at a usage limit, and each [AI feature](05-agent.md#commit-messages-and-other-ai-features) with its switch and model. Keys are checked before they are saved and stay on this computer, outside your settings; OpenRouter and Gemini have free options. External agents (Claude Code, Codex…) bring their own models and sign-in, and **View more** lists the ACP registry's. See [Set up a model](05-agent.md#set-up-a-model). |
+| **Agents** | The main agent and your agents, the model each runs on (click one to edit it, the **New agent** card adds one), and the subagents they run. See [Agents and channels](06-agents-channels.md#create-and-edit-agents) and [Subagents](06-agents-channels.md#subagents). |
 | **Rules** | Every rules file the agent reads. |
+| **Memory** | The notes the agent keeps about this project and about you. Click one to open it; **Tidy up** proposes merges and removals for you to review. |
+| **Docs** | Documentation sites for `@docs:<name>`: pages are read once and kept on this computer. |
 | **Skills** | Your skills and the project's. |
 | **Commands** | Your slash commands and the project's: Markdown files you run with `/name`; `$ARGUMENTS` takes what you type after it. |
+| **MCP servers** | The built-in tools and your MCP servers. Servers start with a chat's first message. |
 | **Plugins** | Claude Code plugins: commands, skills, subagents, hooks and MCP servers in one package. See [Plugins](05-agent.md#plugins). |
-| **Auto** (Auto-approve) | What the agent may do without asking, by kind of action. A pattern set to **Allow** goes ahead; **Ask** always asks, even with full access; the most specific pattern wins. |
-| **MCP** (MCP servers) | The built-in tools and your MCP servers. Servers start with a chat's first message. |
-| **Docs** | Documentation sites for `@docs:<name>`: pages are read once and kept on this computer. |
+| **Hooks** | The commands of yours that run on the agent's events. **Edit** opens the setting. |
+| **Permissions** | How much the agent asks before it acts, the exceptions by kind of action (a pattern set to **Allow** goes ahead; **Ask** always asks, even with full access; the most specific pattern wins), and the protections that hold whatever the choice. |
 
 ## Rules
 

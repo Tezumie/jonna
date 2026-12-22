@@ -268,13 +268,26 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
       sub.add(
         addCustomizeSection({
           id: "models",
-          label: "Providers",
+          label: "Models and providers",
           icon: "plug",
-          detail:
-            "Providers and models: Anthropic, OpenAI, Gemini, Ollama… or Claude Code, Codex, Copilot",
+          detail: "Where models come from, and which model does what.",
           keywords:
-            "providers api keys anthropic openai gemini xai openrouter ollama claude codex copilot agents registry acp cursor goose opencode kimi qwen",
+            "providers api keys anthropic openai gemini xai openrouter ollama claude codex copilot agents registry acp cursor goose opencode kimi qwen default backup features",
           order: 10,
+          group: "models",
+          summary: () => {
+            const model = services.settings.peek<string>("agent.model");
+            return model ? `Chats use ${model}` : "No model yet";
+          },
+          items: async () =>
+            providers.statuses.peek().map((st) => {
+              const broken = st.state === "error" || st.state === "unreachable";
+              return {
+                label: st.name,
+                detail: broken ? (st.error ?? "Not answering") : `${st.models} models`,
+                ...(broken && { needs: "Check" }),
+              };
+            }),
           page: setupPageDescriptor({
             services,
             providers,

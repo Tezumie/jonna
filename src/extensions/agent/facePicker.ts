@@ -75,6 +75,11 @@ export interface FacePickerDeps {
   onPick(face: FaceSpec): void;
   /** Model icon was picked. */
   onModel(): void;
+  /**
+   * Where the choices go (the kind, Shuffle, the faces, the colors) when not under the face
+   * itself: the agent editor shows the face beside the name and the choices folded (D516).
+   */
+  optionsHost?: HTMLElement;
 }
 
 export class FacePicker {
@@ -170,16 +175,24 @@ export class FacePicker {
     );
     const row = h("div", { class: "ae-face-row" }, this.faces, others);
     this.characterParts.push(shuffle, row, this.colors);
-    host.append(
-      h(
-        "section",
-        { class: "ae-face", "aria-label": "Face" },
-        this.kind,
-        h("div", { class: "ae-face-top" }, this.big, shuffle),
+    if (deps.optionsHost) {
+      host.append(h("div", { class: "ae-face is-compact", "aria-label": "Face" }, this.big));
+      deps.optionsHost.append(
+        h("div", { class: "ae-face-tools" }, this.kind, shuffle),
         row,
         this.colors,
-      ),
-    );
+      );
+    } else
+      host.append(
+        h(
+          "section",
+          { class: "ae-face", "aria-label": "Face" },
+          this.kind,
+          h("div", { class: "ae-face-top" }, this.big, shuffle),
+          row,
+          this.colors,
+        ),
+      );
     this.drawChoices();
   }
 

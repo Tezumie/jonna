@@ -109,7 +109,7 @@
     { "run": "agent.customize", "input": { "section": "models" } },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".customize-crumbs .ae-crumb-link" },
+      "input": { "selector": ".customize-nav [data-command='settings.open']" },
       "expect": { "$length": 1 },
       "timeoutMs": 5000
     },

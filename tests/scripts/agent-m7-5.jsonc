@@ -167,7 +167,7 @@
     // D205: in Customize, the built-in tools first, then the servers as rows.
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".customize .customize-chip.is-active[data-section='mcp']" },
+      "input": { "selector": ".customize .settings-nav-item.is-selected[data-section='mcp']" },
       "expect": { "$length": 1 },
       "timeoutMs": 5000
     },

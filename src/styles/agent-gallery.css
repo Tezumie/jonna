@@ -31,7 +31,7 @@
   .acp-gallery-search {
     width: 100%;
     padding-left: 28px;
-    background: var(--bg-input);
+    background: transparent;
   }
   .acp-gallery-status {
     font-size: var(--text-xs);

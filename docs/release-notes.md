@@ -3,6 +3,18 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- **Customize is reorganized.** A navigation on the left, as Settings has, groups everything
+  by what it is for: models, agents, what the agent knows, what it can do, what it may do. An
+  overview says what needs you, and the search finds a rule, a server or a skill by name.
+- New pages: **Permissions** (how much the agent asks, the exceptions and the protections in
+  one place), **Memory** (the notes it keeps) and **Hooks**.
+- **Which model does what** is one table under the providers: the chat's model, the backup,
+  and each AI feature.
+- The new agent page is tidier: the face sits beside the name, and the rest is in cards.
+- Search fields in Settings, Docs and the browser's address bar take their panel's color.
+
 ## 0.1.34
 
 - **Right-click a message** in a chat: copy it (as it reads, or as Markdown), attach it to

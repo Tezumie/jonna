@@ -213,9 +213,12 @@ export function registerDocsPage(
       id: "docs",
       label: "Docs",
       icon: "library",
-      detail: "Documentation sites indexed for @docs mentions",
+      detail: "Documentation sites read for @docs mentions.",
       keywords: "@docs documentation crawl index",
-      order: 60,
+      order: 34,
+      group: "knows",
+      items: async () =>
+        docs.sources().map((src) => ({ label: `@docs:${src.name}`, detail: src.url })),
       page: { create: () => new DocsView(services, docs) },
     }),
   );

@@ -1,7 +1,7 @@
 // The Agents page (D195, redesigned in D230, one grid since D287): the main agent and your agents
-// as cards with their faces (click one to edit it in the agent editor), the hand-off switch, the
-// AI features outside the chat (a switch and a model each) and the external agents. Subagents
-// are in the agent editor (D288).
+// as cards with their faces (click one to edit it in the agent editor), the hand-off switch, and
+// the subagents they run (D516; also on the main agent's page, D288). The AI features and their
+// models are on Customize's Models page (modelRoles.ts), the external agents with the providers.
 // Everything on it runs a command (`agent.chooseModel`, `agent.setSubagent`, `agent.editAgent`,
 // `agent.newAgent`, `settings.set`…), so the agent can drive it too; `ide://agent/agents` and
 // `ide://agent/subagents` show the same as data. The AI features are in Settings and the status
@@ -30,7 +30,7 @@ import { agentSourceLabel } from "./agentEditor";
 import { addCustomizeSection, openCustomize } from "./customize";
 import { FEATURE_MODEL_SETTING } from "./languageModel";
 import { mainAgent } from "./mainAgent";
-import { AI_FEATURES, chooseModelAt, modelChipLabel } from "./modelChooser";
+import { chooseModelAt, modelChipLabel } from "./modelChooser";
 import type { ProviderRegistry } from "./providers";
 import type { SessionManager } from "./sessions";
 import {
@@ -40,6 +40,7 @@ import {
   subagentEnabled,
   subagentModel,
 } from "./subagents";
+import { subagentsSection } from "./subagentsSection";
 
 const short = (key: string) => key.slice(key.indexOf("/") + 1);
 
@@ -175,10 +176,6 @@ class AgentConfigView implements DockView {
     box.setAttribute("aria-checked", String(checked));
     this.render.add(on(box, "change", () => change(box.checked)));
     return box;
-  }
-
-  private section(title: string, lead: string | null, ...children: (Node | null)[]): HTMLElement {
-    return this.sectionWith(title, lead, null, ...children);
   }
 
   /** A section with a button beside its title. */
@@ -446,52 +443,6 @@ class AgentConfigView implements DockView {
     );
   }
 
-  // ---- External agents ----------------------------------------------
-
-  // ---- AI features --------------------------------------------------------------------------
-
-  private featureRow(f: (typeof AI_FEATURES)[number]): HTMLElement {
-    const s = this.services.settings;
-    const on = s.peek<boolean>(f.setting) ?? f.on;
-    const model = s.peek<string>(FEATURE_MODEL_SETTING[f.id]) || null;
-    const chip = this.modelChip(`feature:${f.id}`, model);
-    chip.toggleAttribute("disabled", !on);
-    return h(
-      "div",
-      { class: { "ag-row": true, "ac-node": true, "is-off": !on }, "data-node": `feature:${f.id}` },
-      h("span", { class: "ag-row-icon" }, icon(f.icon)),
-      h(
-        "div",
-        { class: "ag-row-main" },
-        h("span", { class: "ag-row-name" }, f.label),
-        h("span", { class: "ag-row-detail" }, f.detail),
-      ),
-      chip,
-      this.toggle(f.label, on, `on:feature:${f.id}`, (v) =>
-        this.run("settings.set", { key: f.setting, value: v }),
-      ),
-    );
-  }
-
-  /**
-   * An external agent: what it is, no model of its own here (D288). Its model is picked as an
-   * agent's (on the agent's card or in the chat), so there's one place for it, not two.
-   */
-  private externalRow(a: { name: string; description?: string; command: string }): HTMLElement {
-    const row = h(
-      "div",
-      { class: "ag-row ac-node", "data-node": `external:${a.name}` },
-      h("span", { class: "ag-row-icon" }, icon("terminal")),
-      h(
-        "div",
-        { class: "ag-row-main" },
-        h("span", { class: "ag-row-name" }, a.name),
-        h("span", { class: "ag-row-detail" }, a.description ?? a.command),
-      ),
-    );
-    return row;
-  }
-
   // ---- The page --------------------------------------------------------------------------
 
   private draw(): void {
@@ -532,20 +483,8 @@ class AgentConfigView implements DockView {
         ),
       ),
     );
-    // Subagents (D288) are workers, not agents you talk to: they're on the main agent's page.
-    const subagentsLink = h(
-      "p",
-      { class: "ag-problems" },
-      `Subagents, the workers your agents run privately for a task (Explore, Plan, Review…), are on ${mainAgent.peek().label}'s page: `,
-      this.button(
-        "link-button",
-        ["Subagents"],
-        "agent.editAgent",
-        { name: MAIN_MEMBER },
-        "subagents",
-      ),
-      ".",
-    );
+    // Subagents sit under the agents that run them (D516; on the main agent's page only, D288).
+    const subagents = subagentsSection(this.render, this.services, this.registry);
     const problems = this.registry.problems.value.filter(
       (p) => !/[\\/]\.claude[\\/]agents[\\/]/.test(p),
     );
@@ -572,29 +511,8 @@ class AgentConfigView implements DockView {
             )
           : null,
         handOff,
-        subagentsLink,
       ),
-      this.section(
-        "AI features",
-        null,
-        h("div", { class: "ag-rows" }, ...AI_FEATURES.map((f) => this.featureRow(f))),
-      ),
-      this.sectionWith(
-        "External agents",
-        null,
-        this.button(
-          "button button-ghost button-sm page-add",
-          [icon("plus"), "Add"],
-          "agent.registry.browse",
-          {},
-          "browse",
-        ),
-        h(
-          "div",
-          { class: "ag-rows" },
-          ...externalAgents(this.services).map((a) => this.externalRow(a)),
-        ),
-      ),
+      subagents,
     );
   }
 
@@ -620,10 +538,12 @@ export function registerAgentConfig(
       id: "agents",
       label: "Agents",
       icon: "bot",
-      detail:
-        "The main agent and its models, your agents, the built-in helpers and external agents",
-      keywords: "agents subagents faces modes plan build external claude codex models presets",
+      detail: "Who you can talk to, and the subagents they run for a task.",
+      keywords: "agents subagents faces helpers explore plan review hand off delegate",
       order: 20,
+      group: "agents",
+      items: async () =>
+        registry.agents().map((a) => ({ label: a.label ?? a.name, detail: a.description })),
       page: { create: () => new AgentConfigView(services, providers, registry, sessions) },
     }),
   );

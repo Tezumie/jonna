@@ -341,23 +341,43 @@ export class AgentEditorView implements DockView {
       replaceChildren(this.body);
       return;
     }
+    // Cards, as Customize's pages are (D516): who it is (its face beside its name, the choice
+    // of faces folded under), what it is told, how it works, where its file is.
+    const part = (title: string | null, key: string, ...children: (HTMLElement | null)[]) =>
+      h(
+        "section",
+        { class: "ae-part", "data-part": key },
+        title ? h("h2", { class: "ae-part-title" }, title) : null,
+        h("div", { class: "ae-card" }, ...children),
+      );
+    const faceOptions = h("div", { class: "ae-face-options" });
+    const face = this.faceSection(faceOptions);
     replaceChildren(
       this.body,
       this.crumbs(def),
       this.name ? null : this.templatesRow(),
-      this.faceSection(),
-      h(
-        "div",
-        { class: "ae-fields" },
-        this.identityFields(),
+      part(
+        null,
+        "identity",
+        h("div", { class: "ae-identity" }, face, this.identityFields()),
         this.descriptionField(),
-        this.instructionsField(),
+        h(
+          "details",
+          { class: "ae-advanced ae-face-more" },
+          h("summary", { class: "ae-summary" }, icon("chevron-right"), "Change its face"),
+          faceOptions,
+        ),
+      ),
+      part("Instructions", "instructions", this.instructionsField()),
+      part(
+        "How it works",
+        "work",
         this.modelField(),
         this.accessField(),
         this.startModeField(),
         this.advancedField(),
-        this.whereField(),
       ),
+      part("Where it lives", "where", this.whereField()),
       this.name ? this.subagentsField() : null,
       this.footer(),
     );
@@ -473,10 +493,11 @@ export class AgentEditorView implements DockView {
     this.parts.fields.label?.focus();
   }
 
-  private faceSection(): HTMLElement {
-    const host = h("div");
+  private faceSection(optionsHost: HTMLElement): HTMLElement {
+    const host = h("div", { class: "ae-face-host" });
     this.picker = this.ui.add(
       new FacePicker(host, {
+        optionsHost,
         face: this.form.face,
         model: this.form.modelIcon,
         modelKey: () => this.modelKey(),
@@ -639,8 +660,15 @@ export class AgentEditorView implements DockView {
         }
       }),
     );
+    // The card's title names it: the label holds the count and names the field for readers.
     const el = this.field("instructions", "Instructions", area);
-    el.querySelector(".ae-label")?.append(count);
+    const label = el.querySelector(".ae-label");
+    label?.classList.add("ae-label-quiet");
+    label?.replaceChildren(
+      h("span", { class: "ae-hint" }, "What it is told every time it works"),
+      count,
+    );
+    area.setAttribute("aria-label", "Instructions");
     return el;
   }
 

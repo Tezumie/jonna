@@ -173,104 +173,125 @@
     font-weight: 600;
   }
 
-  /* ---- Customize (D205): one tab for the agent's set-up pages, like Cursor's ---- */
+  /* ---- Customize (D205; D516: laid out as Settings is) ----
+     The navigation is Settings' own (.settings-nav, its search and items, and its icon rail in
+     a narrow tab); the groups get a quiet name each. The page beside it scrolls on its own. */
   .customize {
     height: 100%;
-    overflow: auto;
+    min-height: 0;
+    overflow: hidden;
     background: var(--bg-surface);
     container-type: inline-size;
   }
   .customize:focus-visible {
     outline: none;
   }
-  /* Agent settings › Customize (D270): the agent editor's breadcrumb, spaced by the column. */
-  .customize-top > .customize-crumbs {
-    margin-bottom: 0;
+  .customize-layout {
+    height: 100%;
   }
-  .customize-top {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: var(--space-8) var(--space-8) 0;
+  .customize-nav-group {
+    flex: none;
+    padding: 0 var(--space-3) var(--space-1);
+    color: var(--fg-subtle);
+    font-size: var(--text-xs);
+  }
+  .customize-nav-count {
+    color: var(--fg-subtle);
+    font-size: var(--text-xs);
+  }
+  .customize-nav-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--status-warning-fg);
+  }
+  .customize-main {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    min-width: 0;
+    min-height: 0;
   }
-  /* The search box and the section switch look like the editor's own (Settings' search, the
-     segmented control), not pills. */
-  .customize-search {
-    position: relative;
+  .customize-main > .settings-search.is-header {
+    margin: var(--space-5) var(--space-5) 0;
+  }
+  .customize-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--space-6) var(--space-8) max(var(--space-10), var(--scroll-past-page));
+  }
+  .customize-head,
+  .customize-own,
+  .customize-body > .ai-page > .ai-setup {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  .customize-head {
+    padding-bottom: var(--space-6);
+  }
+  .customize-head .ai-title {
+    margin-bottom: var(--space-1);
+  }
+  /* The overview's and the results' rows are buttons: the pages' row, the whole of it a target. */
+  .customize-row {
+    width: 100%;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+  .customize-row-go {
+    display: flex;
     color: var(--fg-subtle);
   }
-  .customize-search > .icon {
-    position: absolute;
-    left: 8px;
-    top: 50%;
+  .customize-row-go > .icon {
     width: var(--size-icon-sm);
     height: var(--size-icon-sm);
-    transform: translateY(-50%);
-    pointer-events: none;
   }
-  .customize-search .customize-search-input {
-    width: 100%;
-    padding-left: 28px;
-  }
-  /* The segments without the control's sunken tray: they wrap onto a second line in a narrow tab. */
-  .customize-chips {
-    flex-wrap: wrap;
-    align-self: flex-start;
-    max-width: 100%;
-    padding: 0;
-    gap: var(--space-1);
-    background: transparent;
-  }
-  /* Hover changes only the text; the open section gets the hover background (a quiet tab). */
   .customize-none {
-    padding: var(--space-1) 0;
     color: var(--fg-muted);
   }
-  .customize-chips .customize-chip:hover {
-    color: var(--fg-default);
-  }
-  .customize-chips .customize-chip.is-selected {
-    background: var(--bg-hover);
-    box-shadow: none;
-  }
-  .customize-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    border: 0;
-    background: transparent;
-    font: inherit;
-  }
-  .customize-chip .icon {
-    width: var(--size-icon-sm);
-    height: var(--size-icon-sm);
-  }
-  .customize-chip:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--focus-ring);
-  }
-  /* The section's own page scrolls with the tab, under the chips; its title is the chip. */
+  /* The section's own page scrolls with the tab; the shell's heading names it. */
   .customize-body > .ai-page {
     height: auto;
     overflow: visible;
     background: transparent;
   }
   .customize-body .ai-page .ai-setup {
-    max-width: 760px;
-    padding-top: var(--space-6);
+    padding: 0;
   }
-  .customize-body .ai-header .ai-title {
+  .customize-body .ai-page .ai-setup + .ai-setup {
+    padding-top: var(--space-8);
+  }
+  .customize-body .ai-header .ai-title,
+  .customize-body .ai-header .ai-lead {
     display: none;
   }
   /* A header with nothing left but its hidden title takes no room. */
-  .customize-body .ai-header:not(:has(.ai-lead, .ai-header-actions > *)) {
+  .customize-body .ai-header:not(:has(.ai-header-actions > *)) {
     display: none;
   }
-  @container (max-width: 520px) {
-    .customize-top {
-      padding: var(--space-6) var(--space-5) 0;
+  /* Permissions: the name over the patterns' groups, and the three ways of asking. */
+  .page-part {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-bottom: calc(var(--space-4) * -1);
+  }
+  .page-part-title {
+    margin: 0;
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+  @container (max-width: 640px) {
+    .customize-nav-group,
+    .customize-nav-count,
+    .customize-nav-dot {
+      display: none;
+    }
+    .customize-scroll {
+      padding: var(--space-5) var(--space-5) max(var(--space-10), var(--scroll-past-page));
     }
   }
 

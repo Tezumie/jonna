@@ -264,9 +264,12 @@ export function registerSkillsPage(
       id: "skills",
       label: "Skills",
       icon: "zap",
-      detail: "Instructions and files the agent loads when a task matches (SKILL.md folders)",
+      detail: "Know-how the agent loads when a task matches (SKILL.md folders).",
       keywords: "skills SKILL.md claude cursor workflow",
       order: 35,
+      group: "can",
+      items: async () =>
+        (await skills.all()).skills.map((x) => ({ label: x.name, detail: x.description })),
       page: { create: () => new SkillsView(services, skills) },
     }),
   );

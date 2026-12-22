@@ -241,6 +241,10 @@
     position: relative;
     flex: none;
     min-width: 0;
+    /* The search field is its panel's own color, only its outline shows, as the side bar's
+       fields are (D473, D516): Settings, Docs, the team page and Customize share this box. */
+    --bg-input: transparent;
+    --bg-input-raised: transparent;
   }
   .settings-search > .icon {
     position: absolute;
