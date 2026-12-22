@@ -31,6 +31,8 @@ import { BACKGROUND_TASKS_VIEW, backgroundTasksView, showTaskIn } from "./view/b
 
 /** When each chat's list was last cleared (the trash button): finished before then are hidden. */
 const cleared = signal<ReadonlyMap<string, number>>(new Map());
+/** Finished tasks put away one by one (Dismiss, D526): their ids, unique while the IDE runs. */
+const dismissed = signal<ReadonlySet<string>>(new Set());
 /** When this window first saw a chat's pull request watch (it doesn't record its start). */
 const prSeen = new Map<string, { number: number; at: number }>();
 
@@ -134,7 +136,10 @@ function tasksOf(
       autoMerge: !!pr.autoMerge,
     });
   } else prSeen.delete(session);
-  return out.filter((t) => t.status === "running" || (t.endedAt ?? t.startedAt) > clearedAt);
+  const gone = dismissed.value;
+  return out.filter(
+    (t) => t.status === "running" || ((t.endedAt ?? t.startedAt) > clearedAt && !gone.has(t.id)),
+  );
 }
 
 /** Where the view opens: beside the chat (a group split to its right), else the right region. */
@@ -204,7 +209,7 @@ export function registerBackgroundTasks(
     id: "agent.stopBackgroundTask",
     title: "Stop a background task",
     description:
-      "Stops one of a chat's background tasks by its id (D326): a subagent run, a worktree helper, a background command or monitor (bg3), or the pull request watch (pr12).",
+      "Stops one of a chat's background tasks by its id (D326): a subagent run, a worktree helper, a background command or monitor (bg3), or the pull request watch (pr12). `stopped: false` for one that isn't running or that only its own agent can stop (an external agent's command it didn't report as stoppable): put that one away with agent.dismissBackgroundTask.",
     input: s.object({ session: sessionInput, id: s.string() }),
     effects: ["exec"],
     run: async ({ session, id }) => {
@@ -232,6 +237,36 @@ export function registerBackgroundTasks(
   });
 
   register({
+    id: "agent.dismissBackgroundTask",
+    title: "Dismiss a background task",
+    description:
+      "Puts one of a chat's background tasks away by its id (D526; ide://agent/background lists them). A finished one leaves the list. A running one that the IDE doesn't run itself (an external agent's own command or subagent, `canStop: false`, whose end may never have been reported) is marked ended and leaves the list: the list forgets it, the agent's process is not touched. A running one the IDE can stop is refused: stop it with agent.stopBackgroundTask first.",
+    input: s.object({ session: sessionInput, id: s.string() }),
+    effects: ["write"],
+    run: ({ session, id }) => {
+      const chat = chatOf(session);
+      const task = source.tasks(chat).find((t) => t.id === id);
+      if (!task)
+        throw new Error(
+          `No background task "${id}" in this chat (ide://agent/background lists them).`,
+        );
+      let ended = false;
+      if (task.status === "running") {
+        if (task.canStop || task.kind === "helper" || task.kind === "pr")
+          throw new Error(
+            `"${task.title}" is running: stop it first (agent.stopBackgroundTask), then dismiss it.`,
+          );
+        if (task.kind === "subagent") subagentRuns.end(id, "stopped");
+        else if (!backgroundProcesses.release(id))
+          throw new Error(`"${task.title}" is running and can't be marked ended from here.`);
+        ended = true;
+      }
+      dismissed.value = new Set([...dismissed.peek(), id]);
+      return { id, ended, dismissed: true };
+    },
+  });
+
+  register({
     id: "agent.clearBackgroundTasks",
     title: "Clear finished background tasks",
     description:
@@ -252,7 +287,7 @@ export function registerBackgroundTasks(
   sub.add(
     state.register("ide://agent/background", {
       description:
-        "A chat's background tasks (`?session=<id>`, default the active chat; D326): what its Background tasks view lists. Running and finished (newest first), each with kind (subagent, helper, command, monitor, pr), id, title, detail, status (running, done, failed, stopped), canStop false for a running one only its agent can stop, start and end, a subagent's tool calls (steps, failed), serving for a command that's up at an address (a server, D367), blockedHosts the command sandbox refused a command or monitor (D372); the chip's two lines. Stop one with agent.stopBackgroundTask, clear finished with agent.clearBackgroundTasks, open the view with agent.showBackgroundTasks.",
+        "A chat's background tasks (`?session=<id>`, default the active chat; D326): what its Background tasks view lists. Running and finished (newest first), each with kind (subagent, helper, command, monitor, pr), id, title, detail, status (running, done, failed, stopped), canStop false for a running one only its agent can stop, start and end, a subagent's tool calls (steps, failed), serving for a command that's up at an address (a server, D367), blockedHosts the command sandbox refused a command or monitor (D372); the chip's two lines. Stop one with agent.stopBackgroundTask, put one away with agent.dismissBackgroundTask (also a running one only its agent runs, should its end never be reported), clear finished with agent.clearBackgroundTasks, open the view with agent.showBackgroundTasks.",
       get: ({ params }) => {
         const chat = sessions.find(params.session);
         if (!chat) return null;

@@ -29,12 +29,14 @@ import { type IconName, icon } from "../../../ui/Icon";
 import { type MenuItem, showContextMenu, showMenu } from "../../../ui/Menu";
 import { setTooltip } from "../../../ui/Tooltip";
 import { backgroundProcesses } from "../backgroundProcesses";
+import { backgroundTaskSource } from "../backgroundTasks";
 import { agentOwnModel } from "../chatAgentModel";
 import type { ChatDetailsData, Connector, DetailsHost } from "../chatDetails";
 import { customModes } from "../customModes";
 import { prWatches } from "../prWatches";
 import { scheduledMessages } from "../schedules";
 import type { AgentSession } from "../session";
+import { backgroundTaskMenu } from "./backgroundTaskMenu";
 import { pullRequestRow } from "./detailsPullRequest";
 
 export interface ChatDetailsDeps {
@@ -1291,7 +1293,25 @@ ${x.repeat} · next ${describeNext(x.next, now)}`,
   }
 
   /** A folder row's menu (right-click): where it is, another folder, one more beside it. */
+  /** A background row's menu (D526), the Background tasks view's. True when it opened. */
+  private taskMenu(e: MouseEvent): boolean {
+    const row = (e.target as Element).closest<HTMLElement>(".agent-details-row.is-task");
+    const id = row?.dataset.key?.replace(/^(subagent|command):/, "");
+    if (!row || !id || !this.element.contains(row)) return false;
+    const session = this.deps.session.id;
+    const tasks = backgroundTaskSource.peek()?.tasks(session) ?? [];
+    const task = tasks.find((t) => t.id === id);
+    if (!task) return false;
+    const finished = tasks.filter((t) => t.status !== "running").length;
+    const items = backgroundTaskMenu(task, session, finished, (c, i) => this.deps.run(c, i));
+    if (!items.length) return false;
+    e.preventDefault();
+    showContextMenu(e.clientX, e.clientY, items);
+    return true;
+  }
+
   private onContextMenu(e: MouseEvent): void {
+    if (this.taskMenu(e)) return;
     const el = (e.target as Element).closest<HTMLElement>(
       "[data-action='folder'], [data-action='openFolder']",
     );

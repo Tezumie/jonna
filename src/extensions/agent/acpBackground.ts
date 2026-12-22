@@ -140,6 +140,8 @@ export class AgentBackgroundCommands {
         },
         // Until the agent reports it as a task it can stop, nothing here can end it.
         stoppable: false,
+        // "Mark as ended" (D526): the row is over, whatever the agent's process does.
+        release: () => finish("stopped"),
       }));
     } catch {
       // The chat's limit of running commands: it runs on unlisted.

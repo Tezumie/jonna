@@ -23,6 +23,7 @@ import { h, morph, on } from "../../../core/dom/index";
 import { DisposableStore, toDisposable } from "../../../core/lifecycle/index";
 import { effect } from "../../../core/reactive/index";
 import { icon } from "../../../ui/Icon";
+import { showContextMenu } from "../../../ui/Menu";
 import { setTooltip } from "../../../ui/Tooltip";
 import type { DockView, DockViewContext, DockViewDescriptor } from "../../../workbench/dock/views";
 import { stateField } from "../../../workbench/dock/views";
@@ -31,6 +32,7 @@ import { backgroundProcesses } from "../backgroundProcesses";
 import type { BackgroundTaskSource } from "../backgroundTasks";
 import type { SessionManager } from "../sessions";
 import { subagentRuns } from "../subagentRuns";
+import { backgroundTaskMenu } from "./backgroundTaskMenu";
 import { toolDetail, toolLabel } from "./items";
 import { TaskTranscript } from "./taskTranscript";
 
@@ -81,6 +83,7 @@ class BackgroundTasksView implements DockView {
     views.set(ctx.tabId, this);
     this.store.add(toDisposable(() => views.delete(ctx.tabId)));
     this.store.add(on(this.element, "click", (e) => this.onClick(e)));
+    this.store.add(on(this.element, "contextmenu", (e) => this.onContextMenu(e)));
     this.store.add(
       effect(() => {
         // What the list is made of: re-read on each change.
@@ -109,6 +112,20 @@ class BackgroundTasksView implements DockView {
     void this.services.dispatcher.execute(command, input).catch((err: unknown) => {
       this.services.notifications.show("error", err instanceof Error ? err.message : String(err));
     });
+  }
+
+  /** A row's menu (D526); selected text and the output keep the usual one. */
+  private onContextMenu(e: MouseEvent): void {
+    const row = (e.target as Element).closest<HTMLElement>("li.agent-bgtask[data-task]");
+    if (!row || !this.element.contains(row) || window.getSelection()?.toString()) return;
+    const tasks = this.source.tasks(this.session);
+    const task = tasks.find((t) => t.id === row.dataset.task);
+    if (!task) return;
+    const finished = tasks.filter((t) => t.status !== "running").length;
+    const items = backgroundTaskMenu(task, this.session, finished, (c, i) => this.run(c, i));
+    if (!items.length) return;
+    e.preventDefault();
+    showContextMenu(e.clientX, e.clientY, items);
   }
 
   private onClick(e: MouseEvent): void {

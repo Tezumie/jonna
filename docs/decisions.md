@@ -118,6 +118,7 @@ unless noted.
 | · A copy button shows a check, not a notification | D523 |
 | · An external agent's own background commands are listed | D524 |
 | · An agent's background tasks by its own reports, with Stop; the running pill above the message box | D525 |
+| · A background task's menu; a row can always be put away | D526 |
 
 ## Seeded from PLAN §19
 
@@ -18978,3 +18979,30 @@ an extension of that adapter, not part of ACP.
 once, one ends by its report while the other runs, Stop asks the agent and ends the other;
 the old step-only case still passes). A screenshot of the pill above the message box with the
 conversation scrolled up. Not tried against Claude Code itself here.
+
+## D526 — A background task's menu; a row can always be put away
+
+**Why.** The owner, after D525 worked with Claude Code: will it work with any agent, and "if
+they ever fail we need a right click dismiss maybe for them or end task if still running ...
+if an agent never reports finished maybe I could manually ask them to clear them or end them
+... make sure it's fail proof and agent fixable".
+
+**Decided.**
+
+- **Any agent**: the row comes from a step with a command and `run_in_background` (D524);
+  its end from the agent's own reports where it sends them (D525, Claude Code's adapter), else
+  from what its steps say. An agent that says neither leaves a row running. So:
+- `agent.dismissBackgroundTask { id }`: a finished task leaves the list; a running one the
+  IDE doesn't run itself (an external agent's command or subagent, `canStop: false`) is marked
+  ended and leaves the list (`release` on the process entry: the agent's process isn't
+  touched); a running one the IDE can stop is refused with "stop it first". Agents have it,
+  with `ide://agent/background` and `agent.stopBackgroundTask`, so a chat's agent can be asked
+  to look and tidy.
+- **Right-click a row** (the Background tasks view, and a row in the details panel):
+  Open transcript / Open output, Copy command, then Stop, or Mark as ended where there is no
+  Stop, or Dismiss for a finished one, and Clear finished. `taskActions` (core, tested) decides.
+- Stop on a reported task ends the row even if the agent doesn't confirm (the output says so).
+
+**Checked.** Unit test for `taskActions`; `acp-parity-d489`: a finished row's menu has Dismiss
+and it leaves the list; a command whose end is never told can't be stopped, its menu has Mark
+as ended, the command marks it ended and it leaves the list.

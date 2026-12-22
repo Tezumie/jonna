@@ -1128,6 +1128,8 @@ chat's files" under "No folder".
   `ASYNC_TASKS_META`) says when each starts and ends, and stops one on Stop
   (`client.stopAsyncTask`). Without reports a row has no Stop, shows what the agent read of it
   and ends when the agent says so, goes on by itself, or stops.
+- A task's menu and `agent.dismissBackgroundTask` (D526, `view/backgroundTaskMenu.ts`,
+  `taskActions` in core): Stop, Mark as ended (a running one only its agent runs), Dismiss.
 - Subagents (`acpSubagents.ts`, D498): a step that launches one (`core/acp/subagents.ts`
   `subagentLaunch`) starts a run in `subagentRuns`; updates marked with that step
   (`parentCallOf`, `childSteps` in `acp.ts`) go to the run, not the chat; a subagent's plan is

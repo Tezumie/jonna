@@ -9,6 +9,7 @@ import {
   splitTasks,
   stepsLabel,
   subagentTitle,
+  taskActions,
   taskCounts,
   taskTime,
 } from "./backgroundTasks";
@@ -135,4 +136,37 @@ test("blockedHostsLine: up to three hosts, then how many more (D372)", () => {
     blockedHostsLine(["a", "b", "c", "d", "e"]),
     "Refused by the sandbox: a, b, c and 2 more",
   );
+});
+
+test("a row's menu: Stop, Mark as ended or Dismiss, never none of them", () => {
+  const base = {
+    id: "bg1",
+    title: "npm run dev",
+    startedAt: 1,
+    endedAt: null,
+    transcript: false,
+  } as const;
+  assert.deepEqual(taskActions({ ...base, kind: "command", status: "running", canStop: true }, 0), [
+    "output",
+    "copy",
+    "stop",
+  ]);
+  // Only its agent runs it: it can still be put away.
+  assert.deepEqual(
+    taskActions({ ...base, kind: "command", status: "running", canStop: false }, 2),
+    ["output", "copy", "end", "clear"],
+  );
+  assert.deepEqual(
+    taskActions(
+      { ...base, kind: "subagent", status: "running", canStop: false, transcript: true },
+      0,
+    ),
+    ["open", "end"],
+  );
+  assert.deepEqual(
+    taskActions({ ...base, kind: "command", status: "failed", canStop: false, endedAt: 2 }, 1),
+    ["output", "copy", "dismiss", "clear"],
+  );
+  // A watched pull request that isn't stoppable now has nothing to end.
+  assert.deepEqual(taskActions({ ...base, kind: "pr", status: "running", canStop: false }, 0), []);
 });

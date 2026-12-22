@@ -11,6 +11,7 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - A copy button shows a check for a moment in place of a "Copied" notification.
 - Background commands that Claude Code runs inside itself are listed with a chat's background tasks, each ends when it does, and Stop works on them.
 - The running background tasks' pill sits above the message box, not over the conversation.
+- Right-click a background task to open it, stop it, dismiss it, or mark one as ended that an agent never reported as finished.
 
 ## 0.1.35
 

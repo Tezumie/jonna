@@ -5246,3 +5246,10 @@ In an installed release with a newer version out:
    says the task was stopped.
 3. While one runs, scroll the conversation up: the pill stays above the message box and no
    text passes under it. When all are finished it is back in the conversation.
+
+## D526 — A background task's menu
+
+1. Right-click a running command in the Background tasks view: Open output, Copy command,
+   Stop. On a finished one: Dismiss (only that row goes) and Clear finished.
+2. An external agent's command with no Stop button: the menu has Mark as ended; the row goes.
+3. Ask the chat's agent "clear the finished background tasks": it does (the same commands).

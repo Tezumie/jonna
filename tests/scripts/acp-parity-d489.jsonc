@@ -366,6 +366,79 @@
         "running": { "$length": 0 },
         "finished": { "$length": 2 }
       },
+      "timeoutMs": 5000,
+      "save": "ended"
+    },
+
+    // ---- D526: a row's menu; a finished one is dismissed; one whose end is never reported
+    // can't be stopped but can be marked ended ----
+    { "run": "agent.showBackgroundTasks" },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-bgtasks li.agent-bgtask.is-command", "right": true },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu", "html": 2000 },
+      "expect": [
+        {
+          "html": {
+            "$contains": "Dismiss",
+            "$not": { "$contains": "Mark as ended" }
+          }
+        }
+      ],
+      "timeoutMs": 3000
+    },
+    { "run": "dev.type", "input": { "selector": ".menu", "key": "Escape" } },
+    {
+      "run": "agent.dismissBackgroundTask",
+      "input": { "id": "${ended.finished.0.id}" },
+      "expect": { "ended": false, "dismissed": true }
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "finished": { "$length": 1 } },
+      "timeoutMs": 5000
+    },
+    { "run": "agent.clearBackgroundTasks" },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do a parity background stuck", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK background stuck" } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "running": [{ "title": "node stuck.js", "canStop": false }] },
+      "timeoutMs": 5000,
+      "save": "stuck"
+    },
+    {
+      "run": "agent.stopBackgroundTask",
+      "input": { "id": "${stuck.running.0.id}" },
+      "expect": { "stopped": false }
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-bgtasks li.agent-bgtask.is-running", "right": true }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu", "html": 2000 },
+      "expect": [{ "html": { "$contains": "Mark as ended" } }],
+      "timeoutMs": 3000
+    },
+    { "run": "dev.type", "input": { "selector": ".menu", "key": "Escape" } },
+    {
+      "run": "agent.dismissBackgroundTask",
+      "input": { "id": "${stuck.running.0.id}" },
+      "expect": { "ended": true, "dismissed": true }
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "running": { "$length": 0 }, "finished": { "$length": 0 } },
       "timeoutMs": 5000
     },
 

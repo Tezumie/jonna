@@ -75,12 +75,17 @@ export interface ProcessRunner {
   cancel(): Promise<void>;
   /** False: nothing here can end it for now (an external agent's own command, D524). */
   stoppable?: false;
+  /** Ends the entry without ending a process (one that isn't the IDE's, D526). */
+  release?(): void;
   /** A sandboxed command's refused hosts so far (D372). */
   blockedHosts?(): Promise<string[]>;
 }
 
 export class BackgroundProcesses {
-  private readonly all = new Map<string, BackgroundProcess & { cancel: () => Promise<void> }>();
+  private readonly all = new Map<
+    string,
+    BackgroundProcess & { cancel: () => Promise<void>; release?: () => void }
+  >();
   private next = 1;
   private readonly changes = signal(0);
   private readonly endListeners = new Set<(p: BackgroundProcess) => void>();
@@ -171,9 +176,10 @@ export class BackgroundProcesses {
       );
     const id = `bg${this.next++}`;
     const run = runner(id);
-    const p: BackgroundProcess & { cancel: () => Promise<void> } = {
+    const p: BackgroundProcess & { cancel: () => Promise<void>; release?: () => void } = {
       id,
       cancel: () => run.cancel(),
+      ...(run.release && { release: () => run.release?.() }),
       session,
       command,
       cwd: cwdLabel,
@@ -272,6 +278,19 @@ export class BackgroundProcesses {
     p.status = "killed";
     this.bump();
     await p.cancel().catch(() => {});
+    return true;
+  }
+
+  /**
+   * Marks a running entry ended when nothing here can end its process (an external agent's own
+   * command whose end was never reported, D526). False for one the IDE runs: kill that.
+   */
+  release(id: string): boolean {
+    const p = this.all.get(id.trim());
+    if (p?.status !== "running" || !p.release) return false;
+    p.status = "killed";
+    this.bump();
+    p.release();
     return true;
   }
 

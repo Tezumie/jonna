@@ -36,6 +36,26 @@ export interface BackgroundTask {
   blockedHosts?: readonly string[];
 }
 
+export type TaskAction = "open" | "output" | "copy" | "stop" | "end" | "dismiss" | "clear";
+
+/**
+ * What a row's right-click menu offers (D526), in order. A running task the IDE can stop has
+ * Stop; one only its agent runs (no Stop: an external agent's own command or subagent) has
+ * "Mark as ended", so a row whose end was never reported can always be put away; a finished
+ * one has Dismiss. `finishedCount`: how many finished ones the chat lists (Clear finished).
+ */
+export function taskActions(t: BackgroundTask, finishedCount: number): TaskAction[] {
+  const out: TaskAction[] = [];
+  if (t.transcript || t.kind === "subagent") out.push("open");
+  if (t.kind === "command" || t.kind === "monitor") out.push("output", "copy");
+  if (t.status === "running") {
+    if (t.canStop) out.push("stop");
+    else if (t.kind === "subagent" || t.kind === "command" || t.kind === "monitor") out.push("end");
+  } else out.push("dismiss");
+  if (finishedCount > 0) out.push("clear");
+  return out;
+}
+
 /** "Refused by the sandbox: a.com, b.com and 3 more" (D372). */
 export function blockedHostsLine(hosts: readonly string[]): string {
   const shown = hosts.slice(0, 3).join(", ");

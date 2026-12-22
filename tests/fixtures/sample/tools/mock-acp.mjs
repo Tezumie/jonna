@@ -412,6 +412,25 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       say("MOCK background started.");
       return done();
     }
+    // D526: one whose end the agent never tells.
+    if (said("parity background stuck")) {
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "bgc9",
+        title: "node stuck.js",
+        kind: "execute",
+        status: "completed",
+        rawInput: { command: "node stuck.js", run_in_background: true },
+        content: [
+          {
+            type: "content",
+            content: { type: "text", text: "Command running in background with ID: stuck9." },
+          },
+        ],
+      });
+      say("MOCK background stuck.");
+      return done();
+    }
     if (said("parity background read")) {
       update(sessionId, {
         sessionUpdate: "tool_call",

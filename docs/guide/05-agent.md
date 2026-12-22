@@ -604,6 +604,12 @@ helpers in worktrees, background commands, monitors and a watched pull request.
 - An external agent's subagents are listed too when the agent says which work is a subagent's
   (Claude Code does). They have no **Stop** of their own: stopping the chat stops them.
 - A command opens to its command line and what it printed, live, with **Open output**.
+- An external agent's own background commands are listed as well. Where the agent reports them
+  (Claude Code does) each ends when it does and has **Stop**; otherwise a row ends when the
+  agent reads the command's result or stops.
+- Right-click a task for its menu: open it, copy its command, **Stop**, **Dismiss** a finished
+  one, or **Mark as ended** for one only its agent runs and never reported as finished. You can
+  also ask the chat's agent to stop or clear them: it has the same commands.
 - The trash button clears finished tasks; the expand button gives the view the whole window.
 
 ## Work the agent keeps an eye on
