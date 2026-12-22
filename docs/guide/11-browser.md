@@ -114,7 +114,7 @@ In a narrow DevTools the tab names turn into icons and the panes stack.
 ### Elements
 
 - The page's DOM as a tree: hover a node to highlight it in the page, expand it to load its
-  children. Press Ctrl+Shift+C (or the select button, first in DevTools' header) and click an element in the page to select
+  children. Press Ctrl+Shift+C (or the select button) and click an element in the page to select
   it.
 - Edit attributes and text, edit a node as HTML, or delete it.
 - Ctrl+F in the tree finds by CSS selector or text; Enter and Shift+Enter move between matches.

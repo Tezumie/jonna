@@ -112,6 +112,7 @@ unless noted.
 | · Compact exceptions, a filter by place, blue switches on Customize's pages | D517 |
 | · Agents as rows, the team off by default, the Models page reordered, no empty folders in Chats | D518 |
 | · A site stays inside its pane and under floating windows; the picker in DevTools | D519 |
+| · The wheel zooms pictures and drawings, a drag moves them; Models in the owner's order | D520 |
 
 ## Seeded from PLAN §19
 
@@ -18781,3 +18782,38 @@ window: unit-tested (`embedGeometry`), not in a UI script.
 
 **Checked.** `browser`, `browser-m7-12`, `browser-m7-6`, `browser-agent-m7-58`,
 `browser-trusted-m7-90`, `agent-m6-62`, `providers-m7-6`, `setup-m7-6`, `free-start-m7-15`.
+
+## D520 — Pictures and drawings: the wheel zooms, a drag moves; Models in the owner's order; one picker in DevTools
+
+**Why.** The owner: the image viewer's pan and zoom "feels sloppy ... like wheel is zoom in out
+and middle mouse click to pan? whatever the new standard is, current flow feel like
+oldschool"; on the Models page the provider tiles "should be at top", the model table lower,
+and Connected "very bottom ... most people will never need check from this menu"; and D519's
+picker in DevTools' header sat right above the one Elements already has.
+
+**Decided.**
+
+- **The wheel zooms around the pointer** in the image viewer, the SVG preview and the diagram
+  viewer, as photo viewers, maps and design tools do; it was Ctrl+wheel (VS Code's image
+  preview, the reference until now: the owner chose otherwise). A touchpad still scrolls with
+  two fingers and zooms with a pinch. The two arrive as the same event, so `wheelIntent`
+  (viewers/wheelIntent.ts, DOM-free, tested) tells them apart by shape: Ctrl held is a pinch;
+  small pixel steps or a sideways part is a touchpad; whole notches are a wheel. Shift+wheel
+  moves sideways.
+- **A drag moves a zoomed picture**, with the left or the middle button. The image viewer no
+  longer scrolls (no scroll bars): the picture has a place in the view, kept from leaving it,
+  and is centered along a side it fits in. Click to zoom in / Alt+click to zoom out are gone
+  (a click now starts a drag); **double-click** goes between fit and actual size. Zooming out
+  with the wheel stops at fit. Zoom is continuous up to 32x; the buttons and `viewer.zoom`
+  keep their steps.
+- **Not changed**: a diagram inside a chat message or the Markdown preview keeps Ctrl+wheel,
+  since the wheel there scrolls the text around it; the PDF viewer scrolls its pages.
+- **Models and providers**, top to bottom: add a provider (the tiles), local models, agents
+  you already have, Which model does what, Connected. This replaces D519's Add a provider
+  button on Connected's title line.
+- **DevTools' header has no picker**; Elements' own select button (below it) now shows when
+  the picker is on.
+
+**Checked.** `viewers`, `browser`, `browser-m7-12`, `setup-m7-6`, `providers-m7-6`,
+`agent-m6-62`, `free-start-m7-15`, `agent-faces-m7-26`, `ui-m7-5`. The wheel and the drag
+themselves are not in a UI script (no wheel helper): by hand, below.

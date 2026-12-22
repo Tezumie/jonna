@@ -484,11 +484,11 @@ Files that aren't text open in viewers:
 
 | Files | Viewer |
 |---|---|
-| `.png` `.jpg` `.jpeg` `.gif` `.webp` `.bmp` `.ico` `.avif` `.apng` `.jfif`, and `.tiff` `.tga` `.dds` `.hdr` `.qoi` `.psd`, camera raw (`.cr2` `.nef` `.arw` `.dng`…), `.heic` on Windows | **Image**: fits the tab until you zoom; click to zoom in, Alt+click to zoom out, Ctrl+wheel to zoom around the pointer; size and zoom shown. A Photoshop file shows its flattened picture, a camera raw file the preview stored in it |
+| `.png` `.jpg` `.jpeg` `.gif` `.webp` `.bmp` `.ico` `.avif` `.apng` `.jfif`, and `.tiff` `.tga` `.dds` `.hdr` `.qoi` `.psd`, camera raw (`.cr2` `.nef` `.arw` `.dng`…), `.heic` on Windows | **Image**: fits the tab until you zoom; the wheel zooms around the pointer (a touchpad scrolls and pinches), dragging with the left or middle button moves it, double-click goes between fit and actual size; size and zoom shown. A Photoshop file shows its flattened picture, a camera raw file the preview stored in it |
 | `.mp3` `.wav` `.ogg` `.m4a` `.flac` `.aiff` `.weba`, `.mp4` `.webm` `.mov` `.mkv` | **Media**: your system's player, playing from disk, so a file of any size opens. `.avi` `.wmv` `.flv` `.mpg` `.wma` and MIDI open too; where your system can't play one, the tab says so |
 | `.pdf` | **PDF**: scroll or type a page number; zoom (Ctrl+wheel, + and -, fit width, fit page), rotate, the outline, links, text you can select, **Find** (Ctrl+F), and a password prompt for protected files |
 | `.glb` `.gltf` `.obj` `.stl` `.ply` | **3D model**: drag to turn, right-drag to move, wheel to zoom, double-click to reset; wireframe, grid, and play for animations |
-| `.drawio` `.excalidraw` | **Diagram**: the drawing, with pan and zoom and a page picker for draw.io; **Open source** shows its text. Mermaid files (`.mmd` `.mermaid`) preview from the editor like Markdown |
+| `.drawio` `.excalidraw` | **Diagram**: the drawing, with the same wheel zoom and drag, and a page picker for draw.io; **Open source** shows its text. Mermaid files (`.mmd` `.mermaid`) preview from the editor like Markdown |
 | `.sqlite` `.sqlite3` `.db` | **Database**: its tables and views, rows a page at a time, click a column to sort, and a field for one read-only query. Nothing in the file can be changed from here |
 | `.parquet` | **Parquet**: its columns and rows a page at a time, whatever the file's size |
 | `.xlsx` `.xlsm` | **Spreadsheet**: each sheet as a table: values and dates, not formulas or formatting |

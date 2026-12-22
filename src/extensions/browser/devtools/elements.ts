@@ -84,6 +84,7 @@ export class ElementsPanel implements DevtoolsPanel {
     const pick = iconButton(s, "square-dashed-mouse-pointer", "Select an element in the page", () =>
       host.run("browser.inspect", {}),
     );
+    pick.classList.add("dt-pick");
     // Find in the DOM by CSS selector or text (Ctrl+F in the tree), Enter / Shift+Enter cycles.
     this.searchBox = h("input", {
       class: "input dt-filter dt-dom-search",

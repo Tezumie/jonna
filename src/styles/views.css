@@ -607,7 +607,7 @@
     position: relative;
     flex: 1;
     min-height: 0;
-    overflow: auto;
+    overflow: hidden;
     outline: none;
     /* Transparent pixels show a checkerboard, as in VS Code's image preview. */
     background-color: var(--bg-surface);
@@ -623,29 +623,34 @@
       8px -8px,
       -8px 0;
   }
+  /* Nothing scrolls (D520): the picture is placed in the view, and the wheel and a drag move it. */
   .image-canvas-stage {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 100%;
-    min-height: 100%;
-    width: max-content;
-    padding: var(--space-6);
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
   }
   .image-canvas-img {
+    position: absolute;
+    top: 0;
+    left: 0;
     display: block;
-    cursor: zoom-in;
+    max-width: none;
     user-select: none;
+    will-change: transform;
+  }
+  .image-canvas:not(.is-fit) {
+    cursor: grab;
+  }
+  .image-canvas.is-dragging {
+    cursor: grabbing;
   }
   .image-canvas-img.is-pixelated {
     image-rendering: pixelated;
   }
   .image-canvas-label {
-    position: sticky;
-    left: 100%;
+    position: absolute;
+    right: var(--space-4);
     bottom: var(--space-3);
-    float: right;
-    margin: calc(var(--space-8) * -1) var(--space-4) 0 0;
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-sm);
     background: var(--bg-overlay);

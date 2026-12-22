@@ -5194,3 +5194,14 @@ In an installed release with a newer version out:
    field has one button (system browser); More has "Open in a new window (with DevTools)".
 4. Models and providers with a provider connected: Add a provider on Connected's line shows
    the tiles under it; Done hides them.
+
+## D520 — Pictures, Models
+
+1. Open a large picture: the wheel zooms in and out around the pointer and stops at fit;
+   dragging with the left or the middle button moves it, never out of the view; a
+   double-click goes between fit and 100%. No scroll bars.
+2. On a touchpad: two fingers move a zoomed picture, a pinch zooms.
+3. A `.drawio` or `.mmd` drawing: the same wheel and drag.
+4. Models and providers: the provider tiles first, then local models and agents, then Which
+   model does what, then Connected.
+5. DevTools: no select button in the header; the one in Elements lights up while picking.

@@ -4,8 +4,9 @@
 // open document's live text, so it follows typing like the Markdown preview; a file that stops
 // parsing shows the error quietly and keeps the last good drawing.
 //
-// The drawing fills the tab on the surface Markdown's diagrams use, with their gestures: drag to
-// move, Ctrl/Cmd+wheel to zoom around the pointer, double-click to fit; the wheel alone moves it.
+// The drawing fills the tab on the surface Markdown's diagrams use: drag (left or middle button)
+// to move, the wheel to zoom around the pointer (a touchpad scrolls and pinches, D520),
+// double-click to fit.
 import type { Json } from "../../core/dock/index";
 import { h, on } from "../../core/dom/index";
 import { basename } from "../../core/paths/index";
@@ -18,6 +19,7 @@ import { drawioPages } from "./drawio";
 import { excalidrawToSvg } from "./excalidraw";
 import { findInSegments, type TextSegment } from "./previewFind";
 import { FileView, fileDescriptor } from "./views";
+import { wheelIntent } from "./wheelIntent";
 
 export const MERMAID_EXTENSIONS = [".mmd", ".mermaid"];
 export const DRAWIO_EXTENSIONS = [".drawio", ".dio"];
@@ -144,7 +146,7 @@ export class DiagramPreview extends FileView {
       this.zoomLabel,
       // The buttons run the view's actions as the command (`viewer.action`), as an agent would.
       button("zoom-out", "Zoom out", () => this.act("zoom", "out")),
-      button("zoom-in", "Zoom in (Ctrl+wheel)", () => this.act("zoom", "in")),
+      button("zoom-in", "Zoom in (wheel)", () => this.act("zoom", "in")),
       button("scan", "Fit (double-click)", () => this.act("zoom", "fit")),
     );
     this.stage.append(this.canvas, this.empty);
@@ -414,22 +416,21 @@ export class DiagramPreview extends FileView {
   private onWheel(e: WheelEvent): void {
     if (this.size.width <= 0) return;
     e.preventDefault();
-    if (e.ctrlKey || e.metaKey) {
+    // The wheel zooms around the pointer; a touchpad scrolls and pinches (D520, wheelIntent.ts).
+    const intent = wheelIntent(e);
+    if (intent.kind === "zoom") {
       const r = this.stage.getBoundingClientRect();
-      this.zoomAt(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX - r.left, e.clientY - r.top);
+      this.zoomAt(intent.factor, e.clientX - r.left, e.clientY - r.top);
       return;
     }
-    // Lines (a mouse wheel on some systems) as pixels; Shift turns the wheel sideways.
-    const unit = e.deltaMode === 1 ? 32 : 1;
-    const dx = (e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX) * unit;
-    const dy = (e.shiftKey && e.deltaX === 0 ? 0 : e.deltaY) * unit;
-    this.view = { ...this.view, x: this.view.x - dx, y: this.view.y - dy };
+    this.view = { ...this.view, x: this.view.x - intent.dx, y: this.view.y - intent.dy };
     this.fitted = false;
     this.apply();
   }
 
   private onPointerDown(e: PointerEvent): void {
-    if (e.button !== 0 || this.size.width <= 0) return;
+    // Left or middle button (D520).
+    if ((e.button !== 0 && e.button !== 1) || this.size.width <= 0) return;
     if ((e.target as Element).closest("a")) return;
     // Dragging moves the drawing; it mustn't select its text.
     e.preventDefault();

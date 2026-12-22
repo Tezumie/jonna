@@ -204,8 +204,6 @@ export class BrowserView implements DockView {
         side: () => this.options.side,
         toggleDevice: () => this.toggleDeviceBar(),
         deviceOn: () => !this.deviceBar.hidden,
-        togglePick: () => void this.togglePick(),
-        picking: () => this.picking,
       }),
     );
     this.devtools.active = this.options.tab;
@@ -287,7 +285,7 @@ export class BrowserView implements DockView {
     s.add(
       this.page.onPicked(() => {
         this.picking = false;
-        this.devtools.syncPick();
+        this.devtools.setPicking(this.picking);
       }),
     );
     // DevTools reloads only for a new document (its bridge's "ready", counted by the page, which
@@ -938,14 +936,14 @@ export class BrowserView implements DockView {
 
   async togglePick(on = !this.picking): Promise<void> {
     this.picking = on;
-    this.devtools.syncPick();
+    this.devtools.setPicking(this.picking);
     if (on) {
       this.openDevtools("elements");
       this.devtools.panel<ElementsPanel>("elements");
     }
     await this.page.call("dom.pick", { on }).catch(() => {
       this.picking = false;
-      this.devtools.syncPick();
+      this.devtools.setPicking(this.picking);
     });
   }
 

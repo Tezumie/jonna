@@ -29,8 +29,9 @@ Special views for file types, beside the text editor (D78). Each is a dock view 
   first 5000 rows, live as you type).
 - `rich.ts` (D120) — the font preview and the archive contents.
 
-- `image.ts` — `ImageCanvas`: checkerboard, fit until zoomed, click / Alt+click / Ctrl+wheel zoom,
-  size label. Images are read through IPC into blob: URLs (CSP allows `blob:` images only).
+- `image.ts` — `ImageCanvas`: checkerboard, fit until zoomed, wheel zoom around the pointer, drag
+  to move, double-click for fit / actual size (D520; `wheelIntent.ts` tells a wheel from a
+  touchpad, DOM-free, tested), size label. Images are read through IPC into blob: URLs (CSP allows `blob:` images only).
 - `views.ts` — the three views. Previews read the open document's live text
   (`services.documents`, unsaved edits included) and re-render 150 ms after typing; the Markdown
   preview follows the editor's scroll, opens links (files in the editor, http(s) in the browser,

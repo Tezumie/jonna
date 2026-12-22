@@ -1,11 +1,18 @@
-// The image canvas shared by the image viewer and the SVG preview (VS Code's image preview):
-// checkerboard behind transparent pixels, "fit" until the user zooms, click to zoom in, Alt+click
-// to zoom out, Ctrl/Cmd+wheel or pinch to zoom around the pointer, and a size / zoom label.
-// Images come from blob: URLs (workspace files are read through IPC, never by URL).
+// The image canvas shared by the image viewer and the SVG preview: checkerboard behind
+// transparent pixels, "fit" until the user zooms, and a size / zoom label. Since D520 it moves
+// as photo viewers and maps do: the wheel zooms around the pointer (a touchpad scrolls and
+// pinches, wheelIntent.ts), dragging with the left or middle button moves a zoomed picture, a
+// double-click goes between fit and actual size. Nothing scrolls: the picture has a place in
+// the view. Images come from blob: URLs (workspace files are read through IPC, never by URL).
 import { h, on } from "../../core/dom/index";
 import { DisposableStore } from "../../core/lifecycle/index";
+import { wheelIntent } from "./wheelIntent";
 
+/** The buttons' and viewer.zoom's steps. */
 const STEPS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 20];
+const MAX_SCALE = 32;
+/** Room kept around a fitted picture. */
+const MARGIN = 16;
 
 export class ImageCanvas {
   readonly element: HTMLElement;
@@ -15,6 +22,10 @@ export class ImageCanvas {
   private readonly error: HTMLElement;
   /** null = fit to the view (never larger than 100%). */
   private scale: number | null = null;
+  /** Where the picture's top left is in the view, while zoomed. */
+  private x = 0;
+  private y = 0;
+  private drag: { id: number; x: number; y: number } | null = null;
   private url: string | null = null;
   private bytes = 0;
   private source: { width: number; height: number; note: string | null } | null = null;
@@ -32,31 +43,74 @@ export class ImageCanvas {
       this.label,
       this.error,
     );
-    this.store.add(on(this.img, "load", () => this.apply()));
-    this.store.add(
+    const s = this.store;
+    s.add(on(this.img, "load", () => this.apply()));
+    s.add(
       on(this.img, "error", () =>
         this.showError("This image can't be shown (unsupported or corrupt)."),
       ),
     );
-    this.store.add(
-      on(this.element, "click", (e) => {
-        if (e.target !== this.img) return;
-        this.zoom(e.altKey ? "out" : "in", e);
-      }),
-    );
-    this.store.add(
+    s.add(
       on(
         this.element,
         "wheel",
         (e) => {
-          if (!e.ctrlKey && !e.metaKey) return;
+          if (!this.img.naturalWidth) return;
           e.preventDefault();
-          this.zoom(e.deltaY < 0 ? "in" : "out", e);
+          const intent = wheelIntent(e);
+          if (intent.kind === "zoom") this.zoomTo(this.shownScale() * intent.factor, e);
+          else if (this.scale !== null) {
+            this.x -= intent.dx;
+            this.y -= intent.dy;
+            this.apply();
+          }
         },
         { passive: false },
       ),
     );
-    this.store.add({ dispose: () => this.setUrl(null, 0) });
+    s.add(
+      on(this.element, "dblclick", (e) => {
+        if (e.target === this.label) return;
+        if (this.scale === null) this.zoomTo(1, e);
+        else this.zoom("fit");
+      }),
+    );
+    // Left or middle button: the picture follows the pointer (the middle button would start
+    // the web view's own auto-scroll otherwise).
+    s.add(
+      on(this.element, "pointerdown", (e) => {
+        if ((e.button !== 0 && e.button !== 1) || !this.img.naturalWidth) return;
+        if (e.target === this.label || this.scale === null) return;
+        e.preventDefault();
+        this.element.focus({ preventScroll: true });
+        this.drag = { id: e.pointerId, x: e.clientX - this.x, y: e.clientY - this.y };
+        this.element.setPointerCapture(e.pointerId);
+        this.element.classList.add("is-dragging");
+      }),
+    );
+    s.add(
+      on(this.element, "mousedown", (e) => {
+        if (e.button === 1) e.preventDefault();
+      }),
+    );
+    s.add(
+      on(this.element, "pointermove", (e) => {
+        if (this.drag?.id !== e.pointerId) return;
+        this.x = e.clientX - this.drag.x;
+        this.y = e.clientY - this.drag.y;
+        this.apply();
+      }),
+    );
+    const end = (e: PointerEvent) => {
+      if (this.drag?.id !== e.pointerId) return;
+      this.drag = null;
+      this.element.classList.remove("is-dragging");
+      if (this.element.hasPointerCapture(e.pointerId))
+        this.element.releasePointerCapture(e.pointerId);
+    };
+    s.add(on(this.element, "pointerup", end));
+    s.add(on(this.element, "pointercancel", end));
+    s.add({ dispose: () => this.setUrl(null, 0) });
   }
 
   /**
@@ -88,35 +142,52 @@ export class ImageCanvas {
     return this.scale;
   }
 
+  /** The buttons and viewer.zoom: a step in or out, fit, or actual size. */
   zoom(
     direction: "in" | "out" | "fit" | "actual",
     at?: { clientX: number; clientY: number },
   ): void {
-    if (direction === "fit") this.scale = null;
-    else if (direction === "actual") this.scale = 1;
-    else {
-      const now = this.scale ?? this.fitScale();
-      const next =
-        direction === "in"
-          ? (STEPS.find((s) => s > now + 1e-3) ?? STEPS[STEPS.length - 1])
-          : ([...STEPS].reverse().find((s) => s < now - 1e-3) ?? STEPS[0]);
-      this.scale = next ?? now;
+    if (direction === "fit") {
+      this.scale = null;
+      this.apply();
+      this.onZoom();
+      return;
     }
-    // Keep the point under the pointer in place while zooming.
+    const now = this.shownScale();
+    const next =
+      direction === "actual"
+        ? 1
+        : direction === "in"
+          ? (STEPS.find((s) => s > now + 1e-3) ?? now)
+          : ([...STEPS].reverse().find((s) => s < now - 1e-3) ?? now);
+    this.zoomTo(next, at, direction === "actual");
+  }
+
+  /** The scale the picture is drawn at now. */
+  private shownScale(): number {
+    return this.scale ?? this.fitScale();
+  }
+
+  /**
+   * Zooms to `next`, keeping the point under the pointer (or the view's middle) where it is.
+   * Zooming out to where the whole picture shows goes back to fit, unless `keep`.
+   */
+  private zoomTo(next: number, at?: { clientX: number; clientY: number }, keep = false): void {
+    const fit = this.fitScale();
+    const now = this.shownScale();
     const box = this.element.getBoundingClientRect();
-    const fx = at
-      ? (at.clientX - box.left + this.element.scrollLeft) / Math.max(1, this.element.scrollWidth)
-      : 0.5;
-    const fy = at
-      ? (at.clientY - box.top + this.element.scrollTop) / Math.max(1, this.element.scrollHeight)
-      : 0.5;
-    this.apply();
-    if (this.scale !== null) {
-      this.element.scrollLeft =
-        fx * this.element.scrollWidth - (at ? at.clientX - box.left : box.width / 2);
-      this.element.scrollTop =
-        fy * this.element.scrollHeight - (at ? at.clientY - box.top : box.height / 2);
+    const px = at ? at.clientX - box.left : box.width / 2;
+    const py = at ? at.clientY - box.top : box.height / 2;
+    const place = this.placed(now);
+    const scale = Math.min(MAX_SCALE, Math.max(Math.min(fit, STEPS[0] ?? 0.1), next));
+    if (!keep && scale <= fit + 1e-6) this.scale = null;
+    else {
+      const f = scale / now;
+      this.scale = scale;
+      this.x = px - (px - place.x) * f;
+      this.y = py - (py - place.y) * f;
     }
+    this.apply();
     this.onZoom();
   }
 
@@ -124,7 +195,25 @@ export class ImageCanvas {
     const w = this.img.naturalWidth || 1;
     const hgt = this.img.naturalHeight || 1;
     const box = this.element.getBoundingClientRect();
-    return Math.min(1, (box.width - 32) / w, (box.height - 32) / hgt);
+    return Math.max(
+      0.001,
+      Math.min(1, (box.width - MARGIN * 2) / w, (box.height - MARGIN * 2) / hgt),
+    );
+  }
+
+  /**
+   * Where the picture goes at `scale`: centered along a side it fits in, else kept from
+   * leaving the view (an edge never comes further in than the view's own edge).
+   */
+  private placed(scale: number): { x: number; y: number } {
+    const box = this.element.getBoundingClientRect();
+    const along = (view: number, size: number, at: number) =>
+      size <= view ? (view - size) / 2 : Math.min(0, Math.max(view - size, at));
+    const fit = this.scale === null;
+    return {
+      x: along(box.width, this.img.naturalWidth * scale, fit ? 0 : this.x),
+      y: along(box.height, this.img.naturalHeight * scale, fit ? 0 : this.y),
+    };
   }
 
   /** Re-applies the zoom (after load or a resize). */
@@ -133,10 +222,14 @@ export class ImageCanvas {
     const hgt = this.img.naturalHeight;
     const fit = this.scale === null;
     this.element.classList.toggle("is-fit", fit);
-    const scale = fit ? this.fitScale() : (this.scale as number);
+    const scale = this.shownScale();
     if (w && hgt) {
+      const place = this.placed(scale);
+      this.x = place.x;
+      this.y = place.y;
       this.img.style.width = `${Math.max(1, Math.round(w * scale))}px`;
       this.img.style.height = `${Math.max(1, Math.round(hgt * scale))}px`;
+      this.img.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`;
       // Pixel art stays crisp when enlarged.
       this.img.classList.toggle("is-pixelated", scale > 2);
       const size = this.bytes ? ` · ${formatBytes(this.bytes)}` : "";
