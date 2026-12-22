@@ -1,0 +1,64 @@
+// D527: the Background tasks view's heading is the chat's name and goes to the chat; Stop all
+// stops what runs, Clear (the terminal's symbol, not a bin) clears what finished.
+// Against tests/fixtures/mock-ollama.mjs.
+{
+  "name": "bgtasks-head-d527",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "settings.set", "input": { "key": "agent.autoCompact", "value": false } },
+    { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    { "run": "layout.focusAgent" },
+    { "run": "agent.send", "input": { "message": "pkgG start work" }, "timeoutMs": 30000 },
+    {
+      "state": "ide://agent/background",
+      "expect": { "running": { "$length": 2 } },
+      "timeoutMs": 10000
+    },
+    { "run": "agent.showBackgroundTasks" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtasks-head", "html": 2000 },
+      "expect": [
+        {
+          "html": {
+            "$contains": "2 running",
+            "$not": { "$contains": ">Background tasks<" }
+          }
+        }
+      ],
+      "timeoutMs": 5000,
+      "print": true
+    },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true } },
+    // The name goes to the chat.
+    { "run": "dev.click", "input": { "selector": ".agent-bgtasks-title.is-chat" } },
+    // Stop all: nothing runs any more, both are listed as finished.
+    { "run": "dev.click", "input": { "selector": ".agent-bgtasks-head [data-action='stop-all']" } },
+    {
+      "state": "ide://agent/background",
+      "expect": { "running": { "$length": 0 }, "finished": { "$length": 2 } },
+      "timeoutMs": 10000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtasks-head [data-action='stop-all'][disabled]" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 3000
+    },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true } },
+    { "run": "dev.click", "input": { "selector": ".agent-bgtasks-head [data-action='clear']" } },
+    {
+      "state": "ide://agent/background",
+      "expect": { "finished": { "$length": 0 } },
+      "timeoutMs": 5000
+    },
+    { "run": "agent.stopBackgroundTasks", "expect": { "stopped": 0, "left": 0 } }
+  ]
+}

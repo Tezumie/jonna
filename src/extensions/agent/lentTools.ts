@@ -6,7 +6,11 @@
 // commands lend those: agent.lentTools lists them with their arguments, agent.useTool runs one in
 // the calling chat.
 //
-// Left out on purpose: tools that draw from their own step in the conversation (links, widgets,
+// Widgets are lent too (D529): show_widget's call becomes a step of the chat's own, which is
+// what its card draws from, so an external agent draws the same charts, diagrams and interactive
+// widgets as the built-in one.
+//
+// Left out on purpose: the other tools that draw from their own step in the conversation (links,
 // chapters, the plan, a question card), since an external agent's step isn't theirs; tools the
 // agent has itself (files, search, commands, subagents); and the ones that wake the agent later
 // (monitors, wake-ups), which its own turn loop wouldn't hear.
@@ -36,7 +40,13 @@ export const LENT_TOOLS: Readonly<Record<string, string>> = {
   message_chat: "Send a message to another of the user's chats",
   watch_pr: "Watch a pull request's checks and comments",
   mcp_status: "The state of the connectors set up in the IDE",
+  widget_guide: "The design rules for show_widget: read once before the first widget",
+  show_widget:
+    "Draw in the chat: an SVG picture, a chart, a diagram or an interactive HTML widget (sliders, buttons, a timer)",
 };
+
+/** Tools whose call is drawn in the chat from a step of its own (their card reads its arguments). */
+const DRAWN = new Set(["show_widget"]);
 
 /** Tools that write into the project: asked about unless edits are applied by themselves. */
 const WRITES = new Set(["save_attachment", "save_image"]);
@@ -123,7 +133,7 @@ export function registerLentTools(
       title: "Use one of the chat's tools",
       category: "Agent",
       description:
-        'Runs one of the chat\'s own tools for an external agent, in the calling chat: see agent.lentTools for the list and each tool\'s arguments. For example { tool: "chat_attachments" } lists what the user attached, { tool: "recall", arguments: { query } } looks in the IDE\'s memory, { tool: "notify", arguments: { message } } tells the user something while they are away. A tool that writes into the project asks the user first, unless edits are applied by themselves.',
+        'Runs one of the chat\'s own tools for an external agent, in the calling chat: see agent.lentTools for the list and each tool\'s arguments. For example { tool: "chat_attachments" } lists what the user attached, { tool: "recall", arguments: { query } } looks in the IDE\'s memory, { tool: "notify", arguments: { message } } tells the user something while they are away, { tool: "show_widget", arguments: { title, widget_code } } draws an SVG or an interactive HTML widget in the chat (read { tool: "widget_guide" } once first). A tool that writes into the project asks the user first, unless edits are applied by themselves.',
       input: s.object({
         tool: s.string().describe("The tool's name"),
         arguments: s.unknown().describe("The tool's arguments, an object").optional(),
@@ -167,6 +177,20 @@ export function registerLentTools(
           })) === "deny"
             ? { result: "The user denied this.", denied: true }
             : await found.run(args, hostFor(services, target), newId("i")));
+        // Its card draws from a step with the tool's own name: the agent's step is its call to
+        // this command, which says nothing to the chat's view.
+        if (DRAWN.has(found.spec.name) && !out.isError && !out.denied) {
+          target.items.push({
+            type: "tool",
+            id: newId("i"),
+            callId: newId("c"),
+            name: found.spec.name,
+            args,
+            status: "done",
+            ...(out.summary && { summary: out.summary }),
+          });
+          target.bump();
+        }
         return {
           result: out.result,
           ...(out.isError && { isError: true }),

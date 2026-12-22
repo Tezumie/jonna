@@ -494,6 +494,30 @@
       },
       "timeoutMs": 40000
     },
+    // Widgets are lent too (D529): the guide by section, and show_widget draws a card in this
+    // chat like the built-in agent's.
+    {
+      "run": "agent.send",
+      "input": { "message": "Please try the parity widget", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK widget: guide read, shown." } },
+      "timeoutMs": 40000
+    },
+    {
+      "state": "ide://agent/widgets",
+      "expect": {
+        "widgets": [
+          { "title": "parity_slider", "mode": "html", "rendered": true, "height": { "$gte": 20 } }
+        ]
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-widget[data-widget=\"parity_slider\"] .agent-widget-fold" },
+      "expect": { "$length": 1 }
+    },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
     {
       "run": "agent.send",
       "input": { "message": "Please take a parity shot", "wait": true },

@@ -589,6 +589,28 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       );
       return done();
     }
+    if (said("parity widget")) {
+      const guide = partsText(
+        await ideCommand("agent.useTool", {
+          tool: "widget_guide",
+          arguments: { modules: ["interactive"] },
+        }),
+      );
+      const shown = partsText(
+        await ideCommand("agent.useTool", {
+          tool: "show_widget",
+          arguments: {
+            title: "parity_slider",
+            widget_code:
+              '<h2 class="sr-only">A slider and its value.</h2><input type="range" id="r" min="0" max="10" value="4"><strong id="v">4</strong><button class="primary" id="go"><i data-icon="play"></i>Start</button><script>document.getElementById("r").addEventListener("input", (e) => { document.getElementById("v").textContent = e.target.value; });</script>',
+          },
+        }),
+      );
+      say(
+        `MOCK widget: ${guide.includes("## Interactive") && !guide.includes("## Charts") ? "guide read" : `no guide: ${guide.slice(0, 200)}`}, ${shown.includes("Shown to the user") ? "shown" : `not shown: ${shown.slice(0, 200)}`}.`,
+      );
+      return done();
+    }
     if (said("parity lent")) {
       const list = partsText(await ideCommand("agent.lentTools", {}));
       const attachments = partsText(

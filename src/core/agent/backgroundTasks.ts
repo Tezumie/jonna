@@ -36,6 +36,14 @@ export interface BackgroundTask {
   blockedHosts?: readonly string[];
 }
 
+/**
+ * What "Stop all" stops (D527): the running work the IDE can stop. Not a watched pull request
+ * (a watch isn't work, and it has its own switch), and not what only its agent runs.
+ */
+export function stoppableTasks(tasks: readonly BackgroundTask[]): BackgroundTask[] {
+  return tasks.filter((t) => t.status === "running" && t.canStop && t.kind !== "pr");
+}
+
 export type TaskAction = "open" | "output" | "copy" | "stop" | "end" | "dismiss" | "clear";
 
 /**

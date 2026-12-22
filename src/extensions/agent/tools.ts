@@ -910,12 +910,15 @@ function asksFor(
     settings.peek<boolean>("agent.browserProtection") === true
   )
     return "every time";
+  const mode = settings.peek<string>("agent.runCommands");
   const ideControl =
     isIdeControl(c.id, c.effects) && settings.peek<boolean>("agent.ideControl") !== false;
-  if (ideControl) return c.effects.includes("destructive") ? "every time" : "yes";
+  // Auto changes the IDE without asking (D530), a destructive change aside.
+  const ideInAuto = mode === "full" && settings.peek<boolean>("agent.ideControlInAuto") !== false;
+  if (ideControl && c.effects.includes("destructive")) return "every time";
+  if (ideControl && !ideInAuto) return "yes";
   if (readOnly) return "no";
   if (web && settings.peek<boolean>("agent.webFetch.autoApprove") === true) return "no";
-  const mode = settings.peek<string>("agent.runCommands");
   // Full access: nothing else waits for an answer.
   if (mode === "full") return "no";
   if (c.effects.includes("destructive")) return "every time";

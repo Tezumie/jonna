@@ -35,9 +35,18 @@
   .agent-widget-actions:focus-within {
     opacity: 1;
   }
+  /* A hairline card around what the agent drew (D529): it reads as one object in the chat, and
+     a widget's own controls have an edge to sit in. */
   .agent-widget-body {
     position: relative;
     min-width: 0;
+    padding: var(--space-5);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+  }
+  .agent-widget.is-folded > .agent-widget-body,
+  .agent-widget.is-folded > .agent-widget-error {
+    display: none;
   }
   .agent-widget-frame {
     display: block;

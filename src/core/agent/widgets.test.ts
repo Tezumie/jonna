@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  guideModules,
   MAX_PROMPT_CHARS,
   MAX_WIDGET_CHARS,
   MAX_WIDGET_HEIGHT,
@@ -8,6 +9,7 @@ import {
   PromptLimiter,
   parseWidget,
   promptText,
+  WIDGET_ICONS,
   widgetContent,
   widgetDocument,
   widgetFileName,
@@ -141,4 +143,15 @@ test("widgetGuide: names the variables and the rules", () => {
   assert.match(g, /--bg-input/);
   assert.match(g, /sendPrompt/);
   assert.match(g, /No network/);
+  // Every section when none is named; only the asked ones otherwise (D529).
+  assert.match(g, /## Interactive/);
+  assert.match(g, /## Charts/);
+  const one = widgetGuide(guideModules(["chart", "nope"]));
+  assert.match(one, /## Charts/);
+  assert.doesNotMatch(one, /## Interactive/);
+  assert.match(one, /data-icon/);
+  assert.deepEqual(guideModules("diagram"), ["diagram"]);
+  assert.equal(guideModules(undefined).length, 5);
+  // The names it gives are the frame's: icons and variables.
+  for (const name of WIDGET_ICONS) assert.ok(g.includes(name));
 });

@@ -1,0 +1,28 @@
+// D528: in the agent layout a terminal opens under what is beside the chat (a file here), and
+// the chat keeps its height.
+{
+  "name": "panel-beside-chat-d528",
+  "startLayout": "agent",
+  "steps": [
+    { "run": "editor.openFile", "input": { "path": "notes.txt" } },
+    { "wait": 600 },
+    { "run": "dev.inspectDom", "input": { "selector": ".agent-view" }, "save": "before" },
+    { "run": "terminal.create" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".xterm" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 10000,
+      "print": true
+    },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // The chat is as tall and as wide as it was: the terminal took its room from the file.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view" },
+      "expect": [{ "box": "${before.0.box}" }],
+      "print": true
+    }
+  ]
+}

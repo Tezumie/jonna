@@ -11,6 +11,7 @@ import {
   chipLines,
   commandStatus,
   splitTasks,
+  stoppableTasks,
   subagentTitle,
   type TaskStatus,
 } from "../../core/agent/backgroundTasks";
@@ -233,6 +234,28 @@ export function registerBackgroundTasks(
           await dispatcher.execute("agent.unwatchPullRequest", { session: chat });
           return { id, stopped: true };
       }
+    },
+  });
+
+  register({
+    id: "agent.stopBackgroundTasks",
+    title: "Stop all background tasks",
+    description:
+      "Stops every running background task of a chat that the IDE can stop (D527): subagents, worktree helpers, background commands and monitors. A watched pull request stays watched, and a task only its own agent runs (`canStop: false`) is left: `left` counts those. Finished ones stay listed (agent.clearBackgroundTasks clears them).",
+    input: s.object({ session: sessionInput }),
+    effects: ["exec"],
+    run: async ({ session }) => {
+      const chat = chatOf(session);
+      const tasks = source.tasks(chat);
+      let stopped = 0;
+      for (const task of stoppableTasks(tasks)) {
+        const r = (await dispatcher
+          .execute("agent.stopBackgroundTask", { session: chat, id: task.id })
+          .catch(() => null)) as { stopped?: boolean } | null;
+        if (r?.stopped) stopped++;
+      }
+      const left = source.tasks(chat).filter((t) => t.status === "running" && t.kind !== "pr");
+      return { session: chat, stopped, left: left.length };
     },
   });
 

@@ -377,6 +377,14 @@ checkbox, a last "Other" row to type in, and a footer with **Skip** and **Submit
 submits). Skip answers a one-question card at once, else skips the question on screen
 (`SKIPPED`, `skipAll` in `core/agent/askUser.ts`; the model reads "The user skipped this
 question"); `agent.answer { skip: true }` skips a whole card.
+D529: the widget frame styles plain elements (buttons, a themed slider, inputs, `.card`,
+`.panel`, `.metric`, `.badge`) and draws `<i data-icon>` from the IDE's icons (`WIDGET_ICONS`,
+sent by `widgetCard.ts`); `widget_guide { modules }` gives the rules by kind; the card has a
+border and a fold button; `show_widget` and `widget_guide` are lent to external agents
+(`lentTools.ts` adds the step the card draws from). D530: `agent.runCommands` defaults to
+`full`; `agent.ideControlInAuto`. D527: `agent.stopBackgroundTasks`; the Background tasks
+view's header.
+
 D334: inline widgets, like Claude Code's `show_widget` / `read_me`: `widgetTools.ts` gives
 `show_widget` (`title`, `widget_code`, `loading_messages`; `<svg` first → SVG, else HTML) and
 `widget_guide` (the design rules, a tool of its own so they aren't in every request), parsed by

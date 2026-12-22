@@ -8,6 +8,7 @@ import {
   commandStatus,
   splitTasks,
   stepsLabel,
+  stoppableTasks,
   subagentTitle,
   taskActions,
   taskCounts,
@@ -169,4 +170,26 @@ test("a row's menu: Stop, Mark as ended or Dismiss, never none of them", () => {
   );
   // A watched pull request that isn't stoppable now has nothing to end.
   assert.deepEqual(taskActions({ ...base, kind: "pr", status: "running", canStop: false }, 0), []);
+});
+
+test("Stop all: running work the IDE can stop, not a watch or an agent's own", () => {
+  const task = (id: string, extra: Partial<BackgroundTask>): BackgroundTask => ({
+    kind: "command",
+    id,
+    title: id,
+    status: "running",
+    startedAt: 1,
+    endedAt: null,
+    canStop: true,
+    transcript: false,
+    ...extra,
+  });
+  const ids = stoppableTasks([
+    task("bg1", {}),
+    task("s1", { kind: "subagent" }),
+    task("pr1", { kind: "pr" }),
+    task("bg2", { canStop: false }),
+    task("bg3", { status: "done", endedAt: 2, canStop: false }),
+  ]).map((t) => t.id);
+  assert.deepEqual(ids, ["bg1", "s1"]);
 });

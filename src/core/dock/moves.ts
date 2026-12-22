@@ -253,6 +253,31 @@ export function regionGroups(
   });
 }
 
+/**
+ * Where a panel (the terminal) goes when a chat is the window (the agent layout, D528): the
+ * group it opens under, so the chat keeps its height. That is the group on screen without a
+ * chat that reaches furthest right, the lowest of those. Undefined when only chats are on
+ * screen: the panel then opens to their right.
+ */
+export function groupBesideChat(
+  root: DockNode,
+  isChat: (t: TabRef) => boolean,
+): GroupNode | undefined {
+  const rects = layoutRects(root);
+  const others = allGroups(root).filter(
+    (g) => !g.hidden && !g.floating && g.tabs.length > 0 && !g.tabs.some(isChat) && rects.has(g.id),
+  );
+  const edge = (g: GroupNode) => {
+    const r = rects.get(g.id);
+    return r ? { right: r.x + r.w, bottom: r.y + r.h } : { right: 0, bottom: 0 };
+  };
+  return others.sort((a, b) => {
+    const ea = edge(a);
+    const eb = edge(b);
+    return Math.abs(eb.right - ea.right) > EPS ? eb.right - ea.right : eb.bottom - ea.bottom;
+  })[0];
+}
+
 /** The largest group holding editor-like tabs, else the largest group. */
 export function mainGroup(
   root: DockNode,

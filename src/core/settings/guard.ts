@@ -43,6 +43,7 @@ const GUARDED_PREFIXES = [
 const GUARDED_KEYS: ReadonlySet<string> = new Set([
   // Whether an agent outside the IDE may drive it.
   "agent.ideControl",
+  "agent.ideControlInAuto",
   // What the agent may read and never change.
   "agent.readOnlyPaths",
   // Pictures fetched from other sites when a preview opens (who opened what, and when).

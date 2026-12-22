@@ -88,6 +88,8 @@ const profileSettingsFor = (layout) =>
   `${JSON.stringify(
     {
       "workbench.defaultLayout": layout,
+      // The scripts were written when the agent asked by default; the ones about Auto set it.
+      "agent.runCommands": "ask",
       ...(process.platform === "win32" &&
         existsSync(gitBash) && { "terminal.defaultProfile.windows": "Git Bash" }),
     },

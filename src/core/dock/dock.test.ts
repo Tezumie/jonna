@@ -9,6 +9,7 @@ import {
   findGroup,
   findTab,
   type GroupNode,
+  groupBesideChat,
   layoutRects,
   mainGroup,
   moveGroup,
@@ -309,4 +310,37 @@ test("pinned tabs stay pinned through serialize/deserialize; bad sizes are repla
   );
   assert.ok(split?.kind === "split");
   assert.deepEqual(split.sizes, [0.5, 0.5]);
+});
+
+test("a panel in the agent layout goes under what is right of the chat (D528)", () => {
+  const isChat = (t: TabRef) => t.viewType === "agent";
+  // A chat alone: nothing to go under (it opens to the chat's right).
+  assert.equal(groupBesideChat(group("main", tab("c", "agent")), isChat), undefined);
+  // A chat and a view to its right: under that view.
+  const beside: DockNode = {
+    kind: "split",
+    direction: "row",
+    sizes: [0.5, 0.5],
+    children: [group("chat", tab("c", "agent")), group("side", tab("bg", "tasks"))],
+  };
+  assert.equal(groupBesideChat(beside, isChat)?.id, "side");
+  // Two stacked on the right: under the lower one. One left of the chat doesn't count first.
+  const stacked: DockNode = {
+    kind: "split",
+    direction: "row",
+    sizes: [0.2, 0.4, 0.4],
+    children: [
+      group("left", tab("x", "explorer")),
+      group("chat", tab("c", "agent")),
+      {
+        kind: "split",
+        direction: "column",
+        sizes: [0.6, 0.4],
+        children: [group("top", tab("e")), group("low", tab("bg", "tasks"))],
+      },
+    ],
+  };
+  assert.equal(groupBesideChat(stacked, isChat)?.id, "low");
+  // A hidden group is no place to go.
+  assert.equal(groupBesideChat(setHidden(beside, ["side"], true), isChat), undefined);
 });

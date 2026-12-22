@@ -1,0 +1,63 @@
+// D529: a widget's plain elements come styled (a primary button, a themed slider, a panel, a
+// badge), <i data-icon> draws the IDE's icons, the card has a border and folds, and the guide
+// is read by kind. Against tests/fixtures/mock-ollama.mjs.
+{
+  "name": "widget-look-d529",
+  "startLayout": "agent",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "pkgI timer" },
+      "expect": { "answer": "PkgI drew a timer." },
+      "timeoutMs": 30000
+    },
+    {
+      "state": "ide://agent/widgets",
+      "expect": {
+        "widgets": [
+          { "title": "pkgi_timer", "mode": "html", "rendered": true, "height": { "$gte": 120 } }
+        ]
+      },
+      "timeoutMs": 20000,
+      "save": "w"
+    },
+    // The guide was asked for by kind.
+    {
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "\"modules\":[\"interactive\"]" } }
+    },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // A click inside runs the widget's script.
+    {
+      "run": "dev.clickInWidget",
+      "input": { "item": "${w.widgets.0.item}", "selector": "#go" },
+      "expect": { "clicked": true }
+    },
+    // Folded away and back: the same frame (loaded once).
+    { "run": "dev.click", "input": { "selector": ".agent-widget .agent-widget-fold" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-widget.is-folded .agent-widget-body" },
+      "expect": [{ "display": "none" }]
+    },
+    { "run": "dev.click", "input": { "selector": ".agent-widget .agent-widget-fold" } },
+    {
+      "state": "ide://agent/widgets",
+      "expect": { "widgets": [{ "title": "pkgi_timer", "rendered": true, "loads": 1 }] }
+    },
+    // The light theme: the widget follows.
+    { "run": "settings.set", "input": { "key": "workbench.colorTheme", "value": "Light+" } },
+    { "wait": 1100 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

@@ -322,6 +322,7 @@ export function registerReadAloud(
       audio.src = url;
       audio.volume = volume();
       await audio.play();
+      if (mine === turn) preparing.value = false;
     };
     audio.onended = () => {
       if (mine !== turn) return;
@@ -332,6 +333,9 @@ export function registerReadAloud(
         finish(mine);
         return;
       }
+      // A voice slower than its own speech: the next piece isn't made yet. The line runs
+      // around Stop again until it plays (D531: a silent gap looked like it had stopped).
+      preparing.value = true;
       void next
         .then((url) => play(index, url))
         .catch((err) => {

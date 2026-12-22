@@ -286,8 +286,10 @@ parts:
   (deleting, killing processes, downloading, `sudo`, `git push`, `git reset --hard`,
   `npm publish`…) and your `agent.deniedCommands`. Only in a trusted folder: in one that isn't,
   commands ask as in `ask` (the card says why).
-- **Auto: full access, never ask** (`full`): nothing asks (except the cases below) and edits apply
-  in every chat, a new folder's too. The button says **Auto**; if you pick Review edits under
+- **Auto: full access, never ask** (`full`, what a new install starts with): nothing asks (except
+  the cases below) and edits apply in every chat, a new folder's too. Changing the IDE itself
+  (closing a tab, a setting) doesn't ask either, unless you turn off **Change the IDE without
+  asking in Auto** (`agent.ideControlInAuto`). The button says **Auto**; if you pick Review edits under
   Auto, it says "Auto, review edits".
 
 Some things ask even with full access:
@@ -893,7 +895,7 @@ too, read from Claude Code's copy.
 | `hand_off` | Bring another of your agents into the chat to answer next. |
 | `wrap_up`, `mark_chapter`, `propose_task`, `dismiss_task`, `enter_plan_mode`, `notify` | The next-step box at a turn's end, chapter dividers, a separate task offered as a card (and withdrawn), asking to plan first, a notification when you've stepped away (not sent while you're at the window). |
 | `update_plan`, `ask_user`, `show_links` | Keep the to-do list, ask you up to four questions in one card (each with a short header, choices with a line on what each means and sometimes a preview beside them; type your own answer in **Other**; keys 1–9 pick, then **Submit** or Ctrl+Enter; **Skip** leaves the choice to the agent), show file and link cards. |
-| `show_widget`, `widget_guide` | Draw a picture, chart, diagram or small interactive page (a calculator, a form, a table to sort) right in the chat, in the IDE's colors. It appears as the agent writes it, and its scripts run once it's complete. It runs sandboxed with no network; a button in it can send a message to the chat for you (marked as from the widget). Above it: open it full size in a tab, copy its code, or save it as an .svg or .html file. |
+| `show_widget`, `widget_guide` | Draw a picture, chart, diagram or small interactive page (a calculator, a form, a table to sort) right in the chat, in the IDE's colors. It appears as the agent writes it, and its scripts run once it's complete. It runs sandboxed with no network; a button in it can send a message to the chat for you (marked as from the widget). Buttons, sliders, inputs and icons come ready-styled, so it looks like part of the IDE. Above it: open it full size in a tab, copy its code, save it as an .svg or .html file, or fold it away. External agents draw them too (lent through `agent.useTool`). |
 | `generate_image`, `save_image` | Make an image with an image model (shown in the chat with an id, saved to a path if asked), and save any image of the chat (or one you attached) into the project as .png, .jpg, .webp, .gif or .svg. |
 | `report_findings` | Show a review's findings as a card: open each at its line, **Fix** one or **Fix all**. |
 | `suggest_extension` | Suggest an extension from Open VSX when the task needs one you don't have: a card with **Install** (you install it; the agent doesn't). |

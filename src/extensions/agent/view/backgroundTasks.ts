@@ -15,6 +15,7 @@ import {
   FINISHED_SHOWN,
   splitTasks,
   stepsLabel,
+  stoppableTasks as stoppable,
   taskTime,
 } from "../../../core/agent/backgroundTasks";
 import type { Item } from "../../../core/agent/conversation";
@@ -69,7 +70,7 @@ class BackgroundTasksView implements DockView {
     task: string | null,
     private readonly ctx: DockViewContext,
     private readonly services: WorkbenchServices,
-    sessions: SessionManager,
+    private readonly sessions: SessionManager,
     private readonly source: BackgroundTaskSource,
   ) {
     this.task = task;
@@ -88,6 +89,8 @@ class BackgroundTasksView implements DockView {
       effect(() => {
         // What the list is made of: re-read on each change.
         this.source.tasks(this.session);
+        // The heading is the chat's name (D527): it follows a rename.
+        this.sessions.find(this.session)?.title.value;
         this.transcript.watch(this.task);
         this.schedule();
         return undefined;
@@ -145,6 +148,12 @@ class BackgroundTasksView implements DockView {
         return;
       case "clear":
         this.run("agent.clearBackgroundTasks", { session });
+        return;
+      case "stop-all":
+        this.run("agent.stopBackgroundTasks", { session });
+        return;
+      case "open-chat":
+        this.run("agent.openThread", { session });
         return;
       case "stop":
         this.run("agent.stopBackgroundTask", { session, id });
@@ -214,15 +223,35 @@ class BackgroundTasksView implements DockView {
   }
 
   private listHead(tasks: readonly BackgroundTask[]): HTMLElement {
-    const finished = tasks.some((t) => t.status !== "running");
-    const clear = button("trash-2", "Clear finished", "clear");
+    // Whose tasks these are (D527): the tab already says "Background tasks", and two chats'
+    // tabs were told apart by nothing. A click goes to the chat (opens it if it was closed).
+    const name = this.sessions.find(this.session)?.title.peek().trim() || "Background tasks";
+    const title = h(
+      "button",
+      { class: "agent-bgtasks-title is-chat", type: "button", "data-action": "open-chat" },
+      name,
+    );
+    setTooltip(title, `${name}\nGo to the chat`, "agent.openThread");
+    const running = tasks.filter((t) => t.status === "running").length;
+    const finished = tasks.length - running;
+    const counts = [running ? `${running} running` : "", finished ? `${finished} finished` : ""]
+      .filter(Boolean)
+      .join(" · ");
+    // Stop is a square everywhere; Clear is the terminal's (a bin would say delete).
+    const stopAll = button("square", "Stop all", "stop-all", undefined, "agent-bgtask-stop");
+    setTooltip(stopAll, "Stop all", "agent.stopBackgroundTasks");
+    if (!stoppable(tasks).length) stopAll.setAttribute("disabled", "");
+    const clear = button("ban", "Clear finished", "clear");
+    setTooltip(clear, "Clear finished", "agent.clearBackgroundTasks");
     if (!finished) clear.setAttribute("disabled", "");
     return h(
       "div",
       { class: "agent-bgtasks-head" },
-      h("span", { class: "agent-bgtasks-title" }, "Background tasks"),
+      title,
+      counts ? h("span", { class: "agent-bgtasks-counts" }, counts) : null,
       h("span", { class: "agent-bgtasks-spacer" }),
       // Close and expand are the tab's and its group's own (no second pair here).
+      stopAll,
       clear,
     );
   }

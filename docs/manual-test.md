@@ -5253,3 +5253,32 @@ In an installed release with a newer version out:
    Stop. On a finished one: Dismiss (only that row goes) and Clear finished.
 2. An external agent's command with no Stop button: the menu has Mark as ended; the row goes.
 3. Ask the chat's agent "clear the finished background tasks": it does (the same commands).
+
+## D527 — The Background tasks view's header
+
+1. Start two background tasks in a chat and open Background tasks: the header is the chat's
+   name with "2 running" beside it. Click the name: that chat is shown.
+2. Stop all (the square): both stop. Clear finished (the clear symbol): the list empties.
+   Each is greyed while it has nothing to do.
+
+## D528 — A panel beside the chat
+
+1. Agent layout, only the chat open: press the Terminal button. The terminal opens to the
+   right of the chat; the chat keeps its full height.
+2. With a file open beside the chat: the terminal opens under the file, not under the chat.
+3. IDE layout: the terminal opens at the bottom as before.
+
+## D529 — Widgets
+
+1. Ask the agent "show me a timer widget in chat": a bordered card with a readout, a slider
+   with a round thumb in the theme's colors, buttons with icons. It works (start, pause).
+2. "Make a table with sliders I can adjust": values update as the sliders move.
+3. The chevron above a widget folds it and brings it back, still in the state it was in.
+4. Switch the theme (light and dark): the widget follows.
+5. The same asks to an external agent (Claude Code): the widget appears in the chat.
+
+## D530 — Auto by default
+
+1. A profile with no `agent.runCommands` set: the chat's access button says Auto.
+2. In Auto, ask the agent to close a tab or move a panel: no "Change the IDE" card.
+3. Turn off "Change the IDE without asking in Auto" in Settings: it asks again.

@@ -5,7 +5,7 @@
 // From the IDE ({ ns: "ide-widget", ... }):
 //   ping; render: { code, mode: "svg" | "html", theme: { "--token": value }, scheme, fill,
 //   maxHeight }; draft: the same with the code so far (D355: no scripts, morphed in);
-//   theme: { vars, scheme }; testClick: selector (UI tests: a click inside, as the user's)
+//   theme: { vars, scheme }; icons: { name: inner svg markup } (D529); testClick: selector (UI tests: a click inside, as the user's)
 // To the IDE: ready, height (px), rendered, painted (a draft drawn), prompt (sendPrompt's text),
 //   link (a clicked link),
 //   error (the widget's script failed), clicked (a test click's element was found)
@@ -92,6 +92,41 @@
     }
   };
 
+  // ---- Icons (D529) -----------------------------------------------------------------------------
+  // <i data-icon="play"></i> becomes one of the IDE's own icons. The IDE sends the drawings once
+  // (`icons`: name → the symbol's inner markup); there is no network to load an icon font from.
+  // What a script adds later is drawn too.
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  let icons = {};
+  const drawIcon = (el) => {
+    const name = el.getAttribute("data-icon") || "";
+    if (el.getAttribute("data-drawn") === name) return;
+    const inner = Object.hasOwn(icons, name) ? icons[name] : null;
+    if (inner === null) return;
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = inner;
+    el.replaceChildren(svg);
+    el.setAttribute("data-drawn", name);
+  };
+  const drawIcons = (root) => {
+    if (root.nodeType !== Node.ELEMENT_NODE) return;
+    if (root.matches("i[data-icon]")) drawIcon(root);
+    for (const el of root.querySelectorAll("i[data-icon]")) drawIcon(el);
+  };
+  new MutationObserver((changes) => {
+    for (const c of changes) {
+      if (c.type === "attributes") drawIcons(c.target);
+      else for (const n of c.addedNodes) drawIcons(n);
+    }
+  }).observe(out, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-icon"],
+  });
+
   /** Puts the code in `el` and runs its scripts in order (innerHTML alone runs none). */
   async function setHtml(el, code) {
     el.innerHTML = code;
@@ -158,6 +193,8 @@
     } catch {
       out.replaceChildren(document.importNode(t.content, true));
     }
+    // The morph took the drawn icons out again (the code has none inside its <i>).
+    drawIcons(out);
     post({ painted: true });
     requestAnimationFrame(reportHeight);
   }
@@ -197,7 +234,10 @@
     else if (m.render) void render(m.render);
     else if (m.draft) draft(m.draft);
     else if (m.theme) applyTheme(m.theme.vars, m.theme.scheme);
-    else if (typeof m.testClick === "string") {
+    else if (m.icons && typeof m.icons === "object") {
+      icons = m.icons;
+      drawIcons(out);
+    } else if (typeof m.testClick === "string") {
       let el = null;
       try {
         el = document.querySelector(m.testClick);

@@ -24,6 +24,8 @@ export type { OpenPlacement, Region, TabOptions } from "./model";
 
 /** The bottom panel's share of the height when it opens (D189: a quarter, was 30%). */
 export const BOTTOM_SHARE = 0.25;
+/** A panel under a view beside the chat (the agent layout, D528): room to read a terminal. */
+const PANEL_BESIDE_CHAT_SHARE = 0.4;
 
 export class DockService extends DockModel {
   /**
@@ -661,6 +663,14 @@ export class DockService extends DockModel {
   private createRegion(root: DockNode, placement: Placement, tab: TabRef): DockNode {
     const main = dock.mainGroup(root, this.isEditorLike);
     if (placement === "right") return dock.splitRoot(root, "right", this.newGroup(tab), 0.3);
+    // Where the chat is the window (the agent layout), a panel doesn't take the chat's height
+    // (D528): it goes right of the chat, under what is already there.
+    if (placement === "bottom" && this.editorSide === "right") {
+      const beside = dock.groupBesideChat(root, (t) => t.viewType === "agent");
+      return beside
+        ? dock.splitGroup(root, beside.id, "bottom", this.newGroup(tab), PANEL_BESIDE_CHAT_SHARE)
+        : dock.splitRoot(root, "right", this.newGroup(tab), 0.5);
+    }
     if (placement === "bottom" && main)
       return dock.splitGroup(root, main.id, "bottom", this.newGroup(tab), BOTTOM_SHARE);
     if (main) return dock.addTab(root, main.id, tab);

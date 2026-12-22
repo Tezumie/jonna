@@ -21,6 +21,7 @@ import {
   PromptLimiter,
   parseWidget,
   promptText,
+  WIDGET_ICONS,
   WIDGET_VARIABLES,
   type Widget,
   type WidgetMode,
@@ -41,6 +42,20 @@ const NS = "ide-widget";
 const TOKENS = [...new Set([...THEME_TOKENS, ...Object.values(WIDGET_VARIABLES).flat()])];
 
 let scheme: "dark" | "light" = "dark";
+
+/** The drawings of the icons a widget can use (D529), by name: each symbol's inner markup. */
+let iconsCache: Record<string, string> | null = null;
+function widgetIcons(): Record<string, string> {
+  if (iconsCache) return iconsCache;
+  const out: Record<string, string> = {};
+  for (const name of WIDGET_ICONS) {
+    const symbol = document.getElementById(`i-${name}`);
+    if (symbol) out[name] = symbol.innerHTML;
+  }
+  // Kept only once the sprite is there (it is by the time a chat draws).
+  if (Object.keys(out).length) iconsCache = out;
+  return out;
+}
 
 /** The IDE's theme now, as a widget gets it. */
 export function widgetTheme(): { vars: Record<string, string>; scheme: "dark" | "light" } {
@@ -245,6 +260,8 @@ export class WidgetFrame {
     if (!m || m.ns !== NS) return;
     if (m.ready) {
       this.ready = true;
+      // The icons a widget can name (D529): the frame has no network to load any from.
+      this.post({ icons: widgetIcons() });
       if (this.widget) this.postRender();
       else this.postDraft();
     } else if (m.painted) {
@@ -477,6 +494,24 @@ function buildCard(
     return b;
   };
   const title = h("span", { class: "agent-widget-title" }, widgetLabel(meta.title));
+  // Folds the widget away under its title (D529); it keeps running, and its state.
+  const fold = h(
+    "button",
+    {
+      class: "icon-button agent-widget-action agent-widget-fold",
+      type: "button",
+      "aria-label": "Hide",
+      "aria-expanded": "true",
+    },
+    icon("chevron-down"),
+  );
+  setTooltip(fold, "Hide or show");
+  on(fold, "click", () => {
+    const folded = card.el?.classList.toggle("is-folded") ?? false;
+    fold.setAttribute("aria-expanded", String(!folded));
+    fold.setAttribute("aria-label", folded ? "Show" : "Hide");
+    fold.replaceChildren(icon(folded ? "chevron-right" : "chevron-down"));
+  });
   const el = h(
     "div",
     {
@@ -499,6 +534,7 @@ function buildCard(
         action("maximize-2", "Open in a tab", "agent.openWidget"),
         action("copy", "Copy code", "agent.copyWidgetCode"),
         action("download", "Save as file…", "agent.saveWidget"),
+        fold,
       ),
     ),
     h("div", { class: "agent-widget-body" }, loading, frame.frame),

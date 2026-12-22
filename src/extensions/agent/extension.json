@@ -1133,7 +1133,7 @@
           "Run commands without asking, except risky ones (deleting, killing, downloading, git push…, plus agent.deniedCommands)",
           "Full access: never ask — every command (risky ones too), IDE command, browser action, MCP tool and external agent request is allowed, so the agent can work while you're away. Checkpoints still let you undo file changes."
         ],
-        "default": "ask",
+        "default": "full",
         "scope": "user",
         "description": "Whether the agent asks before running terminal commands. Also in the agent's mode menu.",
         "order": 29,
@@ -1276,10 +1276,19 @@
         "type": "boolean",
         "default": true,
         "title": "Ask before changing the IDE",
-        "description": "The agent asks before it changes the IDE itself (layout, views, windows, theme, settings, extensions), even with full access; \"Always allow this chat\" covers the rest of that chat.",
+        "description": "The agent asks before it changes the IDE itself (layout, views, windows, theme, settings, extensions); \"Always allow this chat\" covers the rest of that chat. In Auto it asks only when the setting below is off.",
         "scope": "user",
         "section": "Execution and approvals",
         "order": 32
+      },
+      "agent.ideControlInAuto": {
+        "type": "boolean",
+        "default": true,
+        "title": "Change the IDE without asking in Auto",
+        "description": "In Auto (full access) the agent changes the IDE itself (layout, views, windows, theme, settings, extensions) without asking. A destructive change still asks. Off: it asks even in Auto.",
+        "scope": "user",
+        "section": "Execution and approvals",
+        "order": 33
       },
       "agent.closeOpenedOnStop": {
         "type": "boolean",

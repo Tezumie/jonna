@@ -4,7 +4,9 @@
 // description: they're long, and most turns never draw a widget, while every request carries the
 // descriptions.
 import {
+  guideModules,
   parseWidget,
+  WIDGET_GUIDE_MODULES,
   WIDGET_GUIDE_TOOL,
   WIDGET_TOOL,
   widgetGuide,
@@ -16,7 +18,7 @@ import type { AgentTool } from "./tools";
 const SHOW: ToolSpec = {
   name: WIDGET_TOOL,
   description:
-    "Show visual content inline in the chat: SVG graphics, diagrams, charts, or interactive HTML widgets (dashboards, forms, calculators, data tables, small games, illustrations). Code starting with <svg is drawn as SVG, anything else as HTML. Call widget_guide once before your first widget for the theme variables and layout rules. It runs sandboxed with no network: put data in the code. A global sendPrompt(text) sends text to the chat as if the user typed it (on their click). For a plain chart or flowchart in an answer, ```mermaid is enough.",
+    "Show visual content inline in the chat: SVG graphics, diagrams, charts, or interactive HTML widgets (dashboards, forms, calculators, data tables, small games, illustrations). Code starting with <svg is drawn as SVG, anything else as HTML. Call widget_guide once before your first widget for the theme variables, the ready-styled elements and icons, and the layout rules. Put only the visual in it: what explains it is your answer's text. It runs sandboxed with no network: put data in the code. A global sendPrompt(text) sends text to the chat as if the user typed it (on their click). For a plain chart or flowchart in an answer, ```mermaid is enough.",
   parameters: {
     type: "object",
     // Loading lines first: models write in this order, and they show while the code streams in
@@ -44,8 +46,18 @@ const SHOW: ToolSpec = {
 const GUIDE: ToolSpec = {
   name: WIDGET_GUIDE_TOOL,
   description:
-    "The design rules for show_widget: the theme's CSS variables, typography, layout and what a widget can do. Read it once before your first widget in a chat.",
-  parameters: { type: "object", properties: {} },
+    "The design rules for show_widget: the theme's CSS variables, the elements and icons that are already styled, typography, layout and what a widget can do, with a section and an example per kind of widget. Read it once before your first widget in a chat (name the kinds you are about to draw; no name gives every section).",
+  parameters: {
+    type: "object",
+    properties: {
+      modules: {
+        type: "array",
+        items: { type: "string", enum: [...WIDGET_GUIDE_MODULES] },
+        description:
+          "Which kinds: interactive (controls that drive a result), chart, diagram, mockup (a screen, form or card), art",
+      },
+    },
+  },
 };
 
 export const WIDGET_TOOLS: AgentTool[] = [
@@ -72,8 +84,8 @@ export const WIDGET_TOOLS: AgentTool[] = [
     readOnly: true,
     verb: "Read the widget guide",
     target: () => "",
-    async run() {
-      return { result: widgetGuide() };
+    async run(args) {
+      return { result: widgetGuide(guideModules(args.modules)) };
     },
   },
 ];

@@ -78,7 +78,7 @@ export function backgroundTaskMenu(
         items.push({
           ...base,
           label: "Clear finished",
-          icon: "trash-2",
+          icon: "ban",
           run: () => run("agent.clearBackgroundTasks", { session }),
         });
         break;

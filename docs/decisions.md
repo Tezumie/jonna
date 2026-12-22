@@ -119,6 +119,11 @@ unless noted.
 | · An external agent's own background commands are listed | D524 |
 | · An agent's background tasks by its own reports, with Stop; the running pill above the message box | D525 |
 | · A background task's menu; a row can always be put away | D526 |
+| · The Background tasks view is headed by its chat, with Stop all and Clear finished | D527 |
+| · In the agent layout a panel opens beside the chat, not under it | D528 |
+| · Widgets: ready-styled elements, icons, a guide by kind; lent to external agents | D529 |
+| · Auto is the default; Auto changes the IDE without asking | D530 |
+| · Read aloud shows its loading line while it waits for the next piece | D531 |
 
 ## Seeded from PLAN §19
 
@@ -19006,3 +19011,104 @@ if an agent never reports finished maybe I could manually ask them to clear them
 **Checked.** Unit test for `taskActions`; `acp-parity-d489`: a finished row's menu has Dismiss
 and it leaves the list; a command whose end is never told can't be stopped, its menu has Mark
 as ended, the command marks it ended and it leaves the list.
+
+## D527 — The Background tasks view is headed by its chat, with Stop all and Clear finished
+
+**Why.** The owner: each chat has its own Background tasks tab, and all of them said
+"Background tasks" under a tab that already says so; the header "feels a little lackluster
+with just a trashcan", and a bin means delete or end, not clear (decided before).
+
+**Decided.**
+
+- The heading is the chat's name, a button: `agent.openThread` shows that chat (opens it when
+  closed). Beside it, muted, the counts ("2 running · 1 finished").
+- **Stop all** (the square): `agent.stopBackgroundTasks { session }` stops every running task
+  that can be stopped (`stoppableTasks`, core, tested: not a watched pull request, not an
+  agent's own task without a Stop) and answers what was stopped and what was left.
+- **Clear finished** takes the clear symbol (`ban`, the terminal's), here and in the row menu.
+- No "end and clear" button: Stop all, then Clear finished, says what happens in two presses
+  and neither takes anything that is still wanted.
+
+**Checked.** Unit test for `stoppableTasks`. Script `bgtasks-head-d527` (the name and counts,
+Stop all, Clear finished), with screenshots; the other background task scripts pass.
+
+## D528 — In the agent layout a panel opens beside the chat, not under it
+
+**Why.** The owner: in the agent layout a terminal the agent (or the Terminal button) opens
+came up under the chat and took its height; everything else there opens to the right.
+
+**Decided.** With the chat as the window (`editorSide === "right"`), a view placed at the
+bottom with no bottom group yet goes under what is beside the chat (`groupBesideChat`, core,
+tested: the shown group without a chat tab that reaches furthest right, then lowest), at 40%
+of that column; with nothing beside the chat it opens as a column of its own on the right.
+The chat keeps its height. The IDE layout is unchanged.
+
+**Checked.** Unit test for `groupBesideChat`. Script `panel-beside-chat-d528`: with a file
+beside the chat the terminal opens under the file and the chat's box is unchanged; with only
+the chat it opened as a column on the right (looked at in a screenshot).
+
+## D529 — Widgets: ready-styled elements, icons, a guide by kind; lent to external agents
+
+**Why.** The owner saw a timer widget drawn in another product's chat and asked for the IDE's
+to match it "to a T", and to work for external agents too. Compared: that one is a tool call
+(the code as an argument) after a guide tool read by section; its frame styles plain elements
+and has an icon set, so a model writes little CSS and the result looks like the app. The
+IDE's had the same two tools, but a thin base style (a system slider, square buttons), no
+icons, a short guide with no examples, and no card around the widget. External agents had
+neither tool.
+
+**Decided.**
+
+- **The frame's base look** (`widget.html`): buttons (transparent, hairline border, a press
+  state, `button.primary`), inputs, a themed slider (thin track, round thumb), checkbox and
+  radio in the accent, `progress`, headings, `label`, `hr`, `code`, and a few shapes: `.card`,
+  `.panel`, `.metric` (`.label`, `.value`), `.badge`, `.muted`, `.sr-only`. Tokens only.
+- **Icons**: `<i data-icon="play"></i>` draws one of the IDE's own icons (`WIDGET_ICONS`, 46
+  names). The chat sends the drawings to the frame once it is ready (the symbols' markup from
+  the page's sprite); the frame has no network to load an icon font. Ones a script adds later
+  are drawn too. No new dependency.
+- **The guide** (`widgetGuide`): rewritten, with what goes in a widget (only the visual; the
+  explanation is the answer's text), the ready-styled elements and icons, typography, and a
+  section per kind with an example: interactive, chart, diagram, mockup, art.
+  `widget_guide { modules }` gives the core and the kinds asked for; none named gives all.
+- **The card**: a hairline border around what was drawn, and a fold button beside open /
+  copy / save (the frame keeps running while folded).
+- **External agents**: `show_widget` and `widget_guide` are lent (`agent.useTool`, D489). The
+  call becomes a step of the chat named `show_widget`, which is what the card draws from; the
+  note an external agent gets with each message names them.
+
+**Checked.** Unit tests (the guide's sections, the modules asked for, the icon names).
+`acp-parity-d489`: an external agent reads the guide by kind and its widget is drawn in the
+chat. `widget-look-d529`: a timer widget (slider, panel, primary button, icons, badge), a click
+inside, folding without a reload; screenshots in a dark and a light theme.
+
+## D530 — Auto is the default; Auto changes the IDE without asking
+
+**Why.** The owner: in Auto ("full access, never ask") closing a tab still asked ("Change the
+IDE"), and Auto should be what a new install starts with, as other agent tools now do.
+
+**Decided.**
+
+- `agent.runCommands` defaults to `full` (was `ask`). Whoever chose a mode keeps it. The
+  protections that ask even in Auto are unchanged (deletion protection, Ask patterns, browser
+  protection, a destructive command of the IDE's).
+- `agent.ideControlInAuto` (on by default, guarded like `agent.ideControl`: an agent can't set
+  it): in Auto a change to the IDE itself doesn't ask. Off, it asks as before. A destructive
+  one asks either way.
+- UI test runs start with `agent.runCommands: "ask"` (the scripts were written against it).
+
+**Checked.** `settings-agent-m6-78`: in Auto a font change goes through with no card; with
+the setting off it asks.
+
+## D531 — Read aloud shows its loading line while it waits for the next piece
+
+**Why.** The owner, reading with a local voice (Kokoro) that takes about four seconds a
+piece: the line around Stop seemed gone. It still ran before the first sound (the
+`read-aloud-fast-d505` script passes), but not in the silence between pieces when the next one
+wasn't made yet: a plain Stop over silence.
+
+**Decided.** When a piece ends and the next is still being made, `preparing` is on again
+until it plays. A piece already made flips it within the same tick, so nothing flashes.
+
+**Checked.** The three read-aloud scripts pass. The gap itself has no script (the mock makes
+its pieces at once): to be heard with a slow voice.

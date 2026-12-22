@@ -3,6 +3,17 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- **Widgets in chat look like the app**: sliders, buttons, icons and cards come ready-styled,
+  so a timer or a table with sliders you ask for fits the theme. Each widget sits in its own
+  card and can be folded. External agents (Claude Code and others) can draw them too.
+- **Auto is the starting mode** for a new install, and in Auto the agent no longer asks before
+  changing the IDE itself (a setting turns that back on).
+- **Background tasks**: the view is headed by its chat's name (click it to show the chat),
+  with Stop all and Clear finished.
+- In the agent layout, a terminal opens beside the chat and no longer takes its height.
+
 ## 0.1.36
 
 - **Background tasks**: while something runs, a one-line pill sits above the message box.

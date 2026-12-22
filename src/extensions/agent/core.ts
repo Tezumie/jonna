@@ -558,9 +558,19 @@ export function activateAgentCore(
         });
         return remember(answer);
       }
-      // The agent changing the IDE itself (panels, settings, extensions) always asks, whatever
-      // the command mode: once, or for the whole chat (D176). agent.ideControl turns it off.
-      if (request.ideControl && settings.peek<boolean>("agent.ideControl") !== false) {
+      // The agent changing the IDE itself (panels, settings, extensions) asks, whatever the
+      // command mode: once, or for the whole chat (D176). agent.ideControl turns it off. Auto
+      // (full access) doesn't ask either (D530: the mode says "never ask", and closing a tab
+      // asked), unless agent.ideControlInAuto is off; a destructive change still asks.
+      const ideInAuto =
+        !danger &&
+        settings.peek<string>("agent.runCommands") === "full" &&
+        settings.peek<boolean>("agent.ideControlInAuto") !== false;
+      if (
+        request.ideControl &&
+        !ideInAuto &&
+        settings.peek<boolean>("agent.ideControl") !== false
+      ) {
         const answer = await session.ask({
           title: `Let the agent change the IDE: ${request.title}`,
           heading: "Change the IDE",

@@ -67,6 +67,16 @@
     },
     { "run": "workspace.setTrust", "input": { "trusted": true }, "expect": { "state": "trusted" } },
     { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    // Auto changes the IDE without asking (D530): the font is changed with no card.
+    {
+      "run": "agent.send",
+      "input": { "message": "make the editor font bigger", "wait": true },
+      "expect": { "answer": { "$contains": "Font:" } },
+      "timeoutMs": 30000
+    },
+    { "state": "ide://agent/session", "expect": { "permissions": { "$length": 0 } } },
+    // With the setting off it asks, even in Auto.
+    { "run": "settings.set", "input": { "key": "agent.ideControlInAuto", "value": false } },
     { "run": "agent.send", "input": { "message": "make the editor font bigger", "wait": false } },
     {
       "state": "ide://agent/session",

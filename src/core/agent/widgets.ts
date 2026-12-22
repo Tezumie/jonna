@@ -212,38 +212,198 @@ export const WIDGET_VARIABLES = {
   borders: ["--border-subtle", "--border-default", "--border-strong"],
   status: ["--status-success-fg", "--status-warning-fg", "--status-danger-fg"],
   series: ["--label-1", "--label-2", "--label-3", "--label-4", "--label-5", "--label-6"],
-  type: ["--font-ui", "--font-mono", "--text-xs", "--text-sm", "--text-md", "--text-lg"],
-  shape: ["--radius-sm", "--radius-md", "--space-2", "--space-4", "--space-6"],
+  type: [
+    "--font-ui",
+    "--font-mono",
+    "--text-xs",
+    "--text-sm",
+    "--text-md",
+    "--text-lg",
+    "--text-xl",
+    "--text-2xl",
+  ],
+  shape: [
+    "--radius-sm",
+    "--radius-md",
+    "--space-2",
+    "--space-3",
+    "--space-4",
+    "--space-5",
+    "--space-6",
+  ],
 } as const;
 
-/** widget_guide's text: the design rules, read once before the first widget. */
-export function widgetGuide(): string {
+/**
+ * The IDE's icons a widget can use as `<i data-icon="name"></i>` (D529): there is no network
+ * to load an icon font from, so the frame is handed these drawings.
+ */
+export const WIDGET_ICONS = [
+  "play",
+  "pause",
+  "square",
+  "refresh-cw",
+  "rotate-ccw",
+  "check",
+  "x",
+  "plus",
+  "minus",
+  "search",
+  "settings",
+  "sliders-horizontal",
+  "copy",
+  "download",
+  "upload",
+  "trash-2",
+  "pencil",
+  "chevron-right",
+  "chevron-down",
+  "arrow-right",
+  "arrow-left",
+  "arrow-up",
+  "arrow-down",
+  "clock",
+  "calendar",
+  "file",
+  "folder",
+  "star",
+  "bell",
+  "info",
+  "circle-alert",
+  "triangle-alert",
+  "external-link",
+  "link",
+  "globe",
+  "terminal",
+  "git-branch",
+  "zap",
+  "eye",
+  "lock",
+  "sparkles",
+  "list",
+  "message-square",
+  "bookmark",
+  "sun",
+  "moon",
+] as const;
+
+/** What widget_guide can add to its core rules: one section per kind of widget. */
+export const WIDGET_GUIDE_MODULES = ["interactive", "chart", "diagram", "mockup", "art"] as const;
+export type WidgetGuideModule = (typeof WIDGET_GUIDE_MODULES)[number];
+
+/** The modules a call asked for (unknown names dropped, each once). None asked: all of them. */
+export function guideModules(input: unknown): WidgetGuideModule[] {
+  const asked = Array.isArray(input) ? input : typeof input === "string" ? [input] : [];
+  const known = WIDGET_GUIDE_MODULES.filter((m) => asked.includes(m));
+  return known.length ? known : [...WIDGET_GUIDE_MODULES];
+}
+
+const MODULE_TEXT: Record<WidgetGuideModule, string> = {
+  interactive: `## Interactive (a timer, a calculator, sliders that drive a result)
+- No card around the whole thing: controls and results sit on the chat's background, with space between them. Use .panel for the one readout that matters.
+- One row per control: a label, the control (flex: 1), and its current value beside it. Update the value on every input event.
+- Do the arithmetic in the script; sendPrompt only where the next step needs the agent to think.
+- A form that acts on input checks it first: an empty or invalid field gets a short message beside it (color: var(--status-danger-fg)) and nothing else happens until it's fixed.
+- A timer counts from Date.now(), not from how many ticks ran (ticks are late in a background tab).
+Example:
+<h2 class="sr-only">Compound interest: a slider sets the years, the total updates.</h2>
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+  <label for="years">Years</label>
+  <input type="range" id="years" min="1" max="40" step="1" value="20" style="flex:1">
+  <strong id="years-out" style="min-width:24px;text-align:right">20</strong>
+</div>
+<div class="panel" style="text-align:center">
+  <div class="muted">1,000 grows to</div>
+  <div id="total" style="font-size:var(--text-2xl);font-weight:600">3,870</div>
+</div>
+<script>
+  const years = document.getElementById("years");
+  const draw = () => {
+    document.getElementById("years-out").textContent = years.value;
+    const total = 1000 * 1.07 ** Number(years.value);
+    document.getElementById("total").textContent = Math.round(total).toLocaleString();
+  };
+  years.addEventListener("input", draw);
+  draw();
+</script>`,
+  chart: `## Charts
+- There is no chart library and no network: draw with SVG (bars, lines, areas) or a <canvas>. SVG is sharper and takes the theme's variables directly.
+- Give the SVG a viewBox and width="100%"; leave room for the axis labels inside it.
+- Series take --label-1 to --label-6 in order; one series alone takes --accent. Grid lines and axes --border-subtle, their text --fg-muted at --text-sm.
+- Label both axes, start a bar chart's value axis at zero, and add a legend when there is more than one series. Put the number on hover in a <title> inside each mark.
+- A canvas doesn't read CSS variables: take them with getComputedStyle(document.documentElement).getPropertyValue("--label-1") and draw again on window "resize".
+- Summary numbers go above the chart as .metric tiles (a .label and a .value each), in a grid of two to four.
+Example (bars):
+<svg viewBox="0 0 320 160" width="100%" role="img">
+  <title>Sales by month</title>
+  <line x1="32" y1="130" x2="312" y2="130" style="stroke:var(--border-subtle)"/>
+  <rect x="48" y="70" width="40" height="60" rx="2" style="fill:var(--accent)"><title>Jan: 60</title></rect>
+  <rect x="112" y="40" width="40" height="90" rx="2" style="fill:var(--accent)"><title>Feb: 90</title></rect>
+  <text x="68" y="146" text-anchor="middle" style="fill:var(--fg-muted);font-size:11px">Jan</text>
+  <text x="132" y="146" text-anchor="middle" style="fill:var(--fg-muted);font-size:11px">Feb</text>
+</svg>`,
+  diagram: `## Diagrams (a flow, an architecture, how parts relate)
+- An SVG with a viewBox, width="100%". Boxes: a rect with rx="4", fill var(--bg-surface-raised), a 1px var(--border-default) stroke; the label centered in var(--fg-default), a second line in var(--fg-muted).
+- At most four boxes across; more go on a second row or into a second widget. A box's second line is five words at most: the detail belongs in the answer's text.
+- Color means a kind, not an order: the same kind of thing gets the same --label-N everywhere, at most three of them in one diagram; neutral boxes stay uncolored.
+- Arrows: a line or path in var(--border-strong) with a <marker> arrowhead; label an arrow only when the relation isn't obvious.
+- Text is never under 11px, and never placed over a line.
+- A plain flowchart is quicker as a \`\`\`mermaid block in the answer; draw a widget when the layout matters.`,
+  mockup: `## Mockups (a screen, a form, a card, a dashboard)
+- A bounded thing (a contact, a receipt, a settings group) sits in one .card. A whole screen or dashboard fills the width with no extra wrapper.
+- Use the plain elements: they already look like the IDE's own controls. One button.primary at most; the rest stay plain.
+- Rows in a list are separated by 1px var(--border-subtle) lines, not put in boxes of their own.
+- A person or thing with no picture gets a round initials mark on var(--bg-chip).
+- A dialog or popup is drawn in the flow: a .panel as the dimmed page with the .card centered in it (never position: fixed).`,
+  art: `## Illustration
+- An SVG with a viewBox and width="100%". Flat fills, no gradients, no filters.
+- Take colors from the theme where the picture allows (var(--label-1) to --label-6, --fg-default, --border-strong) so it reads on a light and a dark theme; a picture that needs its own colors keeps them mid-toned.
+- Give it a <title> and a <desc>, and role="img".`,
+};
+
+/**
+ * widget_guide's text: the rules every widget follows, then the sections asked for (D529; all
+ * of them when none is named). Read once before the first widget.
+ */
+export function widgetGuide(modules: readonly WidgetGuideModule[] = WIDGET_GUIDE_MODULES): string {
   const vars = Object.entries(WIDGET_VARIABLES)
     .map(([group, names]) => `- ${group}: ${names.join(", ")}`)
     .join("\n");
-  return `How widgets look and work in the IDE's chat:
+  const core = `How widgets look and work in the IDE's chat. The aim: it reads as part of the chat, not as a page put into it.
 
 Where it draws
-- A card in the chat, as wide as the chat column (often 360–700px): design for 320px and up; no fixed widths over 320px, use %, flex or grid.
-- The frame grows to the content's height (up to 900px, then it scrolls). Don't set a height on html/body.
-- The background is transparent: the chat's own color shows through. Use cards (--bg-surface-raised with a 1px --border-subtle border) only to group things.
+- In a bordered card in the chat, as wide as the chat column (often 360 to 700px): design for 320px and up. No fixed widths over 320px: use %, flex, or grid with repeat(auto-fit, minmax(140px, 1fr)).
+- The frame grows to the content's height (up to 900px, then it scrolls). Don't set a height on html or body, and don't use position: fixed.
+- The background is transparent: the card's own color shows through. Never paint the whole widget.
 - The user can open it full size in a tab, copy its code or save it as a file.
 
-Theme: use these CSS variables (the IDE's current theme, light or dark, updated when it changes); never hard-code colors.
+What goes in it
+- Only the visual. Explanations, introductions and summaries are the answer's text, written around the call; no title or paragraph of prose inside the widget.
+- Start an HTML widget with <h2 class="sr-only"> and one sentence saying what it shows (for screen readers). An SVG gets role="img" with a <title> and <desc> first.
+
+Theme: these CSS variables are the IDE's current theme, light or dark, and follow it when it changes. Never write a color yourself: one that reads on a dark theme vanishes on a light one.
 ${vars}
 
-Typography: inherit the font (--font-ui, 13px). Sentence case for labels and titles. At most 3 sizes. Headings 600 weight, small.
+Already styled (write the bare element, no class, no CSS)
+- button (button.primary for the one main action), input, select, textarea, input type="range" (a thin track, a round thumb), checkbox, radio, progress, label (muted), a, table, hr, code, h1 to h3.
+- Shapes: .card (a raised, bordered box for one bounded thing), .panel (a tinted box for the readout that matters), .metric with a .label and a .value (a summary number), .badge (plus .success, .warning or .danger), .muted.
+- Icons: <i data-icon="NAME"></i>, sized by font-size and colored by color. Names: ${WIDGET_ICONS.join(", ")}. No emoji, and don't draw icon paths by hand.
+
+Typography
+- Inherit the font (--font-ui, 13px). Sentence case for every label, button and heading; no all caps.
+- Two weights: normal and 600. At most three sizes in one widget, none under 11px.
+- Numbers that change (a timer, a total) use var(--font-mono) or font-variant-numeric: tabular-nums so they don't shift.
 
 Style
-- Quiet: hairline borders, no gradients, shadows or glow; color only where it means something.
-- Buttons, inputs, selects, tables and links already look native: plain elements are fine.
-- Charts: series in --label-1…6; axes and grid lines --border-subtle; text --fg-muted; label the axes; a legend when there's more than one series.
-- SVG: give a viewBox and no fixed width (it scales to the column); fill and stroke with var(--…) (style="fill: var(--label-1)").
+- Quiet and flat: hairline borders, no gradients, shadows, blur or glow. Color only where it means something (--status-…-fg for state, --label-N for kinds, --accent for the thing to act on).
+- Space, not boxes, separates things: 12 to 16px between groups, 6 to 8px inside one.
+- Round every number that reaches the screen (Math.round, toFixed, toLocaleString), and give a slider a step.
 
 Code
-- No DOCTYPE, <html>, <head> or <body>: just the content (<style> and <script> tags are fine).
+- No DOCTYPE, <html>, <head> or <body>: just the content (<style> and <script> tags are fine). No comments.
 - No network: fetch, remote images, fonts and scripts are blocked. Put the data in the code; inline images as data: URLs.
-- It's drawn while you write it: put <style> first, then the structure (it appears as it arrives), scripts last. Scripts run once the call is complete; keep state in variables (no storage).
-- sendPrompt(text) sends text to the chat as the user's message (only from a click or key press, at most one every 1.5s): for choices, follow-ups, "explain this".
+- It's drawn while you write it: a short <style> first (or inline styles), then the structure, scripts last. Don't hide content that a script reveals later (it streams in unseen). Scripts run once the call is complete; keep state in variables (no storage).
+- Text from the user or from a file goes in with textContent, never innerHTML.
+- sendPrompt(text) sends text to the chat as the user's message (only from a click or key press, at most one every 1.5s): for choices, follow-ups, "explain this". Mark such a button with an arrow-right icon.
 - No nested frames, popups or forms that submit; links open in the user's browser.`;
+  return [core, ...modules.map((m) => MODULE_TEXT[m])].join("\n\n");
 }

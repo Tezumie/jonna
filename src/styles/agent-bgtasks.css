@@ -120,6 +120,25 @@
     white-space: nowrap;
     font-weight: 600;
   }
+  /* The chat's name (D527): a quiet button that goes to the chat. */
+  .agent-bgtasks-title.is-chat {
+    margin-left: calc(var(--space-2) * -1);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--fg-default);
+    text-align: left;
+    transition: background var(--motion-fast) var(--ease-standard);
+  }
+  .agent-bgtasks-title.is-chat:hover {
+    background: var(--bg-hover);
+  }
+  .agent-bgtasks-counts {
+    flex: none;
+    margin-left: var(--space-1);
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
   .agent-bgtasks-spacer {
     flex: 1;
   }
