@@ -5236,3 +5236,13 @@ In an installed release with a newer version out:
 2. When it ends and the agent goes on by itself (or reads its output), the row is finished and
    shows what the agent read.
 3. Stop the chat's agent while one runs: the row says stopped.
+
+## D525 — Claude Code's background tasks by its own reports
+
+1. A new chat with Claude Code (the agent has to start anew to hear what the IDE takes): "run
+   a background task for 10 minutes", then "now one for 20 seconds". Both are listed; after 20
+   seconds the short one is finished while the long one runs.
+2. Stop on the long one (Background tasks view, or the details panel): it stops, and the agent
+   says the task was stopped.
+3. While one runs, scroll the conversation up: the pill stays above the message box and no
+   text passes under it. When all are finished it is back in the conversation.

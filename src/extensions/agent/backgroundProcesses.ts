@@ -20,8 +20,8 @@ export type ProcessStatus = "running" | "exited" | "killed" | "failed";
 export interface BackgroundProcess {
   /** "bg1", "bg2"… (unique while the IDE runs). */
   readonly id: string;
-  /** False: it has no Stop (an external agent's own command, D524). */
-  readonly stoppable?: false;
+  /** False: it has no Stop (an external agent's own command it can't stop for us, D524). */
+  stoppable?: boolean;
   readonly session: string;
   readonly command: string;
   /** Workspace-relative folder it runs in ("." the root). */
@@ -73,7 +73,7 @@ export interface ProcessRunner {
     blockedHosts?: string[];
   }>;
   cancel(): Promise<void>;
-  /** False: nothing here can end it (an external agent's own command, D524). */
+  /** False: nothing here can end it for now (an external agent's own command, D524). */
   stoppable?: false;
   /** A sandboxed command's refused hosts so far (D372). */
   blockedHosts?(): Promise<string[]>;

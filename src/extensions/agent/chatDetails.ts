@@ -113,6 +113,8 @@ export interface ChatDetailsData {
       monitor?: true;
       /** Up at an address (a dev server, D367): a server icon, not a spinner. */
       serving?: true;
+      /** Only its agent can stop it (D524). */
+      noStop?: true;
     }[];
     finished: number;
     /** The pull request the chat watches (D323), where it stands. */
@@ -423,6 +425,7 @@ export function registerChatDetails(
           ...(p.monitor
             ? { detail: p.command, monitor: true as const }
             : p.urls[0] && { detail: p.urls[0], serving: true as const }),
+          ...(p.stoppable === false && { noStop: true as const }),
           startedAt: p.startedAt,
         });
     // A watched pull request (D323): read so the panel follows it.

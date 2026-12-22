@@ -5,19 +5,25 @@
 @layer extensions {
   /* ---- The pill under the conversation ---- */
   /* One line on the accent's tint (D521; it was a two-line bordered card): a spinner, what
-     runs, how it stands. While something runs it stays in view above the message box however
-     far up the conversation is scrolled; finished, it stays with its turn (D504) with Dismiss. */
+     runs, how it stands. While something runs it sits in its own place above the message box,
+     outside the conversation (D525; sticky inside it, the text scrolled under it); finished,
+     it stays with its turn (D504) with Dismiss. */
+  .agent-bgchip-dock {
+    flex: none;
+    box-sizing: border-box;
+    width: calc(100% - 24px);
+    max-width: var(--agent-column);
+    margin: 0 auto var(--space-2);
+  }
+  .agent-bgchip-dock > .agent-bgchip-row {
+    margin: 0;
+  }
   .agent-bgchip-row {
     display: flex;
     align-items: center;
     gap: var(--space-1);
     max-width: 100%;
     margin: var(--space-3) 0;
-  }
-  .agent-bgchip-row:has(.agent-bgchip.is-running) {
-    position: sticky;
-    bottom: var(--space-2);
-    z-index: 1;
   }
   .agent-bgchip-dismiss {
     flex: none;

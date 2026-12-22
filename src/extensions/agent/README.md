@@ -1124,8 +1124,10 @@ chat's files" under "No folder".
   `tests/scripts/acp-foreign-changes-m7-117.jsonc`.
 - Its own background commands (`acpBackground.ts`, D524): a step with a command and
   `run_in_background` (`core/acp/backgroundCommands.ts`) is a row among the chat's background
-  tasks, without Stop; it shows what the agent read of it and ends when the agent says so,
-  goes on by itself, or stops.
+  tasks. An agent that reports its tasks itself (D525: Claude Code's adapter, asked through
+  `ASYNC_TASKS_META`) says when each starts and ends, and stops one on Stop
+  (`client.stopAsyncTask`). Without reports a row has no Stop, shows what the agent read of it
+  and ends when the agent says so, goes on by itself, or stops.
 - Subagents (`acpSubagents.ts`, D498): a step that launches one (`core/acp/subagents.ts`
   `subagentLaunch`) starts a run in `subagentRuns`; updates marked with that step
   (`parentCallOf`, `childSteps` in `acp.ts`) go to the run, not the chat; a subagent's plan is

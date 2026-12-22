@@ -897,19 +897,26 @@ export class ChatDetails implements Disposable {
             : b.serving
               ? icon("server")
               : h("span", { class: "agent-spinner" });
-      const stop = h(
-        "button",
-        {
-          class: "icon-button agent-details-stop",
-          type: "button",
-          "data-action": "run",
-          "data-command": b.kind === "subagent" ? "agent.stopSubagents" : "agent.killProcess",
-          "data-id": b.id,
-          "aria-label": `Stop ${b.label}`,
-        },
-        icon("square"),
-      );
-      setTooltip(stop, "Stop", b.kind === "subagent" ? "agent.stopSubagents" : "agent.killProcess");
+      const stop = b.noStop
+        ? null
+        : h(
+            "button",
+            {
+              class: "icon-button agent-details-stop",
+              type: "button",
+              "data-action": "run",
+              "data-command": b.kind === "subagent" ? "agent.stopSubagents" : "agent.killProcess",
+              "data-id": b.id,
+              "aria-label": `Stop ${b.label}`,
+            },
+            icon("square"),
+          );
+      if (stop)
+        setTooltip(
+          stop,
+          "Stop",
+          b.kind === "subagent" ? "agent.stopSubagents" : "agent.killProcess",
+        );
       // A follow-up to a subagent while it works (D245).
       const message =
         b.kind === "subagent"

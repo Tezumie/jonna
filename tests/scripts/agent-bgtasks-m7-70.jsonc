@@ -54,17 +54,17 @@
     // The chip under the conversation: what they are, how they stand.
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".agent-column .agent-bgchip .agent-bgchip-title", "html": 300 },
+      "input": { "selector": ".agent-view .agent-bgchip .agent-bgchip-title", "html": 300 },
       "expect": [{ "html": { "$contains": "2 background tasks" } }],
       "timeoutMs": 5000,
       "print": true
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".agent-column .agent-bgchip .agent-bgchip-detail", "html": 300 },
+      "input": { "selector": ".agent-view .agent-bgchip .agent-bgchip-detail", "html": 300 },
       "expect": [{ "html": { "$contains": "2 running" } }]
     },
-    { "run": "dev.click", "input": { "selector": ".agent-column .agent-bgchip" } },
+    { "run": "dev.click", "input": { "selector": ".agent-view .agent-bgchip" } },
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-bgtasks .agent-bgtasks-section-title", "html": 200 },
@@ -211,7 +211,7 @@
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".agent-column .agent-bgchip .agent-bgchip-detail", "html": 300 },
+      "input": { "selector": ".agent-view .agent-bgchip .agent-bgchip-detail", "html": 300 },
       "expect": [{ "html": { "$contains": "2 stopped" } }],
       "timeoutMs": 5000
     },

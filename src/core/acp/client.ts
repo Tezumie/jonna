@@ -2,7 +2,9 @@
 // the IDE is the client, an external agent (Claude Code, Gemini CLI, Codex…) runs as a subprocess.
 // The host supplies what the agent may ask for: permission prompts, file reads/writes (the IDE's
 // changeset) and terminals. DOM-free; tested with an in-memory agent.
+
 import { RpcConnection, type Transport } from "../lsp/jsonrpc";
+import { ASYNC_TASK_STOP, ASYNC_TASKS_META } from "./backgroundCommands";
 import { type AgentTurnUsage, type ModelTurnUsage, promptModelUsage, promptUsage } from "./display";
 import { type AcpModes, parseModes } from "./modes";
 
@@ -281,7 +283,12 @@ export class AcpClient {
       "initialize",
       {
         protocolVersion: ACP_PROTOCOL_VERSION,
-        clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: true },
+        clientCapabilities: {
+          fs: { readTextFile: true, writeTextFile: true },
+          terminal: true,
+          // An agent that reports its own background tasks does to a client that says so (D525).
+          _meta: ASYNC_TASKS_META,
+        },
         clientInfo: { name: clientName, version: "1" },
       },
       { timeoutMs },
@@ -299,6 +306,23 @@ export class AcpClient {
   async quotaStatus(): Promise<unknown> {
     if (!this.reportsQuota) return null;
     return this.connection.request("quota/status", {}, { timeoutMs: 20000 });
+  }
+
+  /**
+   * Stops one background task the agent reported (D525). False when the agent says it didn't,
+   * or doesn't know the request.
+   */
+  async stopAsyncTask(sessionId: string, asyncTaskId: string): Promise<boolean> {
+    try {
+      const r = await this.connection.request<{ stopped?: boolean }>(
+        ASYNC_TASK_STOP,
+        { sessionId, asyncTaskId },
+        { timeoutMs: 20000 },
+      );
+      return r?.stopped === true;
+    } catch {
+      return false;
+    }
   }
 
   authenticate(methodId: string): Promise<unknown> {

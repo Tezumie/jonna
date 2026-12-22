@@ -7,6 +7,7 @@
 // inside it); each turn's usage goes to the usage log; files it wrote itself are found after the
 // turn and put under review; Codex's Guardian reviews fold into the step they reviewed.
 
+import { asyncTaskUpdate } from "../../core/acp/backgroundCommands";
 import {
   AcpClient,
   type AcpCommand,
@@ -219,7 +220,11 @@ export class AcpBackend {
   ) {
     this.reviews = new AgentReviews(() => session.items, this.tools);
     this.subagents = new AgentSubagents(session.id, config.name);
-    this.background = new AgentBackgroundCommands(session.id, config.name);
+    this.background = new AgentBackgroundCommands(session.id, config.name, (task) =>
+      this.client && this.acpSession
+        ? this.client.stopAsyncTask(this.acpSession, task)
+        : Promise.resolve(false),
+    );
   }
 
   /** The subagent that the step `parent` launched (D498). */
@@ -693,6 +698,12 @@ export class AcpBackend {
     }
     if (u.sessionUpdate === "usage_update") {
       this.onUsage(u);
+      return;
+    }
+    // A background task of its own that it reports (D525).
+    const task = asyncTaskUpdate(u);
+    if (task) {
+      this.background.reported(task);
       return;
     }
     // The agent named its session: the chat takes the name while it has none of its own.

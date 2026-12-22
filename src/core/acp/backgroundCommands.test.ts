@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  asyncTaskUpdate,
   backgroundCommand,
   backgroundEnd,
   backgroundId,
@@ -56,4 +57,52 @@ test("what it printed", () => {
     "tick 1\ntick 2\nwarn",
   );
   assert.equal(backgroundOutput("no tags here"), "");
+});
+
+test("a task the agent reports itself", () => {
+  assert.deepEqual(
+    asyncTaskUpdate({
+      sessionUpdate: "async_task_spawned",
+      asyncTaskId: "b7",
+      taskType: "shell",
+      description: "sleep 20",
+      canStop: true,
+      toolCallId: "t1",
+    }),
+    {
+      kind: "spawned",
+      id: "b7",
+      toolCallId: "t1",
+      taskType: "shell",
+      description: "sleep 20",
+      canStop: true,
+    },
+  );
+  assert.deepEqual(
+    asyncTaskUpdate({
+      sessionUpdate: "async_task_state_update",
+      asyncTaskId: "b7",
+      state: "completed",
+      summary: "ok",
+    }),
+    { kind: "state", id: "b7", end: "done", summary: "ok" },
+  );
+  assert.equal(
+    asyncTaskUpdate({
+      sessionUpdate: "async_task_state_update",
+      asyncTaskId: "b7",
+      state: "running",
+    })?.end,
+    null,
+  );
+  assert.equal(
+    asyncTaskUpdate({
+      sessionUpdate: "async_task_state_update",
+      asyncTaskId: "b7",
+      state: "stopped",
+    })?.end,
+    "stopped",
+  );
+  assert.equal(asyncTaskUpdate({ sessionUpdate: "async_task_progress" }), null);
+  assert.equal(asyncTaskUpdate({ sessionUpdate: "plan", asyncTaskId: "b7" }), null);
 });

@@ -41,13 +41,13 @@
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".agent-column .agent-bgchip", "html": 800 },
+      "input": { "selector": ".agent-view .agent-bgchip", "html": 800 },
       "expect": [{ "html": { "$contains": "1 server running" } }],
       "timeoutMs": 5000
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".agent-column .agent-bgchip .agent-spinner" },
+      "input": { "selector": ".agent-view .agent-bgchip .agent-spinner" },
       "expect": { "$length": 0 }
     },
     { "run": "agent.showBackgroundTasks", "input": {} },

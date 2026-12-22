@@ -305,6 +305,70 @@
       "timeoutMs": 5000
     },
 
+    // ---- D525: an agent that reports its tasks itself: each ends by its own report, and Stop
+    // asks the agent ----
+    { "run": "agent.clearBackgroundTasks" },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do a parity reported start", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK reported started." } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "running": [
+          {
+            "kind": "command",
+            "id": { "$exists": true },
+            "title": "node long.js",
+            "canStop": { "$exists": false }
+          },
+          { "kind": "command", "title": "node short.js", "canStop": { "$exists": false } }
+        ]
+      },
+      "timeoutMs": 5000,
+      "save": "reported"
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "running": { "$length": 2 } }
+    },
+    // The short one ends alone, though both run and the agent wrote between turns.
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do a parity reported end", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK reported ended" } },
+      "timeoutMs": 20000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "running": [{ "title": "node long.js" }],
+        "finished": [{ "title": "node short.js", "status": "done" }]
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "running": { "$length": 1 } }
+    },
+    // Stop on the other: the agent is asked, and it is over.
+    {
+      "run": "agent.stopBackgroundTask",
+      "input": { "id": "${reported.running.0.id}" },
+      "expect": { "stopped": true },
+      "timeoutMs": 10000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "running": { "$length": 0 },
+        "finished": { "$length": 2 }
+      },
+      "timeoutMs": 5000
+    },
+
     // ---- A step's picture shows in the chat; its line and raw output are kept ----
     {
       "run": "agent.send",

@@ -117,6 +117,7 @@ unless noted.
 | · A development build and a test run keep their web view apart from the installed app's | D522 |
 | · A copy button shows a check, not a notification | D523 |
 | · An external agent's own background commands are listed | D524 |
+| · An agent's background tasks by its own reports, with Stop; the running pill above the message box | D525 |
 
 ## Seeded from PLAN §19
 
@@ -18940,3 +18941,40 @@ through the IDE's terminals were listed (D476).
 listed running without Stop, reads it by id, it is done), `acp-m7-6`, `acp-tools-m7-6`,
 `agent-bgtasks-m7-70`, `agent-bgtasks-m7-71`, `agent-m7-2-processes`. Not tried against Claude
 Code itself here.
+
+## D525 — An agent's background tasks by its own reports, with Stop; the running pill above the message box
+
+**Why.** The owner, trying D524 with Claude Code: a 20-second command beside a 10-minute one
+stayed "running" after it ended ("is this expected? fixable?"), Stop did nothing ("stop
+buttons for tasks need be in the bg tasks panel too"), and the running pill, sticky inside the
+conversation, had the text scroll under it ("should they be fixed to bottom instead?").
+
+**Found.** Claude Code's ACP adapter reports its background work itself to a client that says
+it takes the reports: `clientCapabilities._meta.jetbrains.air = { version: 1, capabilities:
+["asyncTasks"] }`. It then sends `async_task_spawned` (id, type, description, `canStop`, the
+launching step), `async_task_progress` and `async_task_state_update` (completed, failed,
+stopped, a summary), and stops one task on the request `_session/async_task/stop`
+(`{ sessionId, asyncTaskId }` → `{ stopped }`). Read from the adapter's code (0.119.2); it is
+an extension of that adapter, not part of ACP.
+
+**Decided.**
+
+- The client declares it (core/acp/client.ts), and `asyncTaskUpdate` reads the three updates.
+  A reported task joins the row its launching step started (by that step's id, or the id in
+  its answer), or starts a row of its own. It ends by the agent's report, so one of several
+  ends alone. The agent working by itself ("turn") is a task in its reports too: not listed.
+- An agent that reports is no longer guessed about (D524's "it went on by itself").
+- **Stop** is on a row once the agent reports it as stoppable, in the Background tasks view
+  and the details panel: `agent.stopBackgroundTask` / `agent.killProcess` send the request.
+  A row no report covers has no Stop in either place (the details panel showed one that did
+  nothing).
+- Live output still isn't read: it is a file of the agent's outside the workspace. The row
+  shows the report's summary and what the agent read.
+- **The pill** sits in its own place between the conversation and the message box while
+  something runs (`.agent-bgchip-dock`), not sticky inside the conversation; finished, it
+  goes back to its turn (D504).
+
+**Checked.** Unit tests for the reports; `acp-parity-d489` with a mock that reports (two at
+once, one ends by its report while the other runs, Stop asks the agent and ends the other;
+the old step-only case still passes). A screenshot of the pill above the message box with the
+conversation scrolled up. Not tried against Claude Code itself here.

@@ -58,3 +58,63 @@ export function backgroundOutput(output: string): string {
     .filter(Boolean);
   return parts.join("\n");
 }
+
+/**
+ * A background task the agent itself reports (D525): Claude Code's adapter sends
+ * `async_task_spawned`, `async_task_progress` and `async_task_state_update` to a client that
+ * says it takes them (`ASYNC_TASKS_META`), and stops one on `ASYNC_TASK_STOP`.
+ */
+export const ASYNC_TASKS_META = {
+  jetbrains: { air: { version: 1, capabilities: ["asyncTasks"] } },
+} as const;
+export const ASYNC_TASK_STOP = "_session/async_task/stop";
+
+export interface AsyncTaskUpdate {
+  kind: "spawned" | "progress" | "state";
+  id: string;
+  /** The step that started it, when the agent names it. */
+  toolCallId?: string;
+  /** "shell", "monitor", "workflow", "task", or "turn" (the agent working by itself). */
+  taskType?: string;
+  description?: string;
+  canStop?: boolean;
+  /** `state` only: how it ended, or null while it runs. */
+  end?: BackgroundEnd | null;
+  summary?: string;
+}
+
+/** Reads one of the three updates; null for every other update. */
+export function asyncTaskUpdate(update: unknown): AsyncTaskUpdate | null {
+  const u = record(update);
+  if (!u) return null;
+  const kind =
+    u.sessionUpdate === "async_task_spawned"
+      ? "spawned"
+      : u.sessionUpdate === "async_task_progress"
+        ? "progress"
+        : u.sessionUpdate === "async_task_state_update"
+          ? "state"
+          : null;
+  const id = text(u.asyncTaskId);
+  if (!kind || !id) return null;
+  const state = text(u.state);
+  return {
+    kind,
+    id,
+    ...(text(u.toolCallId) && { toolCallId: text(u.toolCallId) }),
+    ...(text(u.taskType) && { taskType: text(u.taskType) }),
+    ...(text(u.description) && { description: text(u.description) }),
+    ...(typeof u.canStop === "boolean" && { canStop: u.canStop }),
+    ...(kind === "state" && {
+      end:
+        state === "completed"
+          ? "done"
+          : state === "failed"
+            ? "failed"
+            : state === "stopped"
+              ? "stopped"
+              : null,
+    }),
+    ...(text(u.summary) && { summary: text(u.summary) }),
+  };
+}

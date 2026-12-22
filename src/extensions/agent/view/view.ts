@@ -160,6 +160,11 @@ export class AgentView implements DockView, FindableView {
   private readonly cache = new Map<string, { el: HTMLElement; sig: string; at?: number }>();
   private readonly itemHost: ItemHost;
   private readonly bgChip: BackgroundChip;
+  /**
+   * Where the chip sits while something runs (D525): fixed above the message box, outside the
+   * conversation, so nothing scrolls under it.
+   */
+  private readonly bgDock = h("div", { class: "agent-bgchip-dock", hidden: true });
   /** The saved transcript, if any, has been read: an empty chat is a new one (D508). */
   private loaded = false;
   private travelTimer: ReturnType<typeof setTimeout> | undefined;
@@ -480,6 +485,7 @@ export class AgentView implements DockView, FindableView {
         this.log,
         this.jump,
         loop.element,
+        this.bgDock,
         // Above the prompt, where a chat's other notices and questions are (D473; it was at
         // the top of the chat).
         elsewhere,
@@ -874,6 +880,10 @@ export class AgentView implements DockView, FindableView {
     }
     // Background tasks' chip (D504): at the conversation's end while something runs; once all
     // is finished it stays where the conversation ended then, above the next message sent.
+    const chipDocked = this.bgChip.visible && this.bgChip.running;
+    if (chipDocked && this.bgChip.element.parentElement !== this.bgDock)
+      this.bgDock.append(this.bgChip.element);
+    this.bgDock.hidden = !chipDocked;
     if (!this.bgChip.visible || this.bgChip.running) this.chipAfter = undefined;
     else this.chipAfter ??= items[items.length - 1]?.id;
     let chipAt = this.chipAfter ? items.findIndex((i) => i.id === this.chipAfter) : -1;
@@ -995,7 +1005,7 @@ export class AgentView implements DockView, FindableView {
     // The latest turn's wrap-up box (D301): its recap, question and buttons, after the plan.
     const wrapUp = this.wrapUpCard(items, running);
     if (wrapUp) nodes.push(wrapUp);
-    if (this.bgChip.visible && chipAt !== -2) nodes.push(this.bgChip.element);
+    if (this.bgChip.visible && !chipDocked && chipAt !== -2) nodes.push(this.bgChip.element);
     // The Chapters button beside the tabs comes and goes with the first chapter.
     const chapters = chaptersWith(items, this.session.pins).length > 0;
     if (chapters !== this.hasChapters) {

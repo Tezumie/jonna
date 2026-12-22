@@ -44,7 +44,7 @@
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".agent-column .agent-bgchip .agent-bgchip-detail", "html": 300 },
+      "input": { "selector": ".agent-view .agent-bgchip .agent-bgchip-detail", "html": 300 },
       "expect": [{ "html": { "$contains": "2 completed, 1 failed" } }],
       "timeoutMs": 5000
     },
@@ -91,7 +91,7 @@
     },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".agent-column .agent-bgchip" },
+      "input": { "selector": ".agent-view .agent-bgchip" },
       "expect": { "$length": 0 },
       "timeoutMs": 5000
     },

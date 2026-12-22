@@ -108,6 +108,8 @@ const stdioOnly = process.env.MOCK_ACP_STDIO_MCP === "1";
 const slowSettings = process.argv.includes("--slow-settings");
 /** D489: commands of its own named like the IDE's, and session modes. */
 const parity = process.argv.includes("--parity");
+// Whether the client said it takes the agent's own reports of its background tasks (D525).
+let asyncTasksAsked = false;
 let mode = "default";
 const modes = () => ({
   currentModeId: mode,
@@ -434,6 +436,62 @@ async function prompt(id, { sessionId, prompt: blocks }) {
         ],
       });
       say("MOCK background read.");
+      return done();
+    }
+    // D525: an agent that reports its background tasks itself, as Claude Code's adapter does
+    // to a client that says it takes the reports: two at once, one ends, the other is stopped
+    // by the client's request.
+    if (said("parity reported start")) {
+      for (const [call, task, command] of [
+        ["rp1", "task-long", "node long.js"],
+        ["rp2", "task-short", "node short.js"],
+      ]) {
+        update(sessionId, {
+          sessionUpdate: "tool_call",
+          toolCallId: call,
+          title: command,
+          kind: "execute",
+          status: "completed",
+          rawInput: { command, run_in_background: true },
+          content: [
+            {
+              type: "content",
+              content: { type: "text", text: `Command running in background with ID: ${task}.` },
+            },
+          ],
+        });
+        update(sessionId, {
+          sessionUpdate: "async_task_spawned",
+          asyncTaskId: task,
+          name: "Background task",
+          taskType: "shell",
+          description: command,
+          showInTranscript: false,
+          canStop: true,
+          toolCallId: call,
+        });
+      }
+      // The agent working by itself is a task in its reports too: not a command.
+      update(sessionId, {
+        sessionUpdate: "async_task_spawned",
+        asyncTaskId: "autonomous-turn-1",
+        name: "Agent is working",
+        taskType: "turn",
+        description: "A background command finished.",
+        showInTranscript: false,
+        canStop: true,
+      });
+      say(`MOCK reported started${asyncTasksAsked ? "" : " (the client didn't ask for reports)"}.`);
+      return done();
+    }
+    if (said("parity reported end")) {
+      update(sessionId, {
+        sessionUpdate: "async_task_state_update",
+        asyncTaskId: "task-short",
+        state: "completed",
+        summary: "SHORT-TASK-SUMMARY exit code 0",
+      });
+      say("MOCK reported ended.");
       return done();
     }
     if (said("parity picture")) {
@@ -958,6 +1016,11 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
   if (msg.method === "initialize")
+    asyncTasksAsked =
+      msg.params?.clientCapabilities?._meta?.jetbrains?.air?.capabilities?.includes(
+        "asyncTasks",
+      ) === true;
+  if (msg.method === "initialize")
     return send({
       id: msg.id,
       result: {
@@ -1048,6 +1111,17 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (msg.method === "session/prompt") return void prompt(msg.id, msg.params);
   if (msg.method === "session/cancel") return;
+  // D525: the client stops one reported task.
+  if (msg.method === "_session/async_task/stop") {
+    const stopped = msg.params?.asyncTaskId === "task-long";
+    if (stopped)
+      update(msg.params.sessionId, {
+        sessionUpdate: "async_task_state_update",
+        asyncTaskId: "task-long",
+        state: "stopped",
+      });
+    return void send({ id: msg.id, result: { stopped } });
+  }
   if (msg.id !== undefined)
     send({ id: msg.id, error: { code: -32601, message: `unknown ${msg.method}` } });
 });
