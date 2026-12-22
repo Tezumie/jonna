@@ -386,6 +386,18 @@
   .ai-prompt .ai-link {
     align-self: flex-start;
   }
+  /* In an empty chat (D533): on the chat's own background with a border only, and apart from
+     the message box below, which is rounder. A filled card right above it read as a second,
+     mismatched box. */
+  .agent-empty.ai-prompt .ai-start {
+    background: transparent;
+  }
+  .agent-empty.ai-prompt .ai-start:hover {
+    background: var(--bg-hover);
+  }
+  .agent-empty.ai-prompt {
+    margin-bottom: var(--space-7);
+  }
 
   /* Badges (D167): a letter or two in the provider's or agent's color, not a logo. A status dot
      sits on the corner in rows. */

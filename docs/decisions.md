@@ -125,6 +125,7 @@ unless noted.
 | · Auto is the default; Auto changes the IDE without asking | D530 |
 | · Read aloud shows its loading line while it waits for the next piece | D531 |
 | · A chat's code blocks get their colors on the page; the dark theme's terminal colors are its syntax colors | D532 |
+| · An empty chat's setup cards: a border only, apart from the message box | D533 |
 
 ## Seeded from PLAN §19
 
@@ -19140,3 +19141,15 @@ colors "don't seem as bright".
   own terminal colors, as before.
 
 **Checked.** `code-colors-d510`, and a terminal screenshot shown to the owner.
+
+## D533 — An empty chat's setup cards: a border only, apart from the message box
+
+**Why.** The owner, on a chat with no model: the two cards (Set up AI models, Start free with
+OpenCode) should take the chat's background with just a border, and sit further from the
+message box, whose corners are rounder ("kinda weird").
+
+**Decided.** In an empty chat the cards are transparent with their border (hover still
+tints), and the group keeps `--space-7` under it before the box. The same cards elsewhere
+are unchanged.
+
+**Checked.** A screenshot in the agent layout, shown to the owner.
