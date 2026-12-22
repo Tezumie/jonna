@@ -191,7 +191,10 @@
     },
     { "state": "ide://agent/agents", "expect": { "$not": { "$contains": "tester" } } },
     // Its switch: off, not run.
-    { "run": "dev.click", "input": { "selector": ".ae-page .ae-subagents [data-key='on:tester']" } },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".ae-page .ae-subagents [data-key='on:tester']" }
+    },
     {
       "state": "ide://agent/subagents",
       "expect": { "delegable": { "$not": { "$contains": "tester" } } },
@@ -206,7 +209,10 @@
     { "run": "agent.editAgent", "input": { "name": "agent" } },
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".ae-page .ae-subagents [data-subagent='reviewer'] .ag-badge", "html": 200 },
+      "input": {
+        "selector": ".ae-page .ae-subagents [data-subagent='reviewer'] .ag-badge",
+        "html": 200
+      },
       "expect": { "$contains": "Project" },
       "timeoutMs": 5000
     },
