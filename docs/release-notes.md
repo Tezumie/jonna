@@ -3,14 +3,14 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
-## Next
+## 0.1.35
 
 - **Customize is reorganized.** A navigation on the left, as Settings has, groups everything
   by what it is for: models, agents, what the agent knows, what it can do, what it may do. An
   overview says what needs you, and the search finds a rule, a server or a skill by name.
 - New pages: **Permissions** (how much the agent asks, the exceptions and the protections in
   one place), **Memory** (the notes it keeps) and **Hooks**.
-- **Which model does what** is one table under the providers: the chat's model, the backup,
+- **Which model does what** is one table on the Models page: the chat's model, the backup,
   and each AI feature.
 - **Agents** are a list: one row each, with its model and switch. A new install starts with
   the main agent alone; Plato and Gabby are there, switched off, to turn on or copy from.
