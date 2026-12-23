@@ -183,6 +183,15 @@ export class ChatsView implements ViewInstance {
       ),
     );
     this.store.add(on(this.search, "input", () => this.renderSoon()));
+    // The list's top edge fades once it is scrolled under the rows above (D543).
+    this.store.add(
+      on(
+        this.body,
+        "scroll",
+        () => this.body.classList.toggle("is-scrolled", this.body.scrollTop > 0),
+        { passive: true },
+      ),
+    );
     this.store.add({ dispose: () => cancelAnimationFrame(this.frame) });
     this.store.add(
       on(this.search, "keydown", (e) => {

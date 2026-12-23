@@ -5363,3 +5363,10 @@ In an installed release with a newer version out:
 1. Click the microphone and speak at a normal level: bars rise from the first word and reach
    most of the height on the loud syllables, on a quiet microphone too.
 2. Stay silent: the line is dots. Speak again: bars return.
+
+## D543 — The Chats list's fades and faces
+
+1. A chat with a long title: it fades out at the right edge, no dots.
+2. Scroll the list: its top rows fade under Customize; at the top there is no fade.
+3. Rows show no face; hover one and its face rises in while the title slides right. The open
+   chat's face stays. Tab to a row with the keyboard: its face shows.

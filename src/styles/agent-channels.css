@@ -24,6 +24,10 @@
     overflow-y: auto;
     padding: 0 var(--space-3) var(--space-2);
   }
+  /* Scrolled: rows fade out under the fixed rows above, where they were cut off (D543). */
+  .ch-body.is-scrolled {
+    mask-image: linear-gradient(to bottom, transparent, black var(--space-5));
+  }
   .ch-section {
     margin-top: var(--space-3);
   }
@@ -153,11 +157,41 @@
   .ch-row.is-current .ch-row-lead .icon {
     color: var(--fg-muted);
   }
+  /* A chat's face stays out of the list until its row is hovered, focused or the open chat
+     (D543): it rises into place and the title moves over for it. The negative margin takes
+     back the row's gap while it is away. */
+  .ch-recent .ch-row-lead {
+    max-width: 0;
+    margin-right: calc(-1 * var(--space-2));
+    opacity: 0;
+    transform: translateY(70%) scale(0.6);
+    transition:
+      max-width var(--motion-slow) var(--ease-standard),
+      margin-right var(--motion-slow) var(--ease-standard),
+      opacity var(--motion-base) var(--ease-standard),
+      transform var(--motion-deliberate) var(--ease-spring);
+  }
+  .ch-recent:hover .ch-row-lead,
+  .ch-recent:focus-visible .ch-row-lead,
+  .ch-recent.is-current .ch-row-lead {
+    max-width: calc(var(--size-icon-md) * 4);
+    margin-right: 0;
+    opacity: 1;
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ch-recent .ch-row-lead {
+      transition: none;
+    }
+  }
+  /* A long title fades out at the row's edge instead of ending in dots (D543). The label
+     takes the row's free width, so a short title never reaches the fade. */
   .ch-row-label {
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
+    mask-image: linear-gradient(to right, black calc(100% - var(--space-6)), transparent);
   }
   .ch-row-detail {
     flex: 1 1 auto;

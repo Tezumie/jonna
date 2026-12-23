@@ -135,6 +135,7 @@ unless noted.
 | · A file an agent opens goes beside its chat, not over it | D540 |
 | · The context card's row for an external agent's own part is "System and tools" | D541 |
 | · The dictation bars follow a quiet microphone | D542 |
+| · The Chats list: titles fade, the top edge fades when scrolled, faces show on hover | D543 |
 
 ## Seeded from PLAN §19
 
@@ -19383,3 +19384,20 @@ starts, for systems that start it suspended.
 
 **Checked.** A unit test for the bar math. Not checked with a real microphone here: the
 owner's dictation is the test.
+
+## D543 — The Chats list: titles fade, the top edge fades when scrolled, faces show on hover
+
+**Why.** The owner's three asks for the Chats list, to try: a long title fading out at the
+edge instead of ending in dots; the list fading under New chat / Usage / Customize once it is
+scrolled, where rows were cut off; and the agents' faces hidden until a row is hovered or is
+the open chat, rising in while the title moves over.
+
+**Decided.** All in `agent-channels.css`. `.ch-row-label` takes the row's free width and is
+masked at its right edge (a short title never reaches the fade). `.ch-body` gets `is-scrolled`
+from a scroll listener and a mask at its top. A chat row's face (`.ch-recent .ch-row-lead`) is
+collapsed and transparent, and on hover, keyboard focus or `is-current` it grows to its width
+and rises with the spring ease; no motion under reduced motion. The rows of actions (New
+chat…) and of channels keep their icons.
+
+**Checked.** Screenshots of a full list at rest and scrolled. The hover motion can't be
+triggered by a script (a scripted hover doesn't set `:hover`): the owner's to judge.
