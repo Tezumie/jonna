@@ -131,6 +131,7 @@ unless noted.
 | · An external agent is told who it can hand the chat to, and to close what it opened | D536 |
 | · An agent does a task for a chat and returns its result; subagents on external agents | D537 |
 | · An asked agent's chat stays out of the Chats list and works in the asking chat's folder | D538 |
+| · An asked agent's run opens its chat from Background tasks | D539 |
 
 ## Seeded from PLAN §19
 
@@ -19316,3 +19317,18 @@ one image.
 **Checked.** `ask-agent-d537` and `agents-manage-d534` still pass, and a screenshot shows the
 Chats list without the asked agent's chat. The shared folder wasn't checked by a script: the
 tests run with a folder open.
+
+## D539 — An asked agent's run opens its chat from Background tasks
+
+**Why.** Since D538 the asked agent's chat is out of the Chats list, so the run in Background
+tasks is the only way to it, and that showed its conversation but not the chat itself (to
+answer it, or to carry on with the agent). The owner asked for the button.
+
+**Decided.** A run that is one of the user's agents in a chat of its own carries that chat's
+id (`SubagentRun.chat`, `BackgroundTask.chat`, and `chat` in `ide://agent/background`). Its
+row has an "Open its chat" button and its menu the same item (`taskActions` gives "chat");
+both run `agent.openThread`, so it opens where a thread does. The IDE's own subagents have no
+chat and no button.
+
+**Checked.** `ask-agent-d537` clicks the button and the agent's chat is the one shown; the
+background-task scripts still pass; a unit test covers the menu's order.

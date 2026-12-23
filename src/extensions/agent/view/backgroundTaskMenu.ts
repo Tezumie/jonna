@@ -18,7 +18,8 @@ export function backgroundTaskMenu(
   const items: MenuItem[] = [];
   for (const action of taskActions(task, finishedCount)) {
     // The actions that change something come after a line.
-    const changes = action !== "open" && action !== "output" && action !== "copy";
+    const changes =
+      action !== "open" && action !== "chat" && action !== "output" && action !== "copy";
     const separatorBefore = changes && !grouped && items.length > 0;
     if (changes) grouped = true;
     const base = separatorBefore ? { separatorBefore } : {};
@@ -29,6 +30,14 @@ export function backgroundTaskMenu(
           label: "Open transcript",
           icon: "messages-square",
           run: () => run("agent.showBackgroundTasks", { session, task: id }),
+        });
+        break;
+      case "chat":
+        items.push({
+          ...base,
+          label: "Open its chat",
+          icon: "message-square",
+          run: () => run("agent.openThread", { session: task.chat }),
         });
         break;
       case "output":

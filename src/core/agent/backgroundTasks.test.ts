@@ -164,6 +164,14 @@ test("a row's menu: Stop, Mark as ended or Dismiss, never none of them", () => {
     ),
     ["open", "end"],
   );
+  // One of the user's agents working in a chat of its own: that chat opens too.
+  assert.deepEqual(
+    taskActions(
+      { ...base, kind: "subagent", status: "running", canStop: true, transcript: true, chat: "s9" },
+      0,
+    ),
+    ["open", "chat", "stop"],
+  );
   assert.deepEqual(
     taskActions({ ...base, kind: "command", status: "failed", canStop: false, endedAt: 2 }, 1),
     ["output", "copy", "dismiss", "clear"],

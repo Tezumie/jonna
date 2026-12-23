@@ -21,6 +21,8 @@ export interface BackgroundTask {
   endedAt: number | null;
   /** A subagent's own tool calls: how many, how many failed. */
   steps?: { total: number; failed: number };
+  /** One of the user's agents doing a task in a chat of its own (D539): that chat's id. */
+  chat?: string;
   /** Stop is offered (it runs and the IDE can stop it). */
   canStop: boolean;
   /** Its work can be shown as a transcript (subagents, helpers working in this window). */
@@ -44,7 +46,7 @@ export function stoppableTasks(tasks: readonly BackgroundTask[]): BackgroundTask
   return tasks.filter((t) => t.status === "running" && t.canStop && t.kind !== "pr");
 }
 
-export type TaskAction = "open" | "output" | "copy" | "stop" | "end" | "dismiss" | "clear";
+export type TaskAction = "open" | "chat" | "output" | "copy" | "stop" | "end" | "dismiss" | "clear";
 
 /**
  * What a row's right-click menu offers (D526), in order. A running task the IDE can stop has
@@ -55,6 +57,7 @@ export type TaskAction = "open" | "output" | "copy" | "stop" | "end" | "dismiss"
 export function taskActions(t: BackgroundTask, finishedCount: number): TaskAction[] {
   const out: TaskAction[] = [];
   if (t.transcript || t.kind === "subagent") out.push("open");
+  if (t.chat) out.push("chat");
   if (t.kind === "command" || t.kind === "monitor") out.push("output", "copy");
   if (t.status === "running") {
     if (t.canStop) out.push("stop");

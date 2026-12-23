@@ -11,7 +11,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - **Your agents work for any chat**: with "Let agents hand work to each other" on, a chat's
   agent (the built-in one, Claude Code, Codex…) can give one of your agents a task and get
   the result back, on that agent's own model. An image agent on Codex makes pictures for
-  every chat this way. The run shows in Background tasks.
+  every chat this way. The run shows in Background tasks, with a button to open the agent's
+  chat.
 - A subagent can be set to an external agent.
 - Agents close pages they opened only to do something, such as Settings.
 - Subagents in your home folder (`~/.claude/agents`) are listed in every project, and New

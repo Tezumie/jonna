@@ -81,7 +81,7 @@ uses, and asks first unless the chat is in Auto. Only you give an agent edit acc
 
 **Agents that work for every chat.** With **Let agents hand work to each other** on, the
 agent in any chat can give one of your agents a task and get the result back: the agent works
-in a chat of its own, on its own model, and the run shows under Background tasks. An agent
+in a chat of its own, on its own model, and the run shows under Background tasks, where a button on its row opens that chat. An agent
 set to Codex for images, say, then makes pictures for a chat on any other model.
 
 **New agent…** (the **+** beside Direct messages, or the Agents page) opens the agent editor, one

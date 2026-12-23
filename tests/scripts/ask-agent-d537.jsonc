@@ -53,8 +53,23 @@
       "expect": {
         "finished": [
           { "kind": "subagent", "title": "Draw one cat.", "detail": "Painter", "status": "done" }
-        ]
+        ],
+        "running": []
       },
+      "timeoutMs": 10000
+    },
+    // D539: the run's row opens the agent's own chat beside.
+    { "run": "agent.showBackgroundTasks" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask .agent-bgtask-chat" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    { "run": "dev.click", "input": { "selector": ".agent-bgtask .agent-bgtask-chat" } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "title": "Painter: Draw one cat." },
       "timeoutMs": 10000
     },
     { "wait": 800 },

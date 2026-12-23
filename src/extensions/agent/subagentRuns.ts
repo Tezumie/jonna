@@ -32,6 +32,8 @@ export interface SubagentRun {
   status: TaskStatus;
   /** Its conversation: the loop's own list while it runs (live), a capped copy once it ends. */
   items: Item[];
+  /** The chat it works in, when it is one of the user's agents doing a task (D537, D539). */
+  readonly chat?: string;
   /** False for one that can't be stopped by itself (an external agent's, D498). */
   readonly stoppable?: boolean;
   /** Stops it (at its next step; its model request is cancelled when it has its own). */

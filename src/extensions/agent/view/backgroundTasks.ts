@@ -146,6 +146,10 @@ class BackgroundTasksView implements DockView {
       case "chat":
         this.run("agent.openThread", { session: id });
         return;
+      // The chat of one of the user's agents doing a task (D539), where a thread opens.
+      case "agent-chat":
+        this.run("agent.openThread", { session: id });
+        return;
       case "clear":
         this.run("agent.clearBackgroundTasks", { session });
         return;
@@ -349,6 +353,9 @@ class BackgroundTasksView implements DockView {
       agent ? "Open its transcript" : `${t.title}${t.detail ? `\n${t.detail}` : ""}`,
     );
     const stop = t.canStop ? button("square", "Stop", "stop", t.id, "agent-bgtask-stop") : null;
+    const chat = t.chat
+      ? button("message-square", "Open its chat", "agent-chat", t.chat, "agent-bgtask-chat")
+      : null;
     const autoMerge =
       t.kind === "pr" && t.status === "running"
         ? t.autoMerge
@@ -363,6 +370,7 @@ class BackgroundTasksView implements DockView {
       title,
       h("span", { class: "agent-bgtask-time" }, taskTime(t, now)),
       autoMerge,
+      chat,
       stop,
       agent ? null : chevronButton(open, t.id),
     );

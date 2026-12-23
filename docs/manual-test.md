@@ -5342,3 +5342,10 @@ In an installed release with a newer version out:
    gains no chat for the image agent, and Background tasks shows its run.
 2. The picture is saved once, in the asking chat's folder (Open chat folder shows it); the
    asking agent doesn't copy it.
+
+## D539 — Opening an asked agent's chat
+
+1. After a chat asked one of your agents for something, open Background tasks: the run's row
+   has a chat button, and its right-click menu "Open its chat". Either shows the agent's chat
+   as a thread tab, where you can write to it.
+2. A run of one of the IDE's own subagents has no such button.

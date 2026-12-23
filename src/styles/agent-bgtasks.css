@@ -251,6 +251,7 @@
     color: var(--status-danger-fg);
   }
   .agent-bgtask-stop,
+  .agent-bgtask-chat,
   .agent-bgtask-chevron {
     flex: none;
     width: 22px;

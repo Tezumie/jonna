@@ -79,6 +79,7 @@ function tasksOf(
       steps: runSteps(run),
       canStop: run.status === "running" && run.stoppable !== false,
       transcript: true,
+      ...(run.chat && { chat: run.chat }),
     });
   for (const h of helpers.value?.list.value ?? []) {
     if (h.parent !== session) continue;
@@ -325,6 +326,7 @@ export function registerBackgroundTasks(
           startedAt: new Date(t.startedAt).toISOString(),
           ...(t.endedAt !== null && { endedAt: new Date(t.endedAt).toISOString() }),
           ...(t.steps && { steps: t.steps.total, failedSteps: t.steps.failed }),
+          ...(t.chat && { chat: t.chat }),
           ...(t.serving && { serving: true }),
           ...(t.blockedHosts && { blockedHosts: t.blockedHosts }),
           // Running without a Stop: an external agent's own (D498, D524).

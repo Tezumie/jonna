@@ -183,6 +183,7 @@ export async function runAgentTask(
       background: !!opts.background,
       startedAt: Date.now(),
       items: child.items,
+      chat: child.id,
       stop: () => {
         stopped = true;
         child.stop("the task was stopped");
