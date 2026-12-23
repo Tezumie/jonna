@@ -244,7 +244,7 @@ export const viewersExtension: BuiltinExtension<WorkbenchServices> = {
     const open = (
       viewType: string,
       path: string,
-      o: { toSide?: boolean; focus?: boolean; preview?: boolean },
+      o: { toSide?: boolean; focus?: boolean; preview?: boolean; awayFromChat?: boolean },
     ): string => {
       const existing = dock
         .tabs(viewType)
@@ -265,6 +265,9 @@ export const viewersExtension: BuiltinExtension<WorkbenchServices> = {
         placement =
           right && editorSide ? { groupId: right } : { groupId: group.id, split: "right" };
       } else if (group?.tabs.some(dock.isEditorLike)) placement = { groupId: group.id };
+      // What an agent opens doesn't cover a chat that is showing (D540).
+      if (o.awayFromChat && !o.toSide && !dock.maximizedGroupId())
+        placement = dock.awayFrom("agent") ?? placement;
       return dock.openView(viewType, { path }, placement, o.focus ?? true, {
         preview: o.preview ?? false,
       });
@@ -281,10 +284,16 @@ export const viewersExtension: BuiltinExtension<WorkbenchServices> = {
         toSide: s.boolean().describe("Open beside the current group").optional(),
         preserveFocus: s.boolean().optional(),
         preview: s.boolean().describe("Open as a preview tab").optional(),
+        awayFromChat: s
+          .boolean()
+          .describe(
+            "Don't cover a chat that is showing: another group, or a split beside it (the default for an agent)",
+          )
+          .optional(),
       }),
       effects: ["read"],
       agent: "discoverable",
-      run: ({ path, viewer, toSide, preserveFocus, preview }) => {
+      run: ({ path, viewer, toSide, preserveFocus, preview, awayFromChat }, ctx) => {
         const target = resolve(path);
         const v = viewer
           ? viewers.get(viewer)
@@ -292,6 +301,10 @@ export const viewersExtension: BuiltinExtension<WorkbenchServices> = {
         if (!v) throw new Error(`No viewer for ${path}.`);
         const tabId = open(v.viewType, target, {
           ...(toSide !== undefined && { toSide }),
+          ...((awayFromChat ??
+            (toSide === undefined && ["agent", "acp", "mcp"].includes(ctx.caller.kind))) && {
+            awayFromChat: true,
+          }),
           focus: !preserveFocus,
           ...(preview !== undefined && { preview }),
         });

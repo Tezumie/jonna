@@ -597,6 +597,12 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       );
       return done();
     }
+    // D540: a file it opens goes beside the chat, not over it.
+    if (said("parity open file")) {
+      const r = partsText(await ideCommand("editor.openFile", { path: "README.md" }));
+      say(`MOCK opened: ${r.slice(0, 200)}`);
+      return done();
+    }
     if (said("parity agents ask")) {
       const r = partsText(
         await ideCommand("agent.askAgent", { agent: "Painter", task: "Draw one cat." }),

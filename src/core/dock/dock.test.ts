@@ -16,6 +16,7 @@ import {
   moveTab,
   neighborGroup,
   normalize,
+  placeAway,
   regionGroups,
   removeGroup,
   removeTab,
@@ -185,6 +186,33 @@ test("geometry: rects, neighbors, hidden groups give space away", () => {
   const hidden = setHidden(defaultTree(), ["bottom"], true);
   assert.ok(close(layoutRects(hidden).get("main")?.h ?? 0, 1));
   assert.equal(layoutRects(hidden).has("bottom"), false);
+});
+
+test("a tab an agent opens goes beside the chat that is showing, not over it", () => {
+  const isChat = (t: TabRef) => t.viewType === "agent";
+  const chat = { ...group("main", tab("e1"), tab("c1", "agent")), activeTabId: "c1" };
+  // Alone: a split to its right.
+  assert.deepEqual(placeAway(chat, "main", isChat, editorish), { groupId: "main", split: "right" });
+  // The chat isn't the tab showing: nothing to avoid.
+  assert.equal(placeAway({ ...chat, activeTabId: "e1" }, "main", isChat, editorish), undefined);
+  // A group beside it (no editors in it) takes the tab.
+  const tasks = group("g2", tab("t1", "tasks"));
+  const two: DockNode = {
+    kind: "split",
+    direction: "row",
+    sizes: [0.5, 0.5],
+    children: [chat, tasks],
+  };
+  assert.deepEqual(placeAway(two, "main", isChat, editorish), { groupId: "g2" });
+  // A group with editors is preferred, wherever it is.
+  const editors = group("g3", tab("e2"));
+  const three: DockNode = {
+    kind: "split",
+    direction: "row",
+    sizes: [0.3, 0.4, 0.3],
+    children: [editors, chat, tasks],
+  };
+  assert.deepEqual(placeAway(three, "main", isChat, editorish), { groupId: "g3" });
 });
 
 test("placement hints resolve by id, then by region", () => {

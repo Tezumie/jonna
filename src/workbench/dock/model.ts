@@ -141,6 +141,19 @@ export abstract class DockModel implements Disposable {
     return dock.neighborGroup(this.root.peek(), groupId, side);
   }
 
+  /**
+   * Where a new editor goes so it doesn't cover a tab of `viewType` (a chat) that is showing
+   * where it would land (D540); nothing when it wouldn't cover one.
+   */
+  awayFrom(viewType: string): { groupId: string; split?: "right" } | undefined {
+    const root = this.root.peek();
+    const focused = this.focusedGroup();
+    const landing = focused?.tabs.some(this.isEditorLike)
+      ? focused
+      : dock.mainGroup(root, this.isEditorLike);
+    return dock.placeAway(root, landing?.id, (t) => t.viewType === viewType, this.isEditorLike);
+  }
+
   /** The floating window's group, when it's open. */
   floatingGroup(): GroupNode | undefined {
     return dock.floatingGroup(this.root.peek());

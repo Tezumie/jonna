@@ -66,6 +66,16 @@
       },
       "timeoutMs": 60000
     },
+    // D540: a file the agent opens doesn't cover its chat.
+    {
+      "run": "agent.send",
+      "input": { "message": "Please run parity open file", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK opened" } },
+      "timeoutMs": 60000
+    },
+    { "run": "layout.getTree", "print": true },
+    { "wait": 600 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
     // D537: it asks the agent to do a task on its own and gets the result back; the run shows
     // in this chat's background tasks, and the agent's chat is its own.
     {

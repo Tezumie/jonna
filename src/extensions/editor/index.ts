@@ -837,7 +837,14 @@ export const editorExtension: BuiltinExtension<WorkbenchServices> = {
     };
 
     /** Opens (or reveals) an editor tab for `path`. Prefers a tab in the focused group. */
-    const openEditor = (path: string, focus: boolean, preview = false, toSide = false): string => {
+    const openEditor = (
+      path: string,
+      focus: boolean,
+      preview = false,
+      toSide = false,
+      /** Opened by an agent: not over a chat that is showing (D540). */
+      awayFromChat = false,
+    ): string => {
       const existing = editorTabs(path);
       const focusedGroup = dock.focusedGroup();
       if (toSide && focusedGroup) {
@@ -879,10 +886,11 @@ export const editorExtension: BuiltinExtension<WorkbenchServices> = {
       // A maximized group takes it instead (dock.openView).
       const editorGroup =
         !maximized && focusedGroup?.tabs.some(dock.isEditorLike) ? focusedGroup.id : undefined;
+      const away = awayFromChat && !maximized ? dock.awayFrom("agent") : undefined;
       const tabId = dock.openView(
         "editor",
         { path },
-        editorGroup ? { groupId: editorGroup } : "main",
+        away ?? (editorGroup ? { groupId: editorGroup } : "main"),
         focus,
         { preview: preview && settings.peek<boolean>("workbench.editor.enablePreview") !== false },
       );
@@ -953,6 +961,9 @@ export const editorExtension: BuiltinExtension<WorkbenchServices> = {
             outsideFiles.add(pathKey(path));
             services.persistence.scheduleSave();
           }
+          // What an agent opens doesn't cover a chat that is showing (D540).
+          const awayFromChat =
+            toSide === undefined && ["agent", "acp", "mcp"].includes(ctx.caller.kind);
           // Files with a default viewer (images) open in it, like VS Code.
           const viewer = asText ? undefined : services.viewers.defaultFor(resolve(path));
           if (viewer)
@@ -961,6 +972,7 @@ export const editorExtension: BuiltinExtension<WorkbenchServices> = {
               viewer: viewer.id,
               // "Open to the side" works the same for an image as for text (D190).
               ...(toSide !== undefined && { toSide }),
+              ...(awayFromChat && { awayFromChat }),
               ...(preserveFocus !== undefined && { preserveFocus }),
               ...(preview !== undefined && { preview }),
             });
@@ -978,6 +990,7 @@ export const editorExtension: BuiltinExtension<WorkbenchServices> = {
             !preserveFocus,
             preview ?? false,
             toSide ?? false,
+            awayFromChat,
           );
           if (line) views.get(tabId)?.revealPosition(line, column ?? 1);
           return { path: doc.path.peek(), language: documentLanguage(doc), kind: doc.kind, tabId };

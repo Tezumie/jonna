@@ -14,6 +14,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   every chat this way. The run shows in Background tasks, with a button to open the agent's
   chat.
 - A subagent can be set to an external agent.
+- A file an agent opens no longer covers its chat: it goes to a window beside it, or a split
+  to the right.
 - Agents close pages they opened only to do something, such as Settings.
 - Subagents in your home folder (`~/.claude/agents`) are listed in every project, and New
   subagent works with no folder open.

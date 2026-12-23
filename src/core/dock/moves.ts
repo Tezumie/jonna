@@ -169,6 +169,36 @@ export function isVisible(node: DockNode): boolean {
 
 const EPS = 1e-6;
 
+/**
+ * Where a new tab goes so it doesn't cover what group `landing` shows (D540: a file an agent
+ * opens shouldn't hide its chat). Nothing when `landing`'s active tab isn't one `covers`
+ * matches. Else another laid-out group that isn't showing one either: one that holds editors,
+ * else the one to the right, else the one to the left; with none, a split to the right.
+ */
+export function placeAway(
+  root: DockNode,
+  landing: string | undefined,
+  covers: (tab: TabRef) => boolean,
+  isEditorLike: (tab: TabRef) => boolean,
+): { groupId: string; split?: "right" } | undefined {
+  const rects = layoutRects(root);
+  const groups = allGroups(root).filter((g) => rects.has(g.id));
+  const covered = (g: GroupNode) => {
+    const active = g.tabs.find((t) => t.id === g.activeTabId);
+    return !!active && covers(active);
+  };
+  const target = groups.find((g) => g.id === landing);
+  if (!target || !covered(target)) return undefined;
+  const free = groups.filter((g) => g.id !== target.id && !covered(g));
+  const editors = free.find((g) => g.tabs.some(isEditorLike));
+  if (editors) return { groupId: editors.id };
+  for (const side of ["right", "left"] as const) {
+    const next = neighborGroup(root, target.id, side);
+    if (next && free.some((g) => g.id === next)) return { groupId: next };
+  }
+  return { groupId: target.id, split: "right" };
+}
+
 /** The group next to `groupId` in a direction (overlapping span, nearest center), if any. */
 export function neighborGroup(root: DockNode, groupId: string, side: Side): string | undefined {
   const rects = layoutRects(root);

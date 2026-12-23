@@ -132,6 +132,7 @@ unless noted.
 | · An agent does a task for a chat and returns its result; subagents on external agents | D537 |
 | · An asked agent's chat stays out of the Chats list and works in the asking chat's folder | D538 |
 | · An asked agent's run opens its chat from Background tasks | D539 |
+| · A file an agent opens goes beside its chat, not over it | D540 |
 
 ## Seeded from PLAN §19
 
@@ -19332,3 +19333,22 @@ chat and no button.
 
 **Checked.** `ask-agent-d537` clicks the button and the agent's chat is the one shown; the
 background-task scripts still pass; a unit test covers the menu's order.
+
+## D540 — A file an agent opens goes beside its chat, not over it
+
+**Why.** In the chat-first layout the chat sits in the editor area, so a file an agent opened
+(a picture it made) became a tab over the chat, though another window (Background tasks) was
+open beside it. The owner: prefer a side window, or the right of the chat when there is no
+split; covering the chat only when nothing else makes sense.
+
+**Decided.** For `editor.openFile` and `viewer.open` called by an agent (the built-in one, an
+external agent, an MCP client) without `toSide`: when the group the tab would land in is
+showing a chat, it goes elsewhere (`placeAway` in `core/dock`, `dock.awayFrom`): a laid-out
+group with editors, else the group to the chat's right, else the one to its left, else a new
+split to the right. A tab of the file that is already open is shown where it is. Nothing
+changes when the landing group shows something else, when a group is maximized, or for what
+the user opens. `viewer.open` takes `awayFromChat` to say so either way.
+
+**Checked.** A unit test for the rule; `ask-agent-d537`: the mock external agent opens a file
+with its chat and Background tasks side by side, and the file lands in the Background tasks
+group.

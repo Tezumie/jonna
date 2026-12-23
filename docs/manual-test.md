@@ -5349,3 +5349,11 @@ In an installed release with a newer version out:
    has a chat button, and its right-click menu "Open its chat". Either shows the agent's chat
    as a thread tab, where you can write to it.
 2. A run of one of the IDE's own subagents has no such button.
+
+## D540 — Where an agent's files open
+
+1. Chat-first layout, only the chat open: ask the agent to open a file. It opens in a split to
+   the right; the chat stays.
+2. With Background tasks (or any other tab) beside the chat: the file opens there as a tab.
+3. With an editor group open: the file opens with the editors.
+4. Open a file yourself from the explorer: it opens as before.
