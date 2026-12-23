@@ -32,6 +32,9 @@
       "expect": { "$length": 2 },
       "timeoutMs": 8000
     },
+    // The dock focuses the chat on the next frame, which is late in a window that isn't in
+    // front: let it land first, or it closes the menu the click opens (D545).
+    { "wait": 2500 },
     {
       "run": "dev.click",
       "input": { "selector": "[data-session='${one.session}'] [data-action='autoCompact']" }

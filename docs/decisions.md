@@ -19443,4 +19443,5 @@ that waited.
 sweep dropped from memory after two minutes): it fails without the fix in the same way and
 passes with it. The related scripts pass but `details-per-chat-d482`, whose menu closed when
 the dock's focus request (run on the next frame) arrived late in a window that was not in
-front while the machine was in use; not traced to a change, to run again on a quiet machine.
+front while the machine was in use. With a pause before its click it passes, and the script
+has that pause now.
