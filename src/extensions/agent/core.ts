@@ -20,6 +20,7 @@ import { registerAgentConfig } from "./agentConfig";
 import { registerAgentEditor } from "./agentEditorCommands";
 import { agentHost } from "./agentHost";
 import { registerAgentManage } from "./agentManage";
+import { registerAgentRuns } from "./agentRuns";
 import { registerAiFeatures } from "./aiFeatures";
 import { approveRules } from "./approveDecisions";
 import {
@@ -391,6 +392,7 @@ export function activateAgentCore(
     // D230: the agent editor tab, agent.newAgent / editAgent / duplicateAgent, ide://agent/agents.
     registerAgentEditor(sub, services, providers, subagents);
     registerAgentManage(sub, services, subagents);
+    registerAgentRuns(sub, services, sessions, subagents);
     registerInlineReview(sub, services, sessions);
     registerAgentIgnore(sub, services);
     const opened = registerOpenedTracking(sub, services);

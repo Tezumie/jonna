@@ -1028,6 +1028,22 @@ function pkgIScripted(messages, user) {
     .filter((m) => m.role === "tool")
     .map((m) => String(m.content));
   if (user.includes("pkgi widget clicked")) return { text: "PkgI got the widget's message." };
+  // D537: the built-in agent asks one of the user's agents and reads its result.
+  if (user.includes("pkgi ask painter")) {
+    if (results.length === 0)
+      return {
+        tool: { name: "ask_agent", arguments: { agent: "painter", task: "Draw one cat." } },
+      };
+    return { text: `PkgI got back: ${results[0].slice(0, 200)}` };
+  }
+  // D537: a subagent set to an external agent runs through the delegate tool.
+  if (user.includes("pkgi delegate sketcher")) {
+    if (results.length === 0)
+      return {
+        tool: { name: "delegate", arguments: { agent: "sketcher", task: "Draw one cat." } },
+      };
+    return { text: `PkgI's subagent said: ${results[0].slice(0, 200)}` };
+  }
   if (user.includes("pkgi timer")) {
     if (results.length === 0)
       return { tool: { name: "widget_guide", arguments: { modules: ["interactive"] } } };

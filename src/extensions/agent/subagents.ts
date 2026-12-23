@@ -15,7 +15,6 @@ import {
 } from "../../core/agent/builtInAgents";
 import { type AgentAccess, agentAsMode, withAccess } from "../../core/agent/chatModes";
 import { FORK_DEF, forkBudget, forkSystem, forkTranscript } from "../../core/agent/fork";
-import { MAIN_MEMBER } from "../../core/agent/groupChat";
 import { wantsIsolation } from "../../core/agent/isolatedHelpers";
 import {
   agentLabel,
@@ -48,7 +47,6 @@ import { workspaceFolderPaths } from "../../workbench/workspaceFolder";
 import { agentHost } from "./agentHost";
 import { agentModes } from "./customModes";
 import type { IsolatedHelpers } from "./isolatedHelpers";
-import { mainAgent } from "./mainAgent";
 import { activePlugins } from "./pluginContributions";
 import { projectInstructionsBlocked } from "./riskyGuard";
 import { rulesFor } from "./rules";
@@ -391,70 +389,25 @@ export class SubagentRegistry {
       out.push(delegateTool(this, defs, this.services), followUpTool(this));
     const agents = this.agents().filter((d) => subagentEnabled(this.services, d.name));
     if (this.services.settings.peek<boolean>("agent.handOff") !== false && agents.length)
-      out.push(handOffTool(agents, this.services));
+      out.push(...(this.agentTools?.(agents, speaker ?? null) ?? []));
     return out;
   }
-}
-
-/**
- * Hands the conversation to one of the user's agents (D288, as OpenBot's and Grok's teammates
- * hand work on): it joins this chat and answers right after this reply, seeing the whole
- * conversation, and can hand it back the same way. Unlike a subagent, it works in the open.
- */
-function handOffTool(agents: readonly SubagentDef[], services: WorkbenchServices): AgentTool {
-  const names = [MAIN_MEMBER, ...agents.map((d) => d.name)];
-  return {
-    spec: {
-      name: "hand_off",
-      description: `Hand the conversation to another of the user's agents: it joins this chat and answers right after your reply, seeing everything said so far, and can hand it back. Use it when another agent's job fits better (planning, a second view, the main agent building a plan), and say in your reply what you want from it. To have a task done privately with only a report back, use a subagent (delegate) instead. Agents (name, then what it does):\n- ${MAIN_MEMBER} ("${mainAgent.peek().label}"): the main agent; builds and hands work out\n${agents
-        .map(
-          (d) =>
-            `- ${d.name}${agentLabel(d) !== d.name ? ` ("${agentLabel(d)}")` : ""}: ${d.description}`,
-        )
-        .join("\n")}`,
-      parameters: {
-        type: "object",
-        properties: {
-          agent: { type: "string", enum: names, description: "Which agent answers next" },
-          reason: { type: "string", description: "What you want from it, in a few words" },
-        },
-        required: ["agent"],
-      },
-    },
-    readOnly: true,
-    verb: "Handed to",
-    target: (a) => {
-      const name = String(a.agent ?? "");
-      const def = agents.find((d) => d.name === name);
-      const who = name === MAIN_MEMBER ? mainAgent.peek().label : def ? agentLabel(def) : name;
-      return `${who}${a.reason ? `: ${String(a.reason).slice(0, 70)}` : ""}`;
-    },
-    async run(args, host) {
-      const name = typeof args.agent === "string" ? args.agent : "";
-      if (!names.includes(name))
-        return {
-          result: `Error: no agent named ${name}. Agents: ${names.join(", ")}.`,
-          isError: true,
-        };
-      try {
-        const r = (await services.dispatcher.execute(
-          "agent.inviteAgent",
-          { agent: name },
-          { kind: "agent", session: host.session },
-        )) as { answersNext?: boolean };
-        return {
-          result: r.answersNext
-            ? `${name} answers right after your reply, seeing this conversation. Finish your reply with what you want from it.`
-            : `${name} won't answer next: it's the agent answering now, or it can't take a turn here.`,
-        };
-      } catch (err) {
-        return {
-          result: `Error: ${err instanceof Error ? err.message : String(err)}`,
-          isError: true,
-        };
-      }
-    },
-  };
+  /**
+   * Set by agentRuns.ts: hand_off and ask_agent (D288, D537) for the agents given, and a
+   * subagent's run on an external agent.
+   */
+  agentTools: ((agents: readonly SubagentDef[], speaker: string | null) => AgentTool[]) | null =
+    null;
+  runExternal:
+    | ((run: {
+        def: SubagentDef;
+        task: string;
+        title: string;
+        session: string;
+        background: boolean;
+        cancelled: () => boolean;
+      }) => Promise<string>)
+    | null = null;
 }
 
 /**
@@ -642,6 +595,20 @@ function delegateTool(
       const available = host.toolNames?.() ?? [];
       const tools = subagentTools(def, available, background);
       const model = asked || (def === FORK_DEF ? null : subagentModel(services, def));
+      // On an external agent (D537): the IDE's loop can't run on one, so it works in a chat of
+      // its own and its last answer is the report.
+      if (model?.startsWith("acp/") && registry.runExternal && !fork)
+        return {
+          result: await registry.runExternal({
+            def,
+            task,
+            title: subagentTitle(args.description, task),
+            session: host.session,
+            background,
+            cancelled: () => host.cancelled(),
+          }),
+          summary: `${def.name} · ${model.slice(4)}`,
+        };
       // The project's rules it gets in its prompt (D204): the always-on ones unless it omits
       // them, the ones naming it, and those its definition lists; folder and matching-files
       // rules come with its reads and edits of the files they cover (D207, ruleNeeds).
@@ -882,7 +849,7 @@ export function registerSubagents(
       title: "Configure a subagent",
       category: "Agent",
       description:
-        "Sets an agent's or a subagent's model (provider/model; for one of the user's agents also acp/<external agent>, which a subagent can't run on; empty or inherit: the chat's model), turns it on or off, or sets one of the user's agents' reasoning effort and access in chats (D273: a group chat's Effort and Access lists; empty: the chat's; only the user gives it edit). See ide://agent/agents and ide://agent/subagents for the names.",
+        "Sets an agent's or a subagent's model (provider/model, or acp/<external agent> to run it on an external agent; empty or inherit: the chat's model), turns it on or off, or sets one of the user's agents' reasoning effort and access in chats (D273: a group chat's Effort and Access lists; empty: the chat's; only the user gives it edit). See ide://agent/agents and ide://agent/subagents for the names.",
       input: s.object({
         name: s.string(),
         model: s.string().describe("provider/model, or empty for the chat's").optional(),

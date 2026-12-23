@@ -589,6 +589,21 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       );
       return done();
     }
+    // D537: asked to do a task for another chat (agent.askAgent, ask_agent): the result is its
+    // last message. Before the other rules: the task's text may hold their words.
+    if (said("asks you to do a task")) {
+      say(
+        `MOCK painted cat.png (${said("You work on your own") ? "alone" : "not told alone"}, ${said("The task:\nDraw one cat.") ? "task read" : "no task"}).`,
+      );
+      return done();
+    }
+    if (said("parity agents ask")) {
+      const r = partsText(
+        await ideCommand("agent.askAgent", { agent: "Painter", task: "Draw one cat." }),
+      );
+      say(`MOCK asked: ${r.slice(0, 400)}`);
+      return done();
+    }
     // D534: the user's agents are an external agent's to manage through the IDE's commands.
     if (said("parity agents make")) {
       const guide = partsText(await ideCommand("help.agentGuide", { topic: "agents" }));

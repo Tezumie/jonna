@@ -474,7 +474,7 @@ class AgentConfigView implements DockView {
         h(
           "span",
           { class: "ag-switch-detail" },
-          "An agent can bring another into the chat to answer next, and be handed back",
+          "An agent can ask another to do a task and report back, or bring it into the chat to answer next",
         ),
       ),
     );

@@ -66,7 +66,33 @@
       },
       "timeoutMs": 60000
     },
+    // D537: it asks the agent to do a task on its own and gets the result back; the run shows
+    // in this chat's background tasks, and the agent's chat is its own.
+    {
+      "run": "agent.send",
+      "input": { "message": "Please run parity agents ask", "wait": true },
+      "expect": {
+        "answer": { "$contains": "MOCK painted cat.png (alone, task read)." }
+      },
+      "timeoutMs": 90000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "finished": [
+          { "kind": "subagent", "title": "Draw one cat.", "detail": "Painter", "status": "done" }
+        ]
+      },
+      "timeoutMs": 10000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
     { "run": "settings.set", "input": { "key": "agent.handOff", "value": false } },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please run parity agents ask", "wait": true },
+      "expect": { "answer": { "$contains": "hand work to each other" } },
+      "timeoutMs": 60000
+    },
     {
       "run": "agent.send",
       "input": { "message": "Please say what parity agents told", "wait": true },

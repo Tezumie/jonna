@@ -702,6 +702,11 @@ Usage stays a tab of its own.
   since D534, a chat's agent keeps the user's agents. `agentFiles.reload()` reads the folders
   again and waits for the chat modes (`modesSettled`): `agent.inviteAgent` runs it for an
   agent's call, and the window coming to the front reloads too (nothing watches the folders).
+- `agentRuns.ts` (D537): `agent.askAgent {agent, task, title?, background?, session?}` and the
+  `ask_agent` tool: one of the user's agents does a task in a chat of its own, on its own model,
+  and its last message is the result (`runAgentTask`); the run is in the asking chat's
+  Background tasks. Also `hand_off`'s tool, and `registry.runExternal` for a subagent whose
+  model is an external agent (the `delegate` tool calls it). Gated by `agent.handOff`.
   `ideAgents.lines()` (D536) is the list of agents that are on, for `ideToolsNote`, while
   `agent.handOff` is on.
   External agents are told of the IDE's agents in `ideToolsNote`, the built-in one in its

@@ -146,10 +146,9 @@ show under Your agents.
 ## Which kind to make
 Decide from what the user wants done, and say which you chose and why:
 - **Another product does the work** (Codex makes the images, another agent reviews): an agent
-  with \`model\` acp/<that agent>. Only an agent can run on an external agent: a subagent
-  takes any model set up in the IDE (a provider's key), and that only when the IDE's own
-  agent runs it. Yours run on your own models, so one could only call the other product
-  through a script.
+  with \`model\` acp/<that agent>, which any chat reaches with agent.askAgent. (A subagent
+  in the IDE can be set to an external agent too, but only the IDE's own agent runs those;
+  subagents you run yourself are on your own models.)
 - **Someone to talk to or @mention**, or a standing role with its own instructions: an agent.
 - **A private worker for one kind of task** that reports back and is never talked to (run the
   tests, search the code), on your own models: a subagent.
@@ -190,7 +189,11 @@ image tool or its sign-in: then write the instructions for that agent's tools, n
 - Give it the least access that does the job.
 
 ## Using one afterwards
-- agent.inviteAgent { agent } brings it into your chat to answer next.
+- agent.askAgent { agent, task } has it do a task on its own and returns its result to you:
+  it works in a chat of its own, on its own model, and sees nothing of your conversation, so
+  the task must stand alone (what to make, whole paths, what to report). It can take minutes;
+  a long one reports later as a message. This is how any chat gets what only one agent can do.
+- agent.inviteAgent { agent } brings it into your chat to answer next, in the open.
 - "Let agents hand work to each other" (Customize, Agents) is the user's switch: say so when
   it is off and they expect agents to pass work on, and leave it to them.
 - Tell the user where it is: under Your agents, and in a chat's agent picker.

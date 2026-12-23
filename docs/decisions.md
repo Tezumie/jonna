@@ -129,6 +129,7 @@ unless noted.
 | · A chat's agent manages the user's agents | D534 |
 | · The home folder's subagents are read and written; an agent is found by the name it shows | D535 |
 | · An external agent is told who it can hand the chat to, and to close what it opened | D536 |
+| · An agent does a task for a chat and returns its result; subagents on external agents | D537 |
 
 ## Seeded from PLAN §19
 
@@ -19248,3 +19249,49 @@ also noticed agents leave pages open that they opened only to do something (Sett
 
 **Checked.** `agents-manage-d534`: the mock external agent is sent its agent's line and the
 invite command with the switch on, neither with it off, and the closing rule both times.
+
+## D537 — An agent does a task for a chat and returns its result; subagents on external agents
+
+**Why.** The owner wants "image generation for any chat": an agent on Codex that any model
+or provider can use when it has no way of its own. D536 let a chat bring that agent into the
+conversation, but the fitting shape is a task with a result back (make the picture, return the
+path), which until now only a subagent had, and a subagent ran on the IDE's own loop, so never
+on an external agent. The owner: "do everything you gotta do to make this seamless and fully
+capable", and asked whether subagents should be able to use ACP agents.
+
+**Decided.**
+
+- **`agent.askAgent { agent, task, title?, background? }`** and the built-in agent's
+  **`ask_agent`** tool (`agentRuns.ts`): one of the user's agents that is on does the task in
+  a chat of its own, in its mode and on its model (an external agent included), and its last
+  message is the result. The task is told to stand alone; the asked agent is told who asks,
+  where the asking chat works, that nobody reads along, and to end with whole paths.
+- **It shows where a subagent's run does:** in the asking chat's Background tasks, with its
+  conversation and Stop. Its own chat is in Chats. When it waits for the user (a permission, a
+  question), its chat opens beside and the asking chat says so.
+- **Long runs report later.** Past eight minutes, or with `background`, the call returns and
+  the report arrives as a message (`deliverReport`), like a background subagent's.
+- **A subagent whose model is an external agent** runs the same way from the `delegate` tool
+  (its instructions go with the task), and the model menu offers external agents for
+  subagents now. `agent.askAgent` takes such a subagent too.
+- **The user's switch:** "Let agents hand work to each other" (`agent.handOff`) covers asking
+  as well as handing over; its description says both. An agent's call with it off is told so.
+- **Limits:** an asked agent can ask another, no deeper (two levels). The agent in a chat
+  can't ask itself. An MCP client or an extension can't ask (as with invites, D233). The run
+  is as free as the chat that asked (its apply-edits choice), never freer.
+- **Agents are told.** The note to an external agent lists the agents and names
+  `agent.askAgent` as the usual way and `agent.inviteAgent` as the open one; it says to use the
+  user's agent even when the agent has another tool for the job. The guide's agents topic and
+  `hand_off`'s description follow.
+- `hand_off`'s tool moved beside `ask_agent` (`registry.agentTools`), which also brought
+  `subagents.ts` back under the size cap.
+
+**Not done.** A subagent run by an external agent itself (Claude Code's own Task tool) still
+runs on that agent's models: only what goes through the IDE can run elsewhere. The asked
+agent's chat is an ordinary chat in the list; it isn't hidden or grouped under the asker.
+
+**Checked.** `agents-manage-d534`: the mock external agent asks its agent and gets the
+result, the run is in its background tasks, and with the switch off it is refused.
+`ask-agent-d537`: the built-in agent's `ask_agent` returns the result of an agent on the
+mock external agent; a subagent set to the external agent answers through `delegate`. Not
+tried with real Codex.

@@ -1,0 +1,84 @@
+// D537: the IDE's own agent gives one of the user's agents a task and reads its result
+// (ask_agent): the agent runs on an external agent (the mock ACP agent), in a chat of its own.
+// A subagent set to an external agent runs the same way through the delegate tool. Against
+// tests/fixtures/mock-ollama.mjs and tools/mock-acp.mjs --parity.
+{
+  "name": "ask-agent-d537",
+  "startLayout": "agent",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Parity agent": {
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/mock-acp.mjs", "--parity"]
+          }
+        }
+      }
+    },
+    {
+      "run": "agent.createAgent",
+      "input": {
+        "label": "Painter",
+        "description": "Makes pictures when asked.",
+        "instructions": "You make pictures.",
+        "model": "acp/Parity agent"
+      },
+      "expect": { "name": "painter" },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "pkgI ask painter" },
+      "expect": {
+        "answer": { "$contains": "PkgI got back: MOCK painted cat.png (alone, task read)." }
+      },
+      "timeoutMs": 90000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "finished": [
+          { "kind": "subagent", "title": "Draw one cat.", "detail": "Painter", "status": "done" }
+        ]
+      },
+      "timeoutMs": 10000
+    },
+    { "wait": 800 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // ---- A subagent on an external agent ----
+    {
+      "run": "agent.newSubagent",
+      "input": { "name": "sketcher", "description": "Sketches.", "scope": "project" },
+      "expect": { "name": "sketcher" }
+    },
+    {
+      "run": "agent.setSubagent",
+      "input": { "name": "sketcher", "model": "acp/Parity agent" },
+      "expect": { "model": "acp/Parity agent" }
+    },
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.send",
+      "input": { "message": "pkgI delegate sketcher" },
+      "expect": {
+        "answer": { "$contains": "PkgI's subagent said: MOCK painted cat.png (alone, task read)." }
+      },
+      "timeoutMs": 90000
+    }
+  ]
+}

@@ -5321,3 +5321,17 @@ In an installed release with a newer version out:
 2. With the switch off, it doesn't.
 3. Ask a chat to change a setting: the Settings page it opened to do it is closed when it
    finishes, unless it tells you to look at something there.
+
+## D537 — Asking one of your agents for a result
+
+1. An image agent on Codex that is on, "Let agents hand work to each other" on. In a new chat
+   on Claude Code: "make an image of a cat". It asks the image agent (Background tasks shows
+   the run, with its conversation), then shows the picture or its path. It doesn't use
+   another image service.
+2. The same in a chat on one of the IDE's models: the `ask_agent` step shows as "Asked".
+3. Stop the run from Background tasks: the asking agent is told it was stopped.
+4. Not in Auto: the image agent's permission card opens its chat beside, and the asking chat
+   says it needs your answer.
+5. A subagent's model menu offers external agents; set one, and have the IDE's own agent
+   delegate to it: the result comes back.
+6. With the switch off, a chat's agent that tries is told the switch is off.

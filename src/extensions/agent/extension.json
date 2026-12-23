@@ -797,7 +797,7 @@
       "agent.handOff": {
         "type": "boolean",
         "default": true,
-        "description": "Let agents hand the conversation to each other (the hand_off tool): the agent handed to joins the chat and answers next, in the open, and can hand it back.",
+        "description": "Let agents pass work to each other: ask one of your agents to do a task on its own and return the result (ask_agent), or hand it the conversation so it joins the chat and answers next (hand_off). External agents such as Claude Code are told your agents and can do both.",
         "order": 21.11,
         "section": "Context and tools",
         "title": "Let agents hand work to each other"

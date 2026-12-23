@@ -4,7 +4,6 @@
 // pick goes through agent.chooseModel like the commands do. The AI features listed on the Agents
 // page live here too, so a feature's name reads the same in its picker.
 
-import { isSubagent } from "../../core/agent/subagents";
 import type { IconName } from "../../ui/Icon";
 import type { WorkbenchServices } from "../../workbench/services";
 import { cachedSettings } from "./acp";
@@ -128,8 +127,9 @@ export function chooseModelAt(
       agentModel: agentExternalModel(services, name),
       ownAgentModel: true,
       inherit: SAME_AS_CHAT,
-      // One of your agents can answer through an external agent (D249); a subagent can't.
-      agents: !def || !isSubagent(def),
+      // An external agent can answer as one of your agents (D249), and run a subagent in a
+      // chat of its own (D537).
+      agents: true,
     });
     return;
   }
