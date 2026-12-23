@@ -170,6 +170,9 @@ and apply at once (no restart, and nothing for the user to reopen).
 - agent.newSubagent { name, description, scope }: a subagent file, when that is what they want.
 Changing these asks the user in your chat unless they work in Auto.
 
+An agent's id (\`name\`) is its file's name and never changes; renaming it changes only the
+name it shows (\`label\`). These commands take either, and answer with the id.
+
 ## Who answers as the agent
 \`model\` is provider/model for a model set up in the IDE, or acp/<external agent> to run the
 agent on an external agent the user has installed and signed in to (acp/Claude Code,

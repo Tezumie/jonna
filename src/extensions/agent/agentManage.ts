@@ -68,7 +68,7 @@ export function registerAgentManage(
       description:
         "Changes one of the user's agents (ide://agent/agents lists them; not a subagent, whose file is edited as text): only the fields given change. `label` its name as shown, `role` a word or two under it, `description` what it does (other agents read it to decide when to hand it work), `instructions` its whole prompt (replaces the old one), `icon` a face code or model, `access` read, edit or full (or an explicit `tools` list), `mode` what its chats start in, `maxSteps`. `model` is who answers as it: provider/model, acp/<external agent> to run it on an external agent such as acp/Codex (with `agentModel`, one of that agent's own models), or empty for the chat's model. `enabled` turns it on or off. The change applies at once: no restart.",
       input: s.object({
-        name: s.string().describe("The agent's id (its file name without .md)"),
+        name: s.string().describe("The agent's id (it stays when renamed), or the name it shows"),
         label: s.string().optional(),
         role: s.string().describe("Empty: none").optional(),
         description: s.string().optional(),
@@ -93,7 +93,7 @@ export function registerAgentManage(
             `No agent named ${input.name}. The user's agents: ${
               registry
                 .agents()
-                .map((d) => d.name)
+                .map((d) => (d.label && d.label !== d.name ? `${d.label} (id ${d.name})` : d.name))
                 .join(", ") || "none yet"
             }.`,
           );

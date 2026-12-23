@@ -355,7 +355,13 @@ export class SubagentRegistry {
   /** An agent by name (a persona first, for the editor and the pages), else a subagent. */
   get(name: string): SubagentDef | undefined {
     const key = name.toLowerCase();
-    return this.agents().find((d) => d.name.toLowerCase() === key) ?? this.subagent(name);
+    return (
+      this.agents().find((d) => d.name.toLowerCase() === key) ??
+      this.subagent(name) ??
+      // By the name it shows under (D535): an agent renamed keeps its id, and is asked for by
+      // the name the user sees.
+      this.agents().find((d) => d.label?.toLowerCase() === key)
+    );
   }
 
   /** A subagent by name; Claude Code's own names (`general-purpose`, `Explore`, `Plan`) map. */

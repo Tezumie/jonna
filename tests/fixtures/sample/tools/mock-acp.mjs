@@ -602,7 +602,8 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       );
       const changed = partsText(
         await ideCommand("agent.updateAgent", {
-          name: "painter",
+          // By the name it shows, as after a rename (D535).
+          name: "Painter",
           role: "Images",
           instructions: "You make pictures, one at a time.",
           model: "acp/Parity agent",

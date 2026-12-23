@@ -84,6 +84,9 @@ fn resolve(state: &AppState, path: &str, with_claude: bool) -> Result<PathBuf> {
                         None
                     }
                 })
+                // The user's subagents (D288, D535): `~/.claude/agents/*.md`, read and written
+                // with or without a folder open. A plain file, never a link (D200's worry).
+                .or_else(|| claude_agents_path(state, &requested))
                 // Agent skills (D206): every user skills folder to read, the IDE's own to write.
                 .or_else(|| {
                     if with_claude {
@@ -163,6 +166,15 @@ fn claude_user_path(state: &AppState, requested: &std::path::Path) -> Option<Pat
     user_memory_path(&claude.join("commands"), requested)
         // Claude Code's own output styles (D356), read only.
         .or_else(|| user_memory_path(&claude.join("output-styles"), requested))
+}
+
+/// The user's Claude Code subagents: the `~/.claude/agents` folder or a plain `.md` file
+/// directly in it (not a link). Nothing else in `~/.claude` is written.
+fn claude_agents_path(state: &AppState, requested: &std::path::Path) -> Option<PathBuf> {
+    let agents = simplify(state.dirs.home.clone()?)
+        .join(".claude")
+        .join("agents");
+    user_memory_path(&agents, requested)
 }
 
 /// `folder_name` is `product.json → workspaceFolderName`, passed by the frontend.

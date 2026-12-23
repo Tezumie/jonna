@@ -5305,3 +5305,10 @@ In an installed release with a newer version out:
 4. "Delete it": it goes, and Restore from trash brings it back.
 5. Not in Auto: each of these asks first in the chat.
 6. Edit an agent's file in another editor, come back to the window: its page shows the change.
+
+## D535 — Subagents with no folder open; an agent by its shown name
+
+1. With no folder open, Customize, Agents, New subagent: it is created in `~/.claude/agents`
+   and listed, with no "no workspace folder is open".
+2. A subagent file already in `~/.claude/agents` is listed under Subagents in every project.
+3. Rename an agent in its editor, then ask a chat to change it by the new name: it is found.

@@ -127,6 +127,7 @@ unless noted.
 | · A chat's code blocks get their colors on the page; the dark theme's terminal colors are its syntax colors | D532 |
 | · An empty chat's setup cards: a border only, apart from the message box | D533 |
 | · A chat's agent manages the user's agents | D534 |
+| · The home folder's subagents are read and written; an agent is found by the name it shows | D535 |
 
 ## Seeded from PLAN §19
 
@@ -19198,3 +19199,26 @@ about like its other writes) but not invite one into a chat (D233).
 **Checked.** `agents-manage-d534`: the mock external agent reads the guide topic, creates an
 agent, changes its role, instructions and model, is refused edit access, invites it in the
 same turn and deletes it; its page and `ide://agent/agents` follow. The guide's unit test.
+
+## D535 — The home folder's subagents are read and written; an agent is found by the name it shows
+
+**Why.** The owner, with no folder open, pressed New subagent and got "no workspace folder is
+open", and asked whether subagents belong to a workspace. They don't: D288 reads and writes
+`~/.claude/agents` as the user's own, but the file commands never allowed that folder, so the
+user's subagents weren't listed at all and one couldn't be made outside a project. And after
+renaming an agent in its editor, an agent asked for it by the new name and wasn't found: the
+id stays (by design), and the commands took only the id.
+
+**Decided.**
+
+- `resolve` in `ipc/settings.rs` allows the `~/.claude/agents` folder and a plain `.md` file
+  directly in it (not a link), to read and to write (`claude_agents_path`). The rest of
+  `~/.claude` stays as D200 left it: a few files read, none written.
+- `SubagentRegistry.get` finds an agent by the name it shows when no id or subagent matches,
+  so `agent.updateAgent`, `agent.setSubagent`, `agent.deleteSubagent` and `agent.editAgent`
+  take either. The guide's agents topic says the id never changes.
+
+**Checked.** In the test build: `agent.newSubagent { scope: "user" }` wrote
+`~/.claude/agents/<name>.md`, it was listed, and `agent.deleteSubagent` removed it (the file
+was a throwaway, removed again). `agents-manage-d534` changes its agent by the shown name. No
+script keeps this: the tests share the real home folder.

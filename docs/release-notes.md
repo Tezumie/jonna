@@ -8,6 +8,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - **Ask a chat to manage your agents**: "make me an agent for images that runs on Codex" now
   makes one of your agents (under Your agents in Customize), whichever agent the chat is on.
   It can change or delete one the same way, and what it changes applies at once.
+- Subagents in your home folder (`~/.claude/agents`) are listed in every project, and New
+  subagent works with no folder open.
 
 ## 0.1.37
 
