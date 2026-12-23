@@ -8,6 +8,9 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - **Ask a chat to manage your agents**: "make me an agent for images that runs on Codex" now
   makes one of your agents (under Your agents in Customize), whichever agent the chat is on.
   It can change or delete one the same way, and what it changes applies at once.
+- With "Let agents hand work to each other" on, an external agent (Claude Code and others)
+  now knows your agents and hands a request to the one set up for it.
+- Agents close pages they opened only to do something, such as Settings.
 - Subagents in your home folder (`~/.claude/agents`) are listed in every project, and New
   subagent works with no folder open.
 

@@ -56,6 +56,25 @@
     },
     { "wait": 600 },
     { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // D536: the next message tells the external agent who it can hand the chat to; with the
+    // user's switch off it lists no one.
+    {
+      "run": "agent.send",
+      "input": { "message": "Please say what parity agents told", "wait": true },
+      "expect": {
+        "answer": { "$contains": "MOCK told: painter listed, invite named, close named." }
+      },
+      "timeoutMs": 60000
+    },
+    { "run": "settings.set", "input": { "key": "agent.handOff", "value": false } },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please say what parity agents told", "wait": true },
+      "expect": {
+        "answer": { "$contains": "MOCK told: painter not listed, no invite, close named." }
+      },
+      "timeoutMs": 60000
+    },
     {
       "run": "agent.send",
       "input": { "message": "Please run parity agents remove", "wait": true },

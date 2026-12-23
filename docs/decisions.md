@@ -128,6 +128,7 @@ unless noted.
 | · An empty chat's setup cards: a border only, apart from the message box | D533 |
 | · A chat's agent manages the user's agents | D534 |
 | · The home folder's subagents are read and written; an agent is found by the name it shows | D535 |
+| · An external agent is told who it can hand the chat to, and to close what it opened | D536 |
 
 ## Seeded from PLAN §19
 
@@ -19222,3 +19223,28 @@ id stays (by design), and the commands took only the id.
 `~/.claude/agents/<name>.md`, it was listed, and `agent.deleteSubagent` removed it (the file
 was a throwaway, removed again). `agents-manage-d534` changes its agent by the shown name. No
 script keeps this: the tests share the real home folder.
+
+## D536 — An external agent is told who it can hand the chat to, and to close what it opened
+
+**Why.** The owner had Claude Code make an image agent on Codex "so any model can make images
+through it", then asked a new chat for a picture of a cat: it looked for image tools, found the
+IDE's own generator out of balance, and used another service of its own. It never knew the
+agent existed. The built-in agent reads the user's agents from its `hand_off` tool; an
+external agent has `agent.inviteAgent` but was never told who there is to invite. The owner
+also noticed agents leave pages open that they opened only to do something (Settings).
+
+**Decided.**
+
+- The note with each message to an external agent (`ideToolsNote`) lists the user's agents
+  that are on, a line each with what it does, and says to hand a request that is one of
+  theirs to it with `agent.inviteAgent` rather than doing it with another tool or service.
+  Up to 12 agents, 300 characters of each description. Only while "Let agents hand work to
+  each other" (`agent.handOff`) is on: the user's switch covers external agents too.
+- Both notes (that one and the built-in agent's prompt) say a page opened only to do or check
+  something is closed again when done (`layout.closeTab`), and that what the user should look
+  at or act on stays open and is named.
+
+**Not done.** Nothing forces the hand-over: the agent still decides, as with `hand_off`.
+
+**Checked.** `agents-manage-d534`: the mock external agent is sent its agent's line and the
+invite command with the switch on, neither with it off, and the closing rule both times.

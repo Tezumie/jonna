@@ -15,7 +15,8 @@ import type { DisposableStore } from "../../core/lifecycle/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
 import { modesSettled } from "./customModes";
-import type { SubagentRegistry } from "./subagents";
+import { ideAgents } from "./openFolder";
+import { type SubagentRegistry, subagentEnabled } from "./subagents";
 
 const ACCESS = ["read", "edit", "full"] as const;
 
@@ -24,6 +25,10 @@ const ACCESS = ["read", "edit", "full"] as const;
  * written a moment ago can be chatted with or invited at once. Set when the agents register.
  */
 export const agentFiles: { reload: () => Promise<void> } = { reload: async () => {} };
+
+/** How many agents the note to an external agent lists, and how much of each description. */
+const MAX_LISTED = 12;
+const MAX_DESCRIPTION = 300;
 
 /** At most one reload for window focus in this long: coming back to the window is frequent. */
 const FOCUS_RELOAD_MS = 2000;
@@ -39,9 +44,23 @@ export function registerAgentManage(
     await registry.refresh();
     await modesSettled();
   };
+  // Who an external agent may hand its chat to (D536): the agents that are on, while the user
+  // lets agents hand work on. The built-in agent reads the same from its hand_off tool.
+  ideAgents.lines = () =>
+    services.settings.peek<boolean>("agent.handOff") === false
+      ? []
+      : registry
+          .agents()
+          .filter((d) => subagentEnabled(services, d.name))
+          .slice(0, MAX_LISTED)
+          .map(
+            (d) =>
+              `- ${d.name}${agentLabel(d) !== d.name ? ` ("${agentLabel(d)}")` : ""}: ${d.description.slice(0, MAX_DESCRIPTION)}`,
+          );
   sub.add({
     dispose: () => {
       agentFiles.reload = async () => {};
+      ideAgents.lines = () => [];
     },
   });
 

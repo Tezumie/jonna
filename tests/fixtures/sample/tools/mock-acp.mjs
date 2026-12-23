@@ -618,6 +618,14 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       );
       return done();
     }
+    // D536: the note with each message lists the user's agents to hand the chat to, and says to
+    // close what was opened.
+    if (said("parity agents told")) {
+      say(
+        `MOCK told: ${said('- painter ("Painter"): Makes pictures when asked.') ? "painter listed" : "painter not listed"}, ${said("agent.inviteAgent { agent }") ? "invite named" : "no invite"}, ${said("layout.closeTab") ? "close named" : "no close"}.`,
+      );
+      return done();
+    }
     if (said("parity agents remove")) {
       const gone = partsText(await ideCommand("agent.deleteSubagent", { name: "painter" }));
       say(

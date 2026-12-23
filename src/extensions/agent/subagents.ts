@@ -882,7 +882,7 @@ export function registerSubagents(
       title: "Configure a subagent",
       category: "Agent",
       description:
-        "Sets an agent's or a subagent's model (provider/model, or acp/<external agent> to run it on an external agent; empty or inherit: the chat's model), turns it on or off, or sets one of the user's agents' reasoning effort and access in chats (D273: a group chat's Effort and Access lists; empty: the chat's; only the user gives it edit). See ide://agent/agents and ide://agent/subagents for the names.",
+        "Sets an agent's or a subagent's model (provider/model; for one of the user's agents also acp/<external agent>, which a subagent can't run on; empty or inherit: the chat's model), turns it on or off, or sets one of the user's agents' reasoning effort and access in chats (D273: a group chat's Effort and Access lists; empty: the chat's; only the user gives it edit). See ide://agent/agents and ide://agent/subagents for the names.",
       input: s.object({
         name: s.string(),
         model: s.string().describe("provider/model, or empty for the chat's").optional(),

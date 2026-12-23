@@ -5312,3 +5312,12 @@ In an installed release with a newer version out:
    and listed, with no "no workspace folder is open".
 2. A subagent file already in `~/.claude/agents` is listed under Subagents in every project.
 3. Rename an agent in its editor, then ask a chat to change it by the new name: it is found.
+
+## D536 — Handing a chat to one of your agents; closing what was opened
+
+1. With an image agent on Codex that is on, and "Let agents hand work to each other" on: in
+   a new chat on Claude Code ask for a picture. It brings the image agent in (a "joined the
+   chat" line) rather than using another service, and that agent makes the picture.
+2. With the switch off, it doesn't.
+3. Ask a chat to change a setting: the Settings page it opened to do it is closed when it
+   finishes, unless it tells you to look at something there.

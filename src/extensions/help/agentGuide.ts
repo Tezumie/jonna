@@ -146,8 +146,10 @@ show under Your agents.
 ## Which kind to make
 Decide from what the user wants done, and say which you chose and why:
 - **Another product does the work** (Codex makes the images, another agent reviews): an agent
-  with \`model\` acp/<that agent>. Only an agent can run on an external agent. A subagent of
-  yours runs on your own models, so it could only call the other product through a script.
+  with \`model\` acp/<that agent>. Only an agent can run on an external agent: a subagent
+  takes any model set up in the IDE (a provider's key), and that only when the IDE's own
+  agent runs it. Yours run on your own models, so one could only call the other product
+  through a script.
 - **Someone to talk to or @mention**, or a standing role with its own instructions: an agent.
 - **A private worker for one kind of task** that reports back and is never talked to (run the
   tests, search the code), on your own models: a subagent.

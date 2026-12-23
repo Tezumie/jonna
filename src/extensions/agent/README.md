@@ -702,6 +702,8 @@ Usage stays a tab of its own.
   since D534, a chat's agent keeps the user's agents. `agentFiles.reload()` reads the folders
   again and waits for the chat modes (`modesSettled`): `agent.inviteAgent` runs it for an
   agent's call, and the window coming to the front reloads too (nothing watches the folders).
+  `ideAgents.lines()` (D536) is the list of agents that are on, for `ideToolsNote`, while
+  `agent.handOff` is on.
   External agents are told of the IDE's agents in `ideToolsNote`, the built-in one in its
   prompt, and `help.agentGuide {topic: "agents"}` has the rest.
 - Model icons (D270): `icon: model` (or none) shows the logo of the model the agent uses, drawn
