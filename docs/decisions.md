@@ -133,6 +133,7 @@ unless noted.
 | · An asked agent's chat stays out of the Chats list and works in the asking chat's folder | D538 |
 | · An asked agent's run opens its chat from Background tasks | D539 |
 | · A file an agent opens goes beside its chat, not over it | D540 |
+| · The context card's row for an external agent's own part is "System and tools" | D541 |
 
 ## Seeded from PLAN §19
 
@@ -19352,3 +19353,16 @@ the user opens. `viewer.open` takes `awayFromChat` to say so either way.
 **Checked.** A unit test for the rule; `ask-agent-d537`: the mock external agent opens a file
 with its chat and Background tasks side by side, and the file lands in the Background tasks
 group.
+
+## D541 — The context card's row for an external agent's own part is "System and tools"
+
+**Why.** For a chat on an external agent the Context card's third row read "The agent's own
+prompt and tools", which the card cut off ("The agent's own prompt an"). The owner asked for
+something simpler.
+
+**Decided.** The row is "System and tools". It is one row because the IDE knows only the
+total the agent reports and what it sent itself; the rest (the agent's system prompt, tools,
+skills, memory) can't be told apart from outside. A row can carry a `hint`, and this one's
+tooltip says what it covers.
+
+**Checked.** The unit test for the breakdown and `acp-parity-d489`.

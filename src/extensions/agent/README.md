@@ -1968,7 +1968,7 @@ backend, the services a turn needs, no `document` or `window`), and
 - **The user's settings:** `SessionStart`, `UserPromptSubmit` and `Stop` hooks, the per-chat
   budget and `formatChanged` run for an external turn (`sessionTurn.ts`).
 - **Context card:** `ContextInput.agentsOwn` (`core/agent/chatDetails.ts`): Messages,
-  Attachments, "The agent's own prompt and tools".
+  Attachments, "System and tools" (its tooltip says what that covers).
 - **Commands lent to external agents** (discoverable, not in the palette):
   `agent.mcpTools` (the IDE's connectors and their tools), `agent.callMcpTool { server, tool,
   arguments }` (with the IDE's approval rules), `agent.lentTools` and `agent.useTool { tool,

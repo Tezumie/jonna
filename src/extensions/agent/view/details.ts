@@ -673,7 +673,7 @@ export class ChatDetails implements Disposable {
       );
       setTooltip(
         line,
-        `${r.label}: ${about}${r.tokens.toLocaleString()} tokens (${r.percent}% of the window)`,
+        `${r.hint ?? r.label}: ${about}${r.tokens.toLocaleString()} tokens (${r.percent}% of the window)`,
       );
       rows.push(line);
       if (fold && this.open.has(fold.id)) {

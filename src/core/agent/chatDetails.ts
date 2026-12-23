@@ -127,6 +127,8 @@ export interface ContextRow {
   tokens: number;
   /** Of the context window, 0–100 (one decimal). */
   percent: number;
+  /** What the row covers, where its label can't say it all (the row's tooltip). */
+  hint?: string;
 }
 
 export interface ContextBreakdown {
@@ -210,7 +212,11 @@ export function contextBreakdown(
       rows: [
         ...part("conversation", LABELS.conversation, conversation),
         ...part("attachments", LABELS.attachments, attachments),
-        ...part("system", "The agent's own prompt and tools", used - conversation - attachments),
+        // The rest of what the agent holds, which only it can break down further.
+        ...part("system", "System and tools", used - conversation - attachments).map((r) => ({
+          ...r,
+          hint: "The agent's own system prompt, tools, skills and memory",
+        })),
       ],
       free: Math.max(0, limit - used),
       mcpServers: [],

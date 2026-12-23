@@ -303,7 +303,7 @@ test("an external agent's context: messages as sent, the rest is the agent's own
       ["system", 17_000],
     ],
   );
-  assert.equal(b?.rows[2]?.label, "The agent's own prompt and tools");
+  assert.equal(b?.rows[2]?.label, "System and tools");
   assert.equal(b?.free, 180_000);
   // The agent's count is under what was sent (it compacted): the rows fit inside it.
   const small = contextBreakdown(sent, { tokens: 1500, limit: 200_000, estimated: false }, null);

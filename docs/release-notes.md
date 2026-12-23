@@ -3,6 +3,11 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- The Context card's row for an external agent's own part is "System and tools" (it was cut
+  off).
+
 ## 0.1.38
 
 - **Ask a chat to manage your agents**: "make me an agent for images that runs on Codex" now

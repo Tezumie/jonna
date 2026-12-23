@@ -146,7 +146,7 @@
           "external": true,
           "builtIn": { "$length": 0 },
           "deferred": { "builtIn": 0, "mcp": 0 },
-          "rows": { "$contains": "The agent's own prompt and tools" }
+          "rows": { "$contains": "System and tools" }
         }
       },
       "timeoutMs": 10000
