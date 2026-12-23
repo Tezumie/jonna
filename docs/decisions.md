@@ -126,6 +126,7 @@ unless noted.
 | · Read aloud shows its loading line while it waits for the next piece | D531 |
 | · A chat's code blocks get their colors on the page; the dark theme's terminal colors are its syntax colors | D532 |
 | · An empty chat's setup cards: a border only, apart from the message box | D533 |
+| · A chat's agent manages the user's agents | D534 |
 
 ## Seeded from PLAN §19
 
@@ -19153,3 +19154,47 @@ tints), and the group keeps `--space-7` under it before the box. The same cards 
 are unchanged.
 
 **Checked.** A screenshot in the agent layout, shown to the owner.
+
+## D534 — A chat's agent manages the user's agents
+
+**Why.** The owner asked Claude Code in a chat for "an agent just for Codex tasks, such as
+image generation". It looked for the IDE's way and found none, so it wrote a Claude Code
+subagent (`~/.claude/agents/codex.md`), which isn't one of the user's agents and doesn't show
+under Your agents. It took three more messages to get there: the note an external agent gets
+said nothing of the IDE's agents, the guide for agents had no page on them, the commands that
+create and change one were hidden from agents (so it wrote the file by hand, from a format it
+was given), it didn't know an agent can run on an external agent, and its first test ran the
+file as it was before its edit. The owner: "any agent or chat I'm running needs to be able to
+manage those for me if I ask it to".
+
+**Decided.**
+
+- **Agents may run** `agent.createAgent`, `agent.setSubagent`, `agent.deleteSubagent`,
+  `agent.newSubagent` and `agent.editAgent` (with a name). They write, so they ask in the chat
+  unless it is in Auto. `agent.resetAgents`, the drafts (`agent.newAgent`,
+  `agent.duplicateAgent`) and `agent.chatWith` stay the user's.
+- **`agent.updateAgent`** (new, `agentManage.ts`) changes an agent's file by fields, as the
+  editor does (`setHeaderFields`, `setBody`, `accessFields`), and its model and switch through
+  `agent.setSubagent`. A subagent is refused with its file's path (it is edited as text), a
+  team's agent too.
+- **Edit access in chats stays the user's** (D273): `agent.setSubagent { access: "edit" }` is
+  refused for any caller but the user. An agent can still write `access` into a file, as it
+  could with its own file tool; the choice in the settings wins over the file.
+- **Agents are told.** `ideToolsNote` (with every message to an external agent) and the
+  built-in agent's prompt say that the IDE has agents of its own, that "make an agent" means
+  one of those, and which commands do it. `help.agentGuide { topic: "agents" }` has the two
+  kinds, the commands, `model: acp/<external agent>`, how to write instructions that hold on
+  any model, and the file format for reading.
+- **A change applies at once.** `agentFiles.reload()` reads the agents folders and waits for
+  the chat modes made from them (`modesSettled` in `customModes.ts`); the new command ends
+  with it and `agent.inviteAgent` starts with it for an agent's call. A file written without
+  the IDE is read when the window comes to the front (at most every two seconds) and, as
+  before, when a message is sent: nothing watches those folders, and a watcher for the app's
+  own folder was more than this needed.
+
+**Not done.** An MCP client that isn't a chat's agent can create and change agents (asked
+about like its other writes) but not invite one into a chat (D233).
+
+**Checked.** `agents-manage-d534`: the mock external agent reads the guide topic, creates an
+agent, changes its role, instructions and model, is refused edit access, invites it in the
+same turn and deletes it; its page and `ide://agent/agents` follow. The guide's unit test.

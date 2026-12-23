@@ -32,6 +32,7 @@ import type { DisposableStore } from "../../core/lifecycle/index";
 import { s } from "../../core/schema/index";
 import type { IconName } from "../../ui/Icon";
 import type { WorkbenchServices } from "../../workbench/services";
+import { agentFiles } from "./agentManage";
 import { customModes } from "./customModes";
 import { newId } from "./ids";
 import { mainAgent } from "./mainAgent";
@@ -647,6 +648,8 @@ export function registerGroupChat(
           throw new Error("Only you or the chat's agent can bring an agent into a chat.");
         const own =
           ctx.caller.kind === "agent" || ctx.caller.kind === "acp" ? ctx.caller.session : session;
+        // An agent may have written or changed the file a moment ago, in this same turn (D534).
+        if (ctx.caller.kind !== "user") await agentFiles.reload();
         const target = own ? sessions.get(own) : (sessions.find(undefined) ?? sessions.get());
         const name = resolve(agent);
         if (!name)

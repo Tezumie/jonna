@@ -3,6 +3,12 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- **Ask a chat to manage your agents**: "make me an agent for images that runs on Codex" now
+  makes one of your agents (under Your agents in Customize), whichever agent the chat is on.
+  It can change or delete one the same way, and what it changes applies at once.
+
 ## 0.1.37
 
 - **Widgets in chat look like the app**: sliders, buttons, icons and cards come ready-styled,

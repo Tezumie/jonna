@@ -589,6 +589,41 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       );
       return done();
     }
+    // D534: the user's agents are an external agent's to manage through the IDE's commands.
+    if (said("parity agents make")) {
+      const guide = partsText(await ideCommand("help.agentGuide", { topic: "agents" }));
+      const made = partsText(
+        await ideCommand("agent.createAgent", {
+          label: "Painter",
+          description: "Makes pictures when asked.",
+          instructions: "You make pictures.",
+          access: "read",
+        }),
+      );
+      const changed = partsText(
+        await ideCommand("agent.updateAgent", {
+          name: "painter",
+          role: "Images",
+          instructions: "You make pictures, one at a time.",
+          model: "acp/Parity agent",
+        }),
+      );
+      const refused = partsText(
+        await ideCommand("agent.setSubagent", { name: "painter", access: "edit" }),
+      );
+      const invited = partsText(await ideCommand("agent.inviteAgent", { agent: "Painter" }));
+      say(
+        `MOCK agents: ${guide.includes("agent.createAgent") ? "guide read" : "no guide"}, ${made.includes("painter") ? "made" : `not made: ${made.slice(0, 200)}`}, ${changed.includes('"changed":true') || changed.includes('"changed": true') ? "changed" : `not changed: ${changed.slice(0, 200)}`}, ${refused.includes("Only the user") ? "edit access refused" : `edit access: ${refused.slice(0, 200)}`}, ${invited.includes("painter") ? "invited" : `not invited: ${invited.slice(0, 200)}`}.`,
+      );
+      return done();
+    }
+    if (said("parity agents remove")) {
+      const gone = partsText(await ideCommand("agent.deleteSubagent", { name: "painter" }));
+      say(
+        `MOCK agents: ${gone.includes("true") ? "removed" : `not removed: ${gone.slice(0, 200)}`}.`,
+      );
+      return done();
+    }
     if (said("parity widget")) {
       const guide = partsText(
         await ideCommand("agent.useTool", {

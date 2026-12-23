@@ -694,6 +694,16 @@ Usage stays a tab of its own.
   `agent.newSubagent` (kept: with `name` it creates at once, else the editor) and
   `ide://agent/agents` (name, label, role, face code, description, model, access, source
   project | user | claude-code | builtin, path, enabled). Chat with it runs `agent.chatWith`.
+- `agentManage.ts` (D534): `agent.updateAgent {name, label?, role?, description?,
+  instructions?, icon?, access?, tools?, maxSteps?, mode?, model?, agentModel?, enabled?}`
+  changes an agent's file by fields (only those given; a subagent or a team agent is refused).
+  With `agent.createAgent`, `agent.setSubagent` (no `access: edit` from an agent),
+  `agent.deleteSubagent`, `agent.newSubagent` and `agent.editAgent`, which agents may run
+  since D534, a chat's agent keeps the user's agents. `agentFiles.reload()` reads the folders
+  again and waits for the chat modes (`modesSettled`): `agent.inviteAgent` runs it for an
+  agent's call, and the window coming to the front reloads too (nothing watches the folders).
+  External agents are told of the IDE's agents in `ideToolsNote`, the built-in one in its
+  prompt, and `help.agentGuide {topic: "agents"}` has the rest.
 - Model icons (D270): `icon: model` (or none) shows the logo of the model the agent uses, drawn
   by `ui/AgentFace.ts` through the resolver `index.ts` sets (`setModelFaceResolver`) and redrawn
   in place when the models change (`refreshModelFaces`); the default for new agents and the team.

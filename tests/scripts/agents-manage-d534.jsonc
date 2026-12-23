@@ -1,0 +1,71 @@
+// D534: a chat's agent keeps the user's agents for them. The mock external agent (started with
+// --parity) reads the guide's agents topic, creates an agent, changes it (its role, instructions
+// and the external agent it runs on), is refused edit access in chats (the user's to give),
+// invites it into its chat in the same turn, and deletes it. Each change shows at once.
+{
+  "name": "agents-manage-d534",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Parity agent": {
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/mock-acp.mjs", "--parity"]
+          }
+        }
+      }
+    },
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Parity agent" },
+      "expect": { "model": "acp/Parity agent" },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please run parity agents make", "wait": true },
+      "expect": {
+        "answer": {
+          "$contains": "MOCK agents: guide read, made, changed, edit access refused, invited."
+        }
+      },
+      "timeoutMs": 60000
+    },
+    {
+      "state": "ide://agent/agents",
+      "expect": {
+        "$contains": "\"name\":\"painter\",\"label\":\"Painter\",\"role\":\"Images\",\"icon\":\"model\",\"description\":\"Makes pictures when asked.\",\"model\":\"acp/Parity agent\",\"access\":\"read\",\"source\":\"user\""
+      },
+      "timeoutMs": 10000
+    },
+    // Its page shows what the agent wrote.
+    { "run": "agent.editAgent", "input": { "name": "painter" } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "members": { "$contains": "painter" } }
+    },
+    { "wait": 600 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please run parity agents remove", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK agents: removed." } },
+      "timeoutMs": 60000
+    },
+    {
+      "state": "ide://agent/agents",
+      "expect": { "$not": { "$contains": "\"name\":\"painter\"" } },
+      "timeoutMs": 10000
+    }
+  ]
+}

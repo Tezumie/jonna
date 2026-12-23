@@ -30,7 +30,25 @@ test("agent guide: extensions cover the formats, the checks, the log and updatin
     ".acme/extensions/<name>",
   ])
     assert.ok(text.includes(needle), needle);
-  assert.deepEqual([...AGENT_GUIDE_TOPICS], ["extensions", "voice"]);
+  assert.deepEqual([...AGENT_GUIDE_TOPICS], ["extensions", "voice", "agents"]);
+});
+
+test("agent guide: agents names the commands and tells agents from subagents", () => {
+  assert.match(agentGuide(undefined, facts), /"topic": "agents"/);
+  const text = agentGuide("agents", facts);
+  for (const needle of [
+    "agent.createAgent",
+    "agent.updateAgent",
+    "agent.setSubagent",
+    "agent.deleteSubagent",
+    "agent.inviteAgent",
+    "ide://agent/agents",
+    "ide://agent/subagents",
+    "acp/Codex",
+    ".claude/agents",
+    ".acme/agents",
+  ])
+    assert.ok(text.includes(needle), needle);
 });
 
 test("agent guide: voice names every setting and the commands that check the setup", () => {

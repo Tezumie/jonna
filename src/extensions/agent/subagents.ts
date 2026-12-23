@@ -876,7 +876,7 @@ export function registerSubagents(
       title: "Configure a subagent",
       category: "Agent",
       description:
-        "Sets a subagent's model (provider/model; empty or inherit: the chat's model), turns it on or off, or sets one of your agents' reasoning effort and access in chats (D273: a group chat's Effort and Access lists; empty: the chat's). See ide://agent/subagents for the names.",
+        "Sets an agent's or a subagent's model (provider/model, or acp/<external agent> to run it on an external agent; empty or inherit: the chat's model), turns it on or off, or sets one of the user's agents' reasoning effort and access in chats (D273: a group chat's Effort and Access lists; empty: the chat's; only the user gives it edit). See ide://agent/agents and ide://agent/subagents for the names.",
       input: s.object({
         name: s.string(),
         model: s.string().describe("provider/model, or empty for the chat's").optional(),
@@ -899,8 +899,10 @@ export function registerSubagents(
           .optional(),
       }),
       effects: ["write"],
-      agent: "hidden",
-      run: async ({ name, model, agentModel, enabled, effort, access }) => {
+      run: async ({ name, model, agentModel, enabled, effort, access }, ctx) => {
+        // Edits kept without review are the user's to give (D273): not an agent's own call.
+        if (access === "edit" && ["agent", "acp", "mcp", "ext"].includes(ctx.caller.kind))
+          throw new Error("Only the user gives an agent edit access in chats (its Access list).");
         const def = registry.get(name);
         if (!def) throw new Error(`No subagent named ${name}.`);
         await setChoice(def.name, {
@@ -1028,7 +1030,6 @@ export function registerSubagents(
         scope: s.enum(["project", "user"] as const).optional(),
       }),
       effects: ["write"],
-      agent: "hidden",
       run: async ({ name, description, scope }, ctx) => {
         let n = name?.trim();
         let about = description?.trim();
@@ -1108,10 +1109,9 @@ export function registerSubagents(
       title: "Delete a subagent",
       category: "Agent",
       description:
-        "Deletes your or the project's subagent file (built-in subagents can only be turned off). Asks first when a person runs it.",
+        "Deletes one of the user's agents or a subagent, by `name`: its file goes to the trash (built-in subagents can only be turned off). Asks first when a person runs it.",
       input: s.object({ name: s.string() }),
       effects: ["write"],
-      agent: "hidden",
       palette: false,
       run: async ({ name }, ctx) => {
         const def = registry.get(name);

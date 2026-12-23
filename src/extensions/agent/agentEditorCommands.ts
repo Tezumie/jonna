@@ -274,7 +274,7 @@ export function registerAgentEditor(
       title: "Create agent",
       category: "Agent",
       description:
-        "Creates an agent file (D230): `label` is its name (the id and file name come from it unless `name` is given), `description` what it does (the main agent reads it to decide when to hand it work), `instructions` its prompt, `access` read (read-only), edit (reads and edits files) or full (every tool, commands too), or an explicit `tools` list; `icon` a face code (shape-color-eyes), or model (the default: the logo of the model it uses); `model` provider/model (default: the chat's); `scope` project (default with a folder) or user. The agent can then be delegated to and chatted with.",
+        'Creates an agent file (D230): `label` is its name (the id and file name come from it unless `name` is given), `description` what it does (the main agent reads it to decide when to hand it work), `instructions` its prompt, `access` read (read-only), edit (reads and edits files) or full (every tool, commands too), or an explicit `tools` list; `icon` a face code (shape-color-eyes), or model (the default: the logo of the model it uses); `model` who answers as it: provider/model, or acp/<external agent> (acp/Codex, acp/Claude Code…) to run it on an external agent (default: the chat\'s model); `scope` user (the default: in every project) or project. This is what "make me an agent" means in the IDE: it shows under Your agents in Customize, can be picked for a chat, invited into one and handed work. agent.updateAgent changes it afterwards.',
       input: s.object({
         label: s.string(),
         description: s.string(),
@@ -297,7 +297,6 @@ export function registerAgentEditor(
           .optional(),
       }),
       effects: ["write"],
-      agent: "hidden",
       palette: false,
       run: (input) => createAgent(input),
     }),
@@ -312,9 +311,10 @@ export function registerAgentEditor(
         "Opens one of your agents (or the project's) in the agent editor, by `name` (its id; ide://agent/agents lists them; `agent` is the main agent: its name, face and model, and the subagents). Asks which when omitted. A subagent's file opens in the text editor (agent.editSubagent).",
       input: s.object({ name: s.string().optional() }),
       effects: [],
-      agent: "hidden",
-      run: async ({ name }) => {
+      run: async ({ name }, ctx) => {
         let n = name;
+        if (!n && ctx.caller.kind !== "user" && ctx.caller.kind !== "frontend")
+          throw new Error("Name the agent (`name`; ide://agent/agents lists them).");
         // The main agent (D286): the same editor, with what can be changed of it.
         if (n === MAIN_MEMBER) return { tabId: openEditor(MAIN_MEMBER), name: MAIN_MEMBER };
         if (!n) {

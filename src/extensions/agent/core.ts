@@ -19,6 +19,7 @@ import { registerAcpRegistry } from "./acpRegistry";
 import { registerAgentConfig } from "./agentConfig";
 import { registerAgentEditor } from "./agentEditorCommands";
 import { agentHost } from "./agentHost";
+import { registerAgentManage } from "./agentManage";
 import { registerAiFeatures } from "./aiFeatures";
 import { approveRules } from "./approveDecisions";
 import {
@@ -389,6 +390,7 @@ export function activateAgentCore(
     registerAgentConfig(sub, services, providers, subagents, sessions);
     // D230: the agent editor tab, agent.newAgent / editAgent / duplicateAgent, ide://agent/agents.
     registerAgentEditor(sub, services, providers, subagents);
+    registerAgentManage(sub, services, subagents);
     registerInlineReview(sub, services, sessions);
     registerAgentIgnore(sub, services);
     const opened = registerOpenedTracking(sub, services);

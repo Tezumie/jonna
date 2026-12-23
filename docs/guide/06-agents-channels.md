@@ -74,6 +74,11 @@ them. By default it shows its model's logo.
 
 ## Create and edit agents
 
+You can also just ask in a chat: "make me an agent that reviews pull requests", "run that agent
+on Codex", "delete the test agent". The chat's agent (the main agent, or an external one such
+as Claude Code) creates, changes and removes your agents with the same commands this page
+uses, and asks first unless the chat is in Auto. Only you give an agent edit access in chats.
+
 **New agent…** (the **+** beside Direct messages, or the Agents page) opens the agent editor, one
 tab per agent. [New agent…](command:agent.newAgent)
 

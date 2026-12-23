@@ -5294,3 +5294,14 @@ In an installed release with a newer version out:
    colored a moment after the answer ends, with no restart.
 2. Claude Dark, a Git Bash terminal: the prompt's green is the green of a string in an open
    file, and the other colors are as bright as the editor's.
+
+## D534 — A chat's agent manages your agents
+
+1. In a chat on Claude Code, ask "make me an agent that only writes commit messages". It
+   appears under Your agents in Customize without a restart, and the chat says where it is.
+   No file appears in `~/.claude/agents`.
+2. "Run it on Codex": its row's model changes to Codex at once.
+3. "Bring it into this chat": it joins and answers next.
+4. "Delete it": it goes, and Restore from trash brings it back.
+5. Not in Auto: each of these asks first in the chat.
+6. Edit an agent's file in another editor, come back to the window: its page shows the change.

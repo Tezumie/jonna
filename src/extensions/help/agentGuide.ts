@@ -4,7 +4,7 @@
 // the IDE as VS Code. `help.agentGuide` returns these texts; the MCP server's instructions point
 // at it. DOM-free and tested. No product name: "the IDE".
 
-export const AGENT_GUIDE_TOPICS = ["extensions", "voice"] as const;
+export const AGENT_GUIDE_TOPICS = ["extensions", "voice", "agents"] as const;
 export type AgentGuideTopic = (typeof AGENT_GUIDE_TOPICS)[number];
 
 export interface AgentGuideFacts {
@@ -55,6 +55,12 @@ Check before you describe them to the user.
 ## Extending the IDE
 To add a feature to the IDE itself (a command, view, panel, theme, file viewer; users may say
 mod or plugin), build an extension. Read help.agentGuide { "topic": "extensions" } first.
+
+## The user's agents
+The IDE has agents of its own (Customize, Agents: "Your agents"): each has a name, a face,
+instructions and a model, can be picked for a chat, and can be handed work. When the user asks
+you to make, change or remove an agent, they mean one of these unless they say otherwise: read
+help.agentGuide { "topic": "agents" } first. Your own subagent format is something else.
 
 ## Voice
 Dictation (the microphone in the message box) and Read aloud (the speaker under answers) can use
@@ -123,6 +129,76 @@ Try it: agent.voice.transcribeFile { "path": "<an audio file in the workspace>" 
   rights every time the feature is used: keep it to what the feature needs.`;
 }
 
+function agents({ workspaceFolder }: AgentGuideFacts): string {
+  return `# The user's agents (for agents)
+
+The IDE keeps two kinds, and they are easy to mix up:
+- **Agents** ("Your agents" in Customize, Agents): who the user talks to. Each has a name, a
+  face, a role, instructions, a model and an access level. The user picks one for a chat, types
+  @Name to bring one in, or lets agents hand work to each other. ide://agent/agents lists them.
+- **Subagents**: workers an agent runs for one task, which report back and are never talked
+  to. These are Claude Code files (.claude/agents/*.md in the project or the home folder).
+  ide://agent/subagents lists them.
+"Make me an agent" means the first kind unless the user says subagent, or names Claude Code's
+own. A file you write in your own subagent format is not one of the user's agents and doesn't
+show under Your agents.
+
+## Which kind to make
+Decide from what the user wants done, and say which you chose and why:
+- **Another product does the work** (Codex makes the images, another agent reviews): an agent
+  with \`model\` acp/<that agent>. Only an agent can run on an external agent. A subagent of
+  yours runs on your own models, so it could only call the other product through a script.
+- **Someone to talk to or @mention**, or a standing role with its own instructions: an agent.
+- **A private worker for one kind of task** that reports back and is never talked to (run the
+  tests, search the code), on your own models: a subagent.
+When both would do, make the agent: the user sees it under Your agents and can pick it.
+
+## Manage them with commands
+Use these rather than writing the files: they check the name, put the file in the right folder
+and apply at once (no restart, and nothing for the user to reopen).
+- agent.createAgent { label, description, instructions, role, access, model, scope }: a new
+  agent. \`label\` is its name as shown (its id comes from it). \`description\` says what it
+  does and when to hand it work: other agents read it. \`access\`: read (the default), edit, or
+  full (commands too). \`scope\`: user (the default: in every project) or project.
+- agent.updateAgent { name, … }: changes only the fields given (label, role, description,
+  instructions, icon, access, tools, mode, maxSteps, model, enabled). \`instructions\` replaces
+  the whole prompt.
+- agent.setSubagent { name, model, enabled }: the model or the switch alone, for an agent or a
+  subagent.
+- agent.deleteSubagent { name }: an agent's or a subagent's file goes to the trash.
+- agent.editAgent { name }: opens the agent's page for the user to look at.
+- agent.newSubagent { name, description, scope }: a subagent file, when that is what they want.
+Changing these asks the user in your chat unless they work in Auto.
+
+## Who answers as the agent
+\`model\` is provider/model for a model set up in the IDE, or acp/<external agent> to run the
+agent on an external agent the user has installed and signed in to (acp/Claude Code,
+acp/Codex…; ide://agent/registry says which are installed, and as which acp/<name>). Left out, the agent answers on the chat's
+model. Choose an external agent when the work needs something only it has, such as its own
+image tool or its sign-in: then write the instructions for that agent's tools, not yours.
+
+## Writing one
+- Instructions address the agent ("You make images…"), say what it handles and what it hands
+  back, and name no tool the agent may not have: an agent can run on any model.
+- Paths in instructions are whole paths; "~" and one shell's syntax aren't safe to assume
+  (Windows users have PowerShell).
+- Give it the least access that does the job.
+
+## Using one afterwards
+- agent.inviteAgent { agent } brings it into your chat to answer next.
+- "Let agents hand work to each other" (Customize, Agents) is the user's switch: say so when
+  it is off and they expect agents to pass work on, and leave it to them.
+- Tell the user where it is: under Your agents, and in a chat's agent picker.
+
+## The files, if you must read one
+A Markdown file with a header (name, label, role, icon, description, model, and optionally
+tools, permissionMode: plan for read-only, mode, maxTurns) and the instructions under it. The
+user's are in the agents folder beside the IDE's user settings; a project's in
+${workspaceFolder}/agents. ide://agent/agents gives each one's \`path\`. A file changed by hand
+is read again when the window comes back to the front or the next message is sent, so after
+writing one yourself, run agent.updateAgent { name } (no other field) to load it now.`;
+}
+
 function extensions({ workspaceFolder }: AgentGuideFacts): string {
   return `# Building an extension for this IDE (for agents)
 
@@ -183,5 +259,6 @@ like VS Code.
 /** The guide's text: the overview, or one topic. */
 export function agentGuide(topic: AgentGuideTopic | undefined, facts: AgentGuideFacts): string {
   if (topic === "voice") return voice();
+  if (topic === "agents") return agents(facts);
   return topic === "extensions" ? extensions(facts) : overview(facts);
 }

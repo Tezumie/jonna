@@ -27,6 +27,22 @@ export const customModes = signal<readonly CustomMode[]>([]);
 /** The user's agents as chat modes (D230), set by the subagent registry; merged in after modes. */
 export const agentModes = signal<readonly CustomMode[]>([]);
 
+/** The reload running now (or the last one): what `modesSettled` waits for. */
+let settling: Promise<void> = Promise.resolve();
+/**
+ * Resolves once the modes follow the agents as they are now: the reload an agent list change
+ * starts runs on its own, and a chat with a new agent needs its mode there first (D232, D534).
+ */
+export async function modesSettled(): Promise<void> {
+  // The effect that starts a reload runs after the agents change: a turn for it first.
+  await Promise.resolve();
+  let seen: Promise<void> | null = null;
+  while (seen !== settling) {
+    seen = settling;
+    await seen.catch(() => {});
+  }
+}
+
 const FOLDERS: readonly [string, RegExp][] = [
   [".github/chatmodes", /\.chatmode\.md$/i],
   [".github/agents", /\.agent\.md$/i],
@@ -68,11 +84,15 @@ async function folderModes(services: WorkbenchServices): Promise<CustomMode[]> {
 export function registerCustomModes(sub: DisposableStore, services: WorkbenchServices): void {
   const { dispatcher, settings, workspace, state } = services;
   let generation = 0;
-  const reload = async () => {
+  const load = async () => {
     const mine = ++generation;
     const user = parseModeSetting(settings.peek("agent.customModes"));
     const folder = await folderModes(services);
     if (mine === generation) customModes.value = mergeModes([...agentModes.peek()], user, folder);
+  };
+  const reload = (): Promise<void> => {
+    settling = load();
+    return settling;
   };
   void reload();
   sub.add(
