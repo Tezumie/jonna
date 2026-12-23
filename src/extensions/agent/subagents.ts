@@ -315,12 +315,17 @@ export class SubagentRegistry {
     }
     // A subagent file named as a built-in one (explore, plan, reviewer, general) replaces it, as
     // in Claude Code: the explore tool and the automatic review run what it says.
+    const next = [
+      ...mergeSubagents(...agents),
+      ...mergeSubagents(...subagents, [EXPLORE_ENTRY, ...BUILTIN_SUBAGENTS]),
+    ];
+    // Read again and nothing changed (the window came back to the front, D534): the list stays
+    // the same object, or every chat would rebuild its modes, take the focus into its message
+    // box and close an open menu (D545).
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
     batch(() => {
-      this.list.value = [
-        ...mergeSubagents(...agents),
-        ...mergeSubagents(...subagents, [EXPLORE_ENTRY, ...BUILTIN_SUBAGENTS]),
-      ];
-      this.problems.value = problems;
+      if (!same(this.list.peek(), next)) this.list.value = next;
+      if (!same(this.problems.peek(), problems)) this.problems.value = problems;
     });
   }
 

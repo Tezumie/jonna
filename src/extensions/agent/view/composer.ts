@@ -543,11 +543,17 @@ export class Composer implements Disposable {
     );
     // What was typed here and not sent comes back with the chat (D544); a new chat takes what
     // a new chat that was left still held.
-    // A moment later: a new chat that takes this one's place is built before the one it
-    // replaces is put away, and that one's text is the one to take.
-    queueMicrotask(() => {
-      if (this.input.value) return;
-      const unsent = unsentText.restore(session.id, session.items.length > 0);
+    // Once the chat is read from disk: until then one from the list looks like a new chat (no
+    // messages yet) and would take a new chat's text. And a moment later: a new chat that
+    // takes another's place is built before that one is put away, and its text is the one
+    // to take.
+    let gone = false;
+    this.store.add({ dispose: () => (gone = true) });
+    const loaded = session.loaded().catch(() => false);
+    void loaded.then(() => {
+      this.chatRead = true;
+      if (gone || this.input.value) return;
+      const unsent = unsentText.restore(session.id, !this.isNewChat());
       if (!unsent) return;
       this.input.value = unsent;
       this.autosize();
@@ -1104,10 +1110,28 @@ export class Composer implements Disposable {
     if (submit) this.submit();
   }
 
+  /** Its chat was read from disk (or there was nothing to read). */
+  private chatRead = false;
+  /**
+   * A new chat: nothing said yet, and not a channel's conversation, a thread or a fork, which
+   * have a place of their own to come back to. Not known until the chat is read: one from
+   * the list has no messages for a moment.
+   */
+  private isNewChat(): boolean {
+    const { session } = this.host;
+    return (
+      this.chatRead &&
+      session.items.length === 0 &&
+      !session.keepsTitle &&
+      !session.parent &&
+      !session.forkOf
+    );
+  }
+
   dispose(): void {
     // Text set without typing (dictation, a message coming back) is kept too.
     const { session } = this.host;
-    unsentText.left(session.id, this.input.value, session.items.length > 0);
+    unsentText.left(session.id, this.input.value, !this.isNewChat());
     this.recorder?.dispose();
     this.menu?.dispose();
     this.store.dispose();

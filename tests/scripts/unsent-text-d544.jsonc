@@ -2,6 +2,7 @@
 // in the box, and a new chat that was left hands its text to the next new chat.
 {
   "name": "unsent-text-d544",
+  "testTimeout": 420,
   "startLayout": "agent",
   "steps": [
     {
@@ -9,6 +10,10 @@
       "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
     },
     { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    // A chat with nothing typed in it, for the end of the script.
+    { "run": "agent.send", "input": { "message": "first", "wait": true }, "timeoutMs": 30000 },
+    { "state": "ide://agent/session", "save": "b" },
+    { "run": "agent.newSession" },
     { "run": "agent.send", "input": { "message": "hello", "wait": true }, "timeoutMs": 30000 },
     { "state": "ide://agent/session", "save": "a" },
     {
@@ -54,6 +59,35 @@
       "run": "dev.inspectDom",
       "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
       "expect": [{ "value": "" }],
+      "timeoutMs": 5000
+    },
+    // A chat read from disk is not a new chat: it doesn't take the text of
+    // the new chat that was left for it, and New chat still has it.
+    // (Chats nobody shows are dropped from memory every two minutes.)
+    { "run": "agent.openSession", "input": { "session": "${b.id}" } },
+    { "run": "layout.closeTab" },
+    { "run": "agent.newSession" },
+    { "wait": 130000 },
+    {
+      "run": "dev.setValue",
+      "input": {
+        "selector": ".dock-body > :not([hidden]) .agent-input",
+        "value": "typed before an old chat"
+      }
+    },
+    { "run": "agent.openSession", "input": { "session": "${b.id}" } },
+    { "wait": 1500 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "" }],
+      "timeoutMs": 5000
+    },
+    { "run": "agent.newSession" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "typed before an old chat" }],
       "timeoutMs": 5000
     }
   ]

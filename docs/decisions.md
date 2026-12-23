@@ -137,6 +137,7 @@ unless noted.
 | · The dictation bars follow a quiet microphone | D542 |
 | · The Chats list: titles fade, the top edge fades when scrolled, faces show on hover | D543 |
 | · What was typed and not sent stays with its chat | D544 |
+| · A chat from the list doesn't take a new chat's text; the agents list stays when a re-read finds nothing new | D545 |
 
 ## Seeded from PLAN §19
 
@@ -19421,3 +19422,25 @@ restart starts clean.
 **Checked.** A unit test for the store; `unsent-text-d544`: text typed in a chat is there
 after a visit to a new chat, the new chat's text comes back on New chat, and a sent text does
 not.
+
+## D545 — A chat from the list doesn't take a new chat's text; the agents list stays when a re-read finds nothing new
+
+**Why.** The owner typed in a new chat, clicked an old chat in the list, and the text showed
+in the old chat's box; New chat again was empty. A chat opened from the list has no messages
+for a moment, until it is read from disk, so D544 took it for a new chat and gave it the text
+that waited.
+
+**Decided.**
+
+- The composer decides what its chat is only once the chat is read (`session.loaded()`), and
+  a new chat is one with no messages that is not a channel's conversation, a thread or a fork
+  (`isNewChat`). Until it is read, its text is kept under its own id and nothing is handed on.
+- Found on the way: `registry.refresh()` (which D534 runs each time the window comes to the
+  front) replaced the list of agents with an equal new one, and every chat rebuilt its modes
+  for it. The list and the problems now change only when what was read differs.
+
+**Checked.** `unsent-text-d544` has the owner's steps with a chat read from disk (one the
+sweep dropped from memory after two minutes): it fails without the fix in the same way and
+passes with it. The related scripts pass but `details-per-chat-d482`, whose menu closed when
+the dock's focus request (run on the next frame) arrived late in a window that was not in
+front while the machine was in use; not traced to a change, to run again on a quiet machine.
