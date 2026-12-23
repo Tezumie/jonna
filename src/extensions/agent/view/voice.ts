@@ -1,6 +1,7 @@
 // The composer's voice input (D180): records from the microphone (MediaRecorder), shows a live
 // waveform while you talk (an AnalyserNode's loudness, one bar every ~60 ms scrolling left, like
 // the dictation bars in other chat apps), and hands the audio to the host to transcribe.
+import { meterLevel } from "../../../core/agent/voice";
 import { h } from "../../../core/dom/index";
 import { type Disposable, DisposableStore, toDisposable } from "../../../core/lifecycle/index";
 
@@ -81,15 +82,22 @@ export class VoiceRecorder implements Disposable {
     const analyser = this.context.createAnalyser();
     analyser.fftSize = 512;
     this.context.createMediaStreamSource(this.stream).connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
+    // Floats: in bytes a quiet microphone's speech rounds to silence, and the bars stayed dots.
+    const samples = new Float32Array(analyser.fftSize);
+    // Some start suspended until asked (the levels would all read zero).
+    void this.context.resume().catch(() => {});
+    let peak = 0;
     this.started = performance.now();
     this.recorder.start(250);
     const timer = window.setInterval(() => {
-      analyser.getByteTimeDomainData(samples);
+      analyser.getFloatTimeDomainData(samples);
       let sum = 0;
-      for (const v of samples) sum += ((v - 128) / 128) ** 2;
-      // RMS, scaled so speech fills most of the height and silence is a dotted line.
-      this.levels.push(Math.min(1, Math.sqrt(sum / samples.length) * 4));
+      for (const v of samples) sum += v * v;
+      // Loudness against the loudest lately, so speech fills the height on any microphone
+      // and silence is a dotted line.
+      const bar = meterLevel(Math.sqrt(sum / samples.length), peak);
+      peak = bar.peak;
+      this.levels.push(bar.level);
       if (this.levels.length > 400) this.levels.shift();
       this.draw();
       const seconds = (performance.now() - this.started) / 1000;

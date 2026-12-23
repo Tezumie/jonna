@@ -134,6 +134,7 @@ unless noted.
 | · An asked agent's run opens its chat from Background tasks | D539 |
 | · A file an agent opens goes beside its chat, not over it | D540 |
 | · The context card's row for an external agent's own part is "System and tools" | D541 |
+| · The dictation bars follow a quiet microphone | D542 |
 
 ## Seeded from PLAN §19
 
@@ -19366,3 +19367,19 @@ skills, memory) can't be told apart from outside. A row can carry a `hint`, and 
 tooltip says what it covers.
 
 **Checked.** The unit test for the breakdown and `acp-parity-d489`.
+
+## D542 — The dictation bars follow a quiet microphone
+
+**Why.** The owner dictated and saw only the dotted line for the first seconds, then bars a
+few pixels tall, though the words were heard. Two causes: the level was read as bytes, where
+speech quieter than 1/128 of full scale rounds to silence, and it was scaled by a fixed 4x,
+which leaves a quiet microphone's speech near the floor.
+
+**Decided.** The level is read as floats and drawn against the loudest heard lately
+(`meterLevel` in `core/agent/voice.ts`): the peak starts at a quiet voice's level, follows
+anything louder at once and fades over a few seconds, and the square root lifts soft speech.
+Room noise under a small floor is still a dot. The audio context is resumed when recording
+starts, for systems that start it suspended.
+
+**Checked.** A unit test for the bar math. Not checked with a real microphone here: the
+owner's dictation is the test.

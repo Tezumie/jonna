@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ON_DEVICE, pickVoiceProvider, splitSubmitWord, voiceRoute } from "./voice";
+import { meterLevel, ON_DEVICE, pickVoiceProvider, splitSubmitWord, voiceRoute } from "./voice";
 
 test("voice: Groq first, then OpenAI; a chosen provider needs a model unless known (D180)", () => {
   const providers = [
@@ -86,4 +86,21 @@ test("voiceRoute: a downloaded model first, then a keyed service, else setup (D3
     voiceRoute({ chosen: "gone", pick: null, localModel: "base", installed: [] }).kind,
     "setup",
   );
+});
+
+test("the dictation meter: a quiet voice still moves the bars, silence is a dot (D542)", () => {
+  // Silence and room noise: nothing.
+  assert.equal(meterLevel(0, 0).level, 0);
+  assert.equal(meterLevel(0.002, 0).level, 0);
+  // A quiet microphone (speech around 0.01): well off the floor, where 4x the loudness gave 4%.
+  assert.ok(meterLevel(0.01, 0).level > 0.5);
+  // A loud one fills the height without every bar pinned: softer speech after it is lower.
+  const loud = meterLevel(0.3, 0);
+  assert.equal(loud.level, 1);
+  const after = meterLevel(0.08, loud.peak);
+  assert.ok(after.level > 0.4 && after.level < 0.6);
+  // The peak fades, so the bars grow back after one loud sound.
+  let peak = loud.peak;
+  for (let i = 0; i < 400; i++) peak = meterLevel(0.01, peak).peak;
+  assert.ok(peak < 0.05);
 });

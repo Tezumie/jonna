@@ -5357,3 +5357,9 @@ In an installed release with a newer version out:
 2. With Background tasks (or any other tab) beside the chat: the file opens there as a tab.
 3. With an editor group open: the file opens with the editors.
 4. Open a file yourself from the explorer: it opens as before.
+
+## D542 — The dictation bars
+
+1. Click the microphone and speak at a normal level: bars rise from the first word and reach
+   most of the height on the loud syllables, on a quiet microphone too.
+2. Stay silent: the line is dots. Speak again: bars return.

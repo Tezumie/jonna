@@ -7,6 +7,7 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 
 - The Context card's row for an external agent's own part is "System and tools" (it was cut
   off).
+- Dictation's bars move from the first word, on a quiet microphone too.
 
 ## 0.1.38
 

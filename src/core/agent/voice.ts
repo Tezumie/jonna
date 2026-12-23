@@ -121,3 +121,21 @@ export function splitSubmitWord(
   }
   return { text: trimmed, submit: false };
 }
+
+/** Below this loudness (RMS, 0..1) it is the room, not a voice: a dot. */
+const METER_QUIET = 0.003;
+/** The loudest the meter assumes before it has heard anything louder: a quiet voice. */
+const METER_FLOOR = 0.03;
+/** How much of the loudest level so far is kept each bar (it fades over a few seconds). */
+const METER_DECAY = 0.995;
+
+/**
+ * One bar of the dictation waveform (D542): how tall, 0..1, for loudness `rms`, measured
+ * against the loudest heard lately (`peak`), so a quiet microphone still moves the bars and a
+ * loud one doesn't pin them. The square root lifts soft speech. Returns the peak to pass next.
+ */
+export function meterLevel(rms: number, peak: number): { level: number; peak: number } {
+  const next = Math.max(peak * METER_DECAY, rms, METER_FLOOR);
+  if (!(rms > METER_QUIET)) return { level: 0, peak: next };
+  return { level: Math.min(1, Math.sqrt(rms / next)), peak: next };
+}
