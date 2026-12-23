@@ -17,7 +17,7 @@ import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
 import { agentFor } from "./acpOneShot";
 import { agentFiles } from "./agentManage";
-import { ensureChatFolder } from "./chatFolder";
+import { ensureChatFolder, shareChatFolder } from "./chatFolder";
 import { customModes } from "./customModes";
 import { newId } from "./ids";
 import { mainAgent } from "./mainAgent";
@@ -108,7 +108,7 @@ async function taskMessage(
     ...(withInstructions && def.prompt ? [`Your instructions:\n${def.prompt}`] : []),
     ...(root
       ? [
-          `The asking chat works in ${root}: save what you make there unless the task names another place.`,
+          `You work in ${root}, where the asking chat works too: save what you make there unless the task names another place, once, with no copy elsewhere.`,
         ]
       : []),
     `The task:\n${task}`,
@@ -152,9 +152,16 @@ export async function runAgentTask(
   if (model?.startsWith("acp/") && !agentFor(services, model))
     throw new Error(`${label} runs on ${model.slice(4)}, which isn't set up (Customize, Models).`);
 
+  const runId = newId("s");
   const child = sessions.get();
   const title = (opts.title?.trim() || task.split("\n")[0] || "").slice(0, 60);
-  child.title.value = `${label}: ${title}`;
+  const named = `${label}: ${title}`;
+  child.title.value = named;
+  // Not one of the user's chats in the Chats list (they didn't start it): it belongs to the
+  // chat that asked, whose Background tasks show it, as a thread belongs to its message.
+  if (from) child.parent = { session: from.id, item: runId, author: askerName(from), text: title };
+  // With no folder open it works in the asking chat's folder, not one of its own (D538).
+  if (from) shareChatFolder(child.id, from.id);
   if (mode) child.setAgent(mode as ChatMode);
   // A subagent on an external agent: the chat is that agent's, told the subagent's instructions.
   else if (model) child.model.value = model;
@@ -163,7 +170,6 @@ export async function runAgentTask(
   runChats.set(child.id, { depth, from: from?.id ?? "" });
   sessions.changed();
 
-  const runId = newId("s");
   const text = await taskMessage(deps, from, def, task, sub);
   let stopped = false;
   if (from)
@@ -212,6 +218,12 @@ export async function runAgentTask(
     } finally {
       watch.dispose();
       clearInterval(cancelTimer);
+      // The name it was given stays: an agent's own name for it would be about this task's
+      // wording, not the work.
+      if (child.title.peek() !== named) {
+        child.title.value = named;
+        void child.save();
+      }
     }
     failure ||= child.error.peek() ?? "";
     const answer = lastAnswer(child).slice(0, REPORT_CHARS);

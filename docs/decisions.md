@@ -130,6 +130,7 @@ unless noted.
 | · The home folder's subagents are read and written; an agent is found by the name it shows | D535 |
 | · An external agent is told who it can hand the chat to, and to close what it opened | D536 |
 | · An agent does a task for a chat and returns its result; subagents on external agents | D537 |
+| · An asked agent's chat stays out of the Chats list and works in the asking chat's folder | D538 |
 
 ## Seeded from PLAN §19
 
@@ -19295,3 +19296,23 @@ result, the run is in its background tasks, and with the switch off it is refuse
 `ask-agent-d537`: the built-in agent's `ask_agent` returns the result of an agent on the
 mock external agent; a subagent set to the external agent answers through `delegate`. Not
 tried with real Codex.
+
+## D538 — An asked agent's chat stays out of the Chats list and works in the asking chat's folder
+
+**Why.** The owner tried D537 with a real image agent on Codex, with no folder open. Its chat
+appeared in the Chats list under a name the agent had made up from the task's wording, and
+the picture was saved in that chat's own folder, so the asking chat copied it: two copies of
+one image.
+
+**Decided.**
+
+- The asked agent's chat is a thread of the chat that asked (`parent`), which the Chats list
+  leaves out; the run in Background tasks is where it is followed. It keeps the name it was
+  given ("<agent>: <task>") whatever the agent names its own session.
+- With no folder open it works in the asking chat's folder (`shareChatFolder`,
+  `chatFolderOwner` in `chatFolder.ts`; an external agent starts there too), and is told to
+  save once, there.
+
+**Checked.** `ask-agent-d537` and `agents-manage-d534` still pass, and a screenshot shows the
+Chats list without the asked agent's chat. The shared folder wasn't checked by a script: the
+tests run with a folder open.

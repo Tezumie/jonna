@@ -5335,3 +5335,10 @@ In an installed release with a newer version out:
 5. A subagent's model menu offers external agents; set one, and have the IDE's own agent
    delegate to it: the result comes back.
 6. With the switch off, a chat's agent that tries is told the switch is off.
+
+## D538 — Where an asked agent's chat and files go
+
+1. With no folder open, ask a chat for a picture so it asks the image agent: the Chats list
+   gains no chat for the image agent, and Background tasks shows its run.
+2. The picture is saved once, in the asking chat's folder (Open chat folder shows it); the
+   asking agent doesn't copy it.

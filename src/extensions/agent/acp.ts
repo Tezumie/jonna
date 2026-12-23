@@ -68,6 +68,7 @@ import { rememberSettings } from "./acpSettingsCache";
 import { AgentSubagents } from "./acpSubagents";
 import { agentHost } from "./agentHost";
 import { backgroundProcesses } from "./backgroundProcesses";
+import { chatFolderOwner } from "./chatFolder";
 import { agentNamedChat } from "./chatTitle";
 import { isThisWorkspace } from "./chatWorkspace";
 import { registerSlashSource } from "./composerExtras";
@@ -1228,7 +1229,7 @@ export class AcpBackend {
           `${this.config.name} wasn't started: ${each} is a risky folder (files from the web can hold instructions for agents). Open a project folder instead, or allow it when asked.`,
         );
     }
-    const root = folder ?? (await scratchIpc.dir(this.session.id));
+    const root = folder ?? (await scratchIpc.dir(chatFolderOwner(this.session.id)));
     if (!folder) setChatFolder(this.session.id, root);
     this.root = root;
     this.scratch = !folder;

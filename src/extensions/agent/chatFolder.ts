@@ -8,13 +8,24 @@ import { scratchIpc } from "../../core/ipc/agent";
 import type { WorkbenchServices } from "../../workbench/services";
 import { setChatFolder } from "./toolRoots";
 
+/**
+ * Chats that work in another chat's folder (D538): an agent doing a task for a chat makes its
+ * files where that chat works, so nothing is made twice or copied across.
+ */
+const shared = new Map<string, string>();
+export function shareChatFolder(session: string, owner: string): void {
+  shared.set(session, chatFolderOwner(owner));
+}
+/** The chat whose folder `session` works in: its own unless it shares one. */
+export const chatFolderOwner = (session: string): string => shared.get(session) ?? session;
+
 /** Makes chat `session`'s own folder when no folder is open, and returns it (else null). */
 export async function ensureChatFolder(
   services: WorkbenchServices,
   session: string,
 ): Promise<string | null> {
   if (services.workspace.root.peek()) return null;
-  const folder = await scratchIpc.dir(session);
+  const folder = await scratchIpc.dir(chatFolderOwner(session));
   setChatFolder(session, folder);
   return folder;
 }
