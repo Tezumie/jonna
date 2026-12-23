@@ -8,6 +8,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - The Context card's row for an external agent's own part is "System and tools" (it was cut
   off).
 - Dictation's bars move from the first word, on a quiet microphone too.
+- What you typed and didn't send stays with its chat when you look at another one, and a new
+  chat you left hands its text to the next new chat.
 - The Chats list is quieter: long titles fade out, and a chat's face shows when you hover it
   or it is the open chat.
 

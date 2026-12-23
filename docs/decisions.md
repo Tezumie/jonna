@@ -136,6 +136,7 @@ unless noted.
 | · The context card's row for an external agent's own part is "System and tools" | D541 |
 | · The dictation bars follow a quiet microphone | D542 |
 | · The Chats list: titles fade, the top edge fades when scrolled, faces show on hover | D543 |
+| · What was typed and not sent stays with its chat | D544 |
 
 ## Seeded from PLAN §19
 
@@ -19401,3 +19402,22 @@ chat…) and of channels keep their icons.
 
 **Checked.** Screenshots of a full list at rest and scrolled. The hover motion can't be
 triggered by a script (a scripted hover doesn't set `:hover`): the owner's to judge.
+
+## D544 — What was typed and not sent stays with its chat
+
+**Why.** Text typed in a chat's box was lost when another chat took its tab: back in the
+chat, the box was empty. A new chat was worse: left before its first message it is gone from
+the list, and so was its text. The owner's reference keeps both, and asked to mind several new
+chats, since the IDE can have many open.
+
+**Decided.** `core/agent/unsentText.ts`, wired in the composer: each chat's box text is kept
+by chat id as it is typed and when the box goes away, and put back when the chat's box is
+built again; sending clears it. A new chat (no messages yet) that goes away with text hands it
+to a short waiting list, and the next new chat built takes the newest: so "New chat" again
+shows what was typed. New chats open side by side each keep their own box and take nothing
+from each other; one that is left waits for the next new chat, up to five. In memory only: a
+restart starts clean.
+
+**Checked.** A unit test for the store; `unsent-text-d544`: text typed in a chat is there
+after a visit to a new chat, the new chat's text comes back on New chat, and a sent text does
+not.

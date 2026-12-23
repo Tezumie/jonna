@@ -1,0 +1,60 @@
+// D544: what was typed and not sent stays with its chat: back from another chat it is still
+// in the box, and a new chat that was left hands its text to the next new chat.
+{
+  "name": "unsent-text-d544",
+  "startLayout": "agent",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    { "run": "agent.send", "input": { "message": "hello", "wait": true }, "timeoutMs": 30000 },
+    { "state": "ide://agent/session", "save": "a" },
+    {
+      "run": "dev.setValue",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "value": "kept for A" }
+    },
+    // A new chat: its box is empty, and it gets a text of its own.
+    { "run": "agent.newSession" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "" }],
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.setValue",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "value": "for a new chat" }
+    },
+    // Back to the first chat: its text is there.
+    { "run": "agent.openSession", "input": { "session": "${a.id}" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "kept for A" }],
+      "timeoutMs": 5000
+    },
+    // New chat again: the text of the new chat that was left.
+    { "run": "agent.newSession" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "for a new chat" }],
+      "timeoutMs": 5000
+    },
+    // Sent: the box is empty, and stays so in the next new chat.
+    {
+      "run": "dev.type",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "key": "Enter" }
+    },
+    { "wait": 1500 },
+    { "run": "agent.newSession" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "" }],
+      "timeoutMs": 5000
+    }
+  ]
+}

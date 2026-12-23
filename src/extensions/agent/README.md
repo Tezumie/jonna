@@ -702,6 +702,8 @@ Usage stays a tab of its own.
   since D534, a chat's agent keeps the user's agents. `agentFiles.reload()` reads the folders
   again and waits for the chat modes (`modesSettled`): `agent.inviteAgent` runs it for an
   agent's call, and the window coming to the front reloads too (nothing watches the folders).
+- Unsent text (D544): `core/agent/unsentText.ts` keeps each chat's box text by chat id (and
+  a left new chat's for the next new chat); the composer restores, records and clears it.
 - `agentRuns.ts` (D537): `agent.askAgent {agent, task, title?, background?, session?}` and the
   `ask_agent` tool: one of the user's agents does a task in a chat of its own, on its own model,
   and its last message is the result (`runAgentTask`); the run is in the asking chat's

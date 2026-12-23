@@ -5370,3 +5370,11 @@ In an installed release with a newer version out:
 2. Scroll the list: its top rows fade under Customize; at the top there is no fade.
 3. Rows show no face; hover one and its face rises in while the title slides right. The open
    chat's face stays. Tab to a row with the keyboard: its face shows.
+
+## D544 — Unsent text
+
+1. Type in a chat without sending, open another chat from the list, come back: the text is
+   in the box.
+2. New chat, type, open an old chat, New chat again: the text is there. Send it: the next new
+   chat is empty.
+3. Two new chats side by side with different text: each keeps its own.

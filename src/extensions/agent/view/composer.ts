@@ -10,6 +10,7 @@ import { customModeId, EFFORT_VALUES, effortLabel } from "../../../core/agent/ch
 import type { FaceSpec } from "../../../core/agent/faces";
 import { contextMentionCard } from "../../../core/agent/mentions";
 import { budgetState, formatCost } from "../../../core/agent/prices";
+import { unsentText } from "../../../core/agent/unsentText";
 import { splitSubmitWord } from "../../../core/agent/voice";
 import { h, on } from "../../../core/dom/index";
 import { type Disposable, DisposableStore } from "../../../core/lifecycle/index";
@@ -540,6 +541,19 @@ export class Composer implements Disposable {
         }
       }),
     );
+    // What was typed here and not sent comes back with the chat (D544); a new chat takes what
+    // a new chat that was left still held.
+    // A moment later: a new chat that takes this one's place is built before the one it
+    // replaces is put away, and that one's text is the one to take.
+    queueMicrotask(() => {
+      if (this.input.value) return;
+      const unsent = unsentText.restore(session.id, session.items.length > 0);
+      if (!unsent) return;
+      this.input.value = unsent;
+      this.autosize();
+      this.syncSend();
+    });
+    this.store.add(on(this.input, "input", () => unsentText.typed(session.id, this.input.value)));
     // A picked slash command arrives as a draft.
     this.store.add(
       effect(() => {
@@ -736,6 +750,7 @@ export class Composer implements Disposable {
     if (!text && !attached) return;
     // While the agent works, a message is queued for its next step (agent.send decides).
     this.input.value = "";
+    unsentText.sent(session.id);
     this.autosize();
     this.syncSend();
     this.host.send(text);
@@ -1090,6 +1105,9 @@ export class Composer implements Disposable {
   }
 
   dispose(): void {
+    // Text set without typing (dictation, a message coming back) is kept too.
+    const { session } = this.host;
+    unsentText.left(session.id, this.input.value, session.items.length > 0);
     this.recorder?.dispose();
     this.menu?.dispose();
     this.store.dispose();
