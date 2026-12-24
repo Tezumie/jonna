@@ -5397,3 +5397,33 @@ In an installed release with a newer version out:
 1. Open a folder with a file of a language whose extension runs code (a VS Code extension
    with a language server), keep that file open, answer "Trust folder".
 2. Quit and start again: the folder and the file come back and nothing asks about trust.
+
+## Chats the agent starts (D550)
+
+1. In a chat, ask the agent to "start a separate chat that lists the files in src and reports
+   back". A card asks to start it; allow. A "Started a new chat" card appears with Open chat.
+2. When the new chat finishes, "Report from chat …" arrives in the first chat with its answer,
+   and the agent there carries on by itself.
+3. Open the started chat: its first message shows as a message from the first chat.
+4. Ask the first chat's agent to send the started chat one more thing: a second report comes
+   back without asking for it.
+5. Repeat 1 and 2 with Claude Code (or another external agent) as the chat's agent.
+6. With an external agent, give it a task of several steps: a task list shows under its
+   message and ticks off (D551).
+
+## Side views and the Memory and Instructions pages (D552, D553)
+
+1. Chats view: right-click the empty part under the list. A menu with New chat, Usage,
+   Customize, Collapse folders and the ⋯ items opens. The title bar has Collapse folders left
+   of ⋯; it folds every folder.
+2. In a chat's details, hover a connector: it highlights. Click it: a menu at the row says
+   whether it is connected, whose it is (this project's or yours in the IDE) and offers
+   Reconnect and Disconnect. Right-click gives the same menu.
+3. Explorer: make the side bar narrow. Long names fade out at the right, with no "…".
+4. Open a file as a preview (single click) so its tab title is italic: the last letter isn't
+   cut, and the tab is as wide as before.
+5. Chat details → Memory: the page opens in the floating window. New, type a title and a
+   note, Save: it is listed and shown. Edit it, change the title: the file is renamed. Delete.
+6. Chat details → Instructions: type under "Everyone on this project", Save: AGENTS.md in the
+   folder has the text. "Only me" keeps its own text. Both pages also open from Settings →
+   Agent (Open memory, Edit instructions).

@@ -1554,6 +1554,24 @@ the three services (one line in index.ts).
   and `message_chat` { chat, message, notify_when_idle }: asks once per sender and target chat
   (`kind: "agent"`), at most 20 sends per chat in 10 minutes, not read-only (no Ask or Plan mode).
   notify_when_idle watches the target's status and items (an effect) and posts one note back.
+- `notesPages.ts` (+ `core/agent/notesPages.ts`, tested; D553): the Memory and Instructions
+  pages, dock views `agent.memory` and `agent.instructions` (floating by default). Commands
+  `agent.showMemory`, `agent.saveMemoryNote`, `agent.deleteMemoryNote`, `agent.showInstructions`,
+  `agent.saveInstructions`; state `ide://agent/notes`. Styles: `agent-notes.css`.
+- Chats view (D552): `agent.foldChatFolders` (the title bar's Collapse folders), and
+  `agent.channelsMenu { panel: true }` for a right-click on its empty part. The details panel's
+  connector rows open `connectorMenu` (details.ts) on a click or right-click.
+- `startedChats.ts` (+ `core/agent/startedChats.ts`, tested; D550): `start_chat` { title, brief,
+  context, agent, worktree } opens a chat that works on the brief at once (its first message is
+  a message from the starter, `startedChatMessage`; `whoWorks` picks its agent;
+  `sessions.enterWorktree` for a worktree), asked once per starter; `read_chat`, `stop_chat`.
+  The started chat's last answer comes back as `reportText` (chatMessaging's `noteBack` with
+  `report`), also after each later message_chat to it and for a task card's chat
+  (`sessions.reportBack`, called by agent.startTask). Links aren't saved: `startedChats(items)`
+  reads the calls' `detail`, `starterOf(items)` the first message. One level, four working at
+  once, eight starts in ten minutes. Lent to external agents (`lentTools.ts`, whose `DRAWN`
+  adds the step the card draws from). Cards: `startedChatCard` (chatFlowCards.ts), the report
+  in `autoNews.ts`. Command `agent.startedChats`; state `ide://agent/startedChats`.
 
 ## Workflow scripts (D338)
 Claude Code's Workflow tool: a script that runs subagents deterministically, in the background.
@@ -1975,7 +1993,7 @@ backend, the services a turn needs, no `document` or `window`), and
   `agent.mcpTools` (the IDE's connectors and their tools), `agent.callMcpTool { server, tool,
   arguments }` (with the IDE's approval rules), `agent.lentTools` and `agent.useTool { tool,
   input }` (`lentTools.ts`: chat_attachments, save_attachment, save_image, generate_image,
-  remember, recall, use_skill, notify, process_output, kill_process, list_chats, message_chat,
+  remember, recall, use_skill, notify, process_output, kill_process, list_chats, message_chat, start_chat, read_chat, stop_chat,
   watch_pr, mcp_status). `ideToolsNote` (`openFolder.ts`) tells the agent about them.
 - **Titles:** `session_info_update` names the chat (`agentNamedChat` in `chatTitle.ts`); with no
   IDE model the chat's agent is asked.

@@ -1,6 +1,7 @@
 // Agent sessions of this window: created per agent tab, restored from app data when a saved tab
 // comes back, the "active" one (last focused) for commands without a session id.
 import { setBusyChatSource } from "../../core/agent/busyChats";
+import type { ToolOutcome } from "../../core/agent/loop";
 import { type Disposable, DisposableStore } from "../../core/lifecycle/index";
 import { effect, signal, untracked } from "../../core/reactive/index";
 import type { WorkbenchServices } from "../../workbench/services";
@@ -33,6 +34,10 @@ export class SessionManager implements Disposable {
   builtinTools(): AgentTool[] {
     return chatTools(this.services, false, () => [], this.extraTools()).filter((t) => !t.mcp);
   }
+  /** Moves a chat into a new git worktree of its own (set by chatWorktrees.ts; D550). */
+  enterWorktree: ((session: string) => Promise<ToolOutcome>) | null = null;
+  /** `to` was started from `from`: its report goes back when it ends its turn (chatMessaging.ts). */
+  reportBack: (from: AgentSession, to: AgentSession) => void = () => {};
   /** Runs before every turn (starts MCP servers). */
   prepare: (session?: AgentSession) => Promise<void> = async () => {};
   /** The automatic review's run (set by the subagents). */

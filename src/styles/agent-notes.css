@@ -1,0 +1,151 @@
+/* The Memory and Instructions pages (D553): a list of notes beside the one shown, and a page
+   with one large text field. In a narrow tab the list sits above the note. */
+@layer extensions {
+  .notes-page {
+    container-type: inline-size;
+  }
+  .notes-columns {
+    display: flex;
+    align-items: stretch;
+    min-height: 100%;
+    color: var(--fg-default);
+  }
+  .notes-list {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: 260px;
+    box-sizing: border-box;
+    padding: var(--space-8) var(--space-4) var(--space-8) var(--space-6);
+    border-right: 1px solid var(--border-subtle);
+  }
+  .notes-title {
+    margin: 0;
+  }
+  .notes-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .notes-items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .notes-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    color: var(--fg-default);
+    text-align: left;
+    cursor: pointer;
+  }
+  .notes-item:hover {
+    background: var(--bg-hover);
+  }
+  .notes-item.is-selected {
+    background: var(--bg-selected);
+  }
+  .notes-item-title,
+  .notes-item-about {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .notes-item-about {
+    color: var(--fg-subtle);
+    font-size: var(--text-sm);
+  }
+  .notes-item-about:empty {
+    display: none;
+  }
+  .notes-foot {
+    margin: auto 0 0;
+    color: var(--fg-subtle);
+    font-size: var(--text-sm);
+  }
+  .notes-detail {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+    padding: var(--space-8) var(--space-8) var(--space-10);
+  }
+  .notes-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+  .notes-head-text {
+    min-width: 0;
+  }
+  .notes-name {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+  .notes-path {
+    margin: var(--space-1) 0 0;
+    color: var(--fg-subtle);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+  .notes-head-actions,
+  .notes-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .notes-form-actions {
+    justify-content: flex-end;
+  }
+  .notes-spacer {
+    flex: 1 1 auto;
+  }
+  .notes-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .notes-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .notes-text {
+    min-height: 240px;
+  }
+  .notes-instructions {
+    gap: var(--space-4);
+  }
+  .notes-instructions .notes-scope {
+    align-self: flex-start;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .notes-instructions .notes-text {
+    min-height: 320px;
+  }
+  @container (max-width: 620px) {
+    .notes-columns {
+      flex-direction: column;
+    }
+    .notes-list {
+      width: auto;
+      padding: var(--space-6) var(--space-6) var(--space-4);
+      border-right: 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .notes-detail {
+      padding: var(--space-6);
+    }
+  }
+}

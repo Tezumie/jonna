@@ -5,6 +5,20 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 
 ## Next
 
+- **Chats the agent starts**: ask for separate or parallel work and the agent starts a new chat
+  on it, with a brief. The chat works at once, and its report comes back to the first chat by
+  itself, where the agent carries on. The agent can send it more, read it and stop it, pick who
+  works there, and give it a git worktree of its own. External agents (Claude Code, Codex and
+  others) can do the same.
+- External agents are asked to keep a task list on longer work, so the plan shows under their
+  message.
+- **Memory and Instructions pages**: read, edit, add and delete the notes the agent keeps, and
+  write what it is told in every chat, for everyone on the project or only you. Open them from
+  the chat's details, the Chats menu or the settings.
+- Chats view: right-click its empty part for a menu, and a Collapse folders button. Connectors
+  in the chat's details open a menu with Reconnect and Disconnect, and say whether each is the
+  project's or yours. Long names in the explorer fade out instead of ending in "…". An italic
+  or bold tab title is no longer cut at its end.
 - Fixed: a folder you had trusted was asked about again at every start when an extension
   that runs code had a file open.
 

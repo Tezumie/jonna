@@ -125,6 +125,7 @@ const TOOL_ICONS: Record<string, IconName> = {
   mark_chapter: "bookmark",
   propose_task: "message-square-plus",
   hand_off_task: "git-fork",
+  start_chat: "message-square-plus",
   schedule_wakeup: "refresh-cw",
   search_chats: "search",
   read_guide: "book-open",

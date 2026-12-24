@@ -9,6 +9,7 @@ import type { Item } from "../../../core/agent/conversation";
 import { handOffChat } from "../../../core/agent/handOff";
 import { latestPlanNotice, planSteps, planTitle } from "../../../core/agent/planDoc";
 import { describeNext } from "../../../core/agent/schedules";
+import { startedChatOf } from "../../../core/agent/startedChats";
 import { h, on, replaceChildren } from "../../../core/dom/index";
 import { type Disposable, DisposableStore } from "../../../core/lifecycle/index";
 import { effect } from "../../../core/reactive/index";
@@ -56,6 +57,56 @@ export function handOffCard(item: ToolItem, host: CardHost): HTMLElement | null 
       "data-key": `handoff-${item.id}`,
     },
     h("div", { class: "agent-task-head" }, icon("git-fork"), "Moved to a new chat"),
+    h("div", { class: "agent-task-title" }, title),
+    brief,
+    h(
+      "div",
+      { class: "agent-turn-actions" },
+      button("Open chat", "button-secondary", () =>
+        host.run("agent.openThread", { session: chat }),
+      ),
+    ),
+  );
+}
+
+/**
+ * A chat the agent started (D550): "Started a new chat", its title, the brief's first line, who
+ * works there, Open chat. While the call runs (or if it failed) it's a row instead.
+ */
+export function startedChatCard(item: ToolItem, host: CardHost): HTMLElement | null {
+  const chat = startedChatOf(item);
+  if (!chat) return null;
+  const a = (item.args ?? {}) as {
+    title?: unknown;
+    brief?: unknown;
+    agent?: unknown;
+    worktree?: unknown;
+  };
+  const title = typeof a.title === "string" ? a.title : "";
+  const text = typeof a.brief === "string" ? a.brief : "";
+  const firstLine = text.split("\n").find((l) => l.trim()) ?? "";
+  const brief = h("div", { class: "agent-task-brief" }, firstLine);
+  setTooltip(brief, text.length > 600 ? `${text.slice(0, 600)}…` : text);
+  const where = [
+    typeof a.agent === "string" && a.agent.trim() ? `with ${a.agent.trim()}` : "",
+    a.worktree === true ? "in its own worktree" : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return h(
+    "div",
+    {
+      class: "agent-task agent-started-chat",
+      role: "group",
+      "aria-label": `Started a chat: ${title}`,
+      "data-key": `started-${item.id}`,
+    },
+    h(
+      "div",
+      { class: "agent-task-head" },
+      icon("messages-square"),
+      where ? `Started a new chat ${where}` : "Started a new chat",
+    ),
     h("div", { class: "agent-task-title" }, title),
     brief,
     h(

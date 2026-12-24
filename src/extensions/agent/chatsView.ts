@@ -58,6 +58,16 @@ const ARCHIVED = "\0archived";
 /** The one changed last first. */
 const byAge = (a: { updated: number }, b: { updated: number }) => b.updated - a.updated;
 
+/** The Chats views on screen (agent.foldChatFolders folds their folders). */
+const liveViews = new Set<ChatsView>();
+
+/** Folds (or unfolds) every folder of the Chats view; the number of sections it changed. */
+export function foldChatFolders(folded: boolean): number {
+  let count = 0;
+  for (const view of liveViews) count += view.foldAll(folded);
+  return count;
+}
+
 export class ChatsView implements ViewInstance {
   private readonly store = new DisposableStore();
   private readonly body = h("nav", { class: "ch-body", "aria-label": "Chats", tabindex: "-1" });
@@ -181,6 +191,21 @@ export class ChatsView implements ViewInstance {
         actions,
         this.body,
       ),
+    );
+    liveViews.add(this);
+    this.store.add({ dispose: () => liveViews.delete(this) });
+    // Right-click where there is no row, folder or button (the empty part under the list, the
+    // gaps): the view's own menu, with the pages and the folders' folding.
+    const root = host.lastElementChild as HTMLElement;
+    this.store.add(
+      on(root, "contextmenu", (e) => {
+        const m = e as MouseEvent;
+        if (m.defaultPrevented) return;
+        const at = m.target as Element;
+        if (at.closest("button, input, a, .ch-row, .ch-section-head")) return;
+        m.preventDefault();
+        this.run("agent.channelsMenu", { x: m.clientX, y: m.clientY, panel: true });
+      }),
     );
     this.store.add(on(this.search, "input", () => this.renderSoon()));
     // The list's top edge fades once it is scrolled under the rows above (D543).
@@ -705,10 +730,11 @@ export class ChatsView implements ViewInstance {
     );
   }
 
-  private foldAll(folded: boolean): void {
+  foldAll(folded: boolean): number {
     for (const key of this.sections) ChatsView.folded.set(key, folded);
     this.saveFolded();
     this.render();
+    return this.sections.length;
   }
 
   /** Keeps the user's folded and unfolded sections for the next run (the newest 400). */

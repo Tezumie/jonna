@@ -676,6 +676,31 @@ async function prompt(id, { sessionId, prompt: blocks }) {
       );
       return done();
     }
+    // D550: chats this agent starts. The started chat's own task first (its message names the
+    // starter, whose title holds the trigger), then the report that comes back.
+    if (said("pkgz-task")) {
+      say("PkgZ child did the task. Result: 42.");
+      return done();
+    }
+    if (said("Report from chat")) {
+      const mine = partsText(await ideCommand("agent.startedChats", {}));
+      say(
+        `MOCK got the report: ${said("PkgZ child did the task. Result: 42.") ? "with the answer" : "no answer"}, ${mine.includes("Parity child") ? "chat listed" : `not listed: ${mine.slice(0, 200)}`}.`,
+      );
+      return done();
+    }
+    if (said("parity start chat")) {
+      const started = partsText(
+        await ideCommand("agent.useTool", {
+          tool: "start_chat",
+          arguments: { title: "Parity child", brief: "pkgz-task: compute the answer" },
+        }),
+      );
+      say(
+        `MOCK started: ${started.includes("Started chat") ? "yes" : `no: ${started.slice(0, 300)}`}.`,
+      );
+      return done();
+    }
     if (said("parity lent")) {
       const list = partsText(await ideCommand("agent.lentTools", {}));
       const attachments = partsText(

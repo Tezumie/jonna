@@ -703,6 +703,50 @@ function pkgFScripted(messages, user, last) {
 }
 
 /**
+ * D550 (agent-started-chats-d550): an agent starts a chat (start_chat) that works on a brief; its
+ * report comes back as a message; the starter then lists its chats (the started one is marked),
+ * reads the report whole (read_chat) and sends it more (message_chat), whose report comes back
+ * too; stop_chat on a chat that isn't working. Null: not one of these.
+ */
+function pkgZScripted(messages, user) {
+  if (!user.includes("pkgz")) return null;
+  const from = messages.findLastIndex((m) => m.role === "user");
+  const results = messages
+    .slice(from + 1)
+    .filter((m) => m.role === "tool")
+    .map((m) => String(m.content ?? ""));
+  const call = (name, args) => ({ tool: { name, arguments: args } });
+  // The started chat's own messages first: each names the starter, whose title is its trigger.
+  if (user.includes("pkgz-more")) return { text: "PkgZ child did more." };
+  if (user.includes("pkgz-task")) return { text: "PkgZ child did the task. Result: 42." };
+  if (user.includes('report from chat "')) {
+    if (user.includes("pkgz child did more")) return { text: "PkgZ got the second report." };
+    const id = /report from chat ".*" \((s[0-9a-z]+)\)/.exec(user)?.[1] ?? "none";
+    if (results.length === 0) return call("list_chats", {});
+    if (results.length === 1) return call("read_chat", { chat: id });
+    if (results.length === 2)
+      return call("message_chat", { chat: id, message: "pkgz-more: one more thing" });
+    return {
+      text: `PkgZ got the report: marked=${(results[0] ?? "").includes(`${id} ·`) && (results[0] ?? "").includes("started by this chat") ? "yes" : "no"} read=${(results[1] ?? "").includes("PkgZ child did the task. Result: 42.") ? "yes" : "no"} sent=${(results[2] ?? "").includes("Its report comes here") ? "yes" : "no"}`,
+    };
+  }
+  if (user.includes("pkgz stop")) {
+    const all = messages.map((m) => String(m.content ?? "")).join("\n");
+    const id = /Started chat "[^"]*" \((s[0-9a-z]+)\)/.exec(all)?.[1] ?? "none";
+    if (results.length === 0) return call("stop_chat", { chat: id });
+    if (results.length === 1) return call("stop_chat", { chat: "s0nothere" });
+    return {
+      text: `PkgZ stop: own=${(results[0] ?? "").includes("isn't working") ? "idle" : "other"} foreign=${(results[1] ?? "").includes("didn't start") ? "refused" : "allowed"}`,
+    };
+  }
+  if (user.includes("pkgz start a chat"))
+    return results.length === 0
+      ? call("start_chat", { title: "PkgZ child task", brief: "pkgz-task: compute the answer" })
+      : { text: `PkgZ started: ${(results[0] ?? "").startsWith("Started chat") ? "yes" : "no"}` };
+  return null;
+}
+
+/**
  * pkgD (browser-agent-m7-58.jsonc, D316–D318): the browser tools Claude Code's match, on the mock
  * dev server's /agent-lab.html: find, a batch of input by coordinate, page text, the script runner,
  * dark mode and tabs. Each answer says what the tool results showed.
@@ -2303,6 +2347,8 @@ function scripted(messages) {
   if (pkgC) return pkgC;
   const pkgB = pkgBScripted(messages, user, last);
   if (pkgB) return pkgB;
+  const pkgZ = pkgZScripted(messages, user);
+  if (pkgZ) return pkgZ;
   const pkgF = pkgFScripted(messages, user, last);
   if (pkgF) return pkgF;
   const pkgD = pkgDScripted(messages, user);

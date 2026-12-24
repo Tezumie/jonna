@@ -9,6 +9,7 @@ import { s } from "../../core/schema/index";
 import { agentFace } from "../../ui/AgentFace";
 import { type MenuItem, showContextMenu } from "../../ui/Menu";
 import type { WorkbenchServices } from "../../workbench/services";
+import { foldChatFolders } from "./chatsView";
 import { knownAgents } from "./groupChat";
 import { rooms } from "./roomState";
 import type { SessionManager } from "./sessions";
@@ -64,23 +65,68 @@ export function registerNewChatMenu(
   );
   sub.add(
     dispatcher.register({
+      id: "agent.foldChatFolders",
+      title: "Collapse folders in chats",
+      category: "Agent",
+      description:
+        "Folds every folder of the Chats view (its Collapse folders button), or with `folded` false unfolds them all. The same as Collapse all / Expand all in a folder's menu.",
+      input: s.object({ folded: s.boolean().describe("Default true").optional() }),
+      effects: [],
+      agent: "hidden",
+      run: ({ folded }) => ({ sections: foldChatFolders(folded !== false) }),
+    }),
+  );
+  sub.add(
+    dispatcher.register({
       id: "agent.channelsMenu",
       title: "Agent pages…",
       category: "Agent",
       description:
-        "The Chats view's ⋯ (D249, D291): Sessions…, Scheduled messages, Manage providers, MCP servers, Agent memory, Tidy up memory, Archived channels and Agent settings. `x` / `y`: where to open it (without them: the command palette's list).",
-      input: s.object({ x: s.number().optional(), y: s.number().optional() }),
+        "The Chats view's ⋯ (D249, D291): Sessions…, Scheduled messages, Manage providers, MCP servers, Instructions, Memory, Tidy up memory, Archived channels and Agent settings. `x` / `y`: where to open it (without them: the command palette's list).",
+      input: s.object({
+        x: s.number().optional(),
+        y: s.number().optional(),
+        panel: s
+          .boolean()
+          .describe(
+            "The menu of a right-click on the view's empty part: New chat, Usage, Customize and the folders' folding first",
+          )
+          .optional(),
+      }),
       effects: [],
       agent: "hidden",
       palette: false,
-      run: async ({ x, y }) => {
+      run: async ({ x, y, panel }) => {
         const run =
           (command: string, input: unknown = {}) =>
           () =>
             void dispatcher.execute(command, input).catch(() => {});
         const items: MenuItem[] = [
+          ...(panel
+            ? ([
+                { label: "New chat", icon: "plus", run: run("agent.newSession") },
+                { label: "Usage", icon: "gauge", run: run("agent.showUsage") },
+                { label: "Customize", icon: "sliders-horizontal", run: run("agent.customize") },
+                {
+                  label: "Collapse folders",
+                  icon: "list-collapse",
+                  separatorBefore: true,
+                  run: run("agent.foldChatFolders", { folded: true }),
+                },
+                {
+                  label: "Expand folders",
+                  icon: "list-chevrons-up-down",
+                  run: run("agent.foldChatFolders", { folded: false }),
+                },
+              ] satisfies MenuItem[])
+            : []),
           // Agents and Usage are rows of the Chats view (D291).
-          { label: "Sessions…", icon: "history", run: run("agent.showHistory") },
+          {
+            label: "Sessions…",
+            icon: "history",
+            ...(panel && { separatorBefore: true }),
+            run: run("agent.showHistory"),
+          },
           // D253: what's scheduled in this folder.
           { label: "Scheduled messages", icon: "clock", run: run("agent.schedules") },
           {
@@ -90,7 +136,8 @@ export function registerNewChatMenu(
             run: run("agent.showSetup"),
           },
           { label: "MCP servers", icon: "server", run: run("agent.showMcpPage") },
-          { label: "Agent memory", icon: "brain", run: run("agent.openMemory") },
+          { label: "Instructions", icon: "scroll-text", run: run("agent.showInstructions") },
+          { label: "Memory", icon: "brain", run: run("agent.showMemory") },
           { label: "Tidy up memory", icon: "sparkles", run: run("agent.dream") },
           ...(rooms.peek().some((r) => r.archived && !r.task)
             ? [

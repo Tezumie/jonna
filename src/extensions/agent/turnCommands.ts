@@ -104,6 +104,9 @@ export function registerTurnCommands(
         target.bump();
         void target.save();
         await ctx.execute("agent.send", { session: chat, message: task.brief, wait: false });
+        // Its report comes back to the chat that proposed it (D550).
+        const started = sessions.find(chat);
+        if (started) sessions.reportBack(target, started);
         return { session: chat, started: true };
       } finally {
         startingTasks.delete(it.id);

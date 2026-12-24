@@ -6,6 +6,7 @@
 
 import { readChatMessage } from "../../../core/agent/chatMessages";
 import type { Item } from "../../../core/agent/conversation";
+import { readReport } from "../../../core/agent/startedChats";
 import { h, on } from "../../../core/dom/index";
 import { icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
@@ -18,6 +19,25 @@ export function renderAutoNews(
   run: (command: string, input?: unknown) => void,
 ): HTMLElement {
   if (kind === "chat") {
+    // A started chat's report (D550): who reports, opening that chat, and what it said.
+    const report = readReport(item.text);
+    if (report) {
+      const from = h("button", { class: "agent-news-link", type: "button" }, report.title);
+      setTooltip(from, "Open that chat");
+      on(from, "click", () => run("agent.openThread", { session: report.id }));
+      return h(
+        "div",
+        { class: "agent-msg agent-news is-chat is-report", "data-key": item.id },
+        h(
+          "div",
+          { class: "agent-auto is-news" },
+          icon("messages-square"),
+          h("span", null, "Report from chat "),
+          from,
+        ),
+        h("div", { class: "agent-news-body" }, report.body),
+      );
+    }
     const message = readChatMessage(item.text);
     if (message?.window !== undefined) {
       // D359: a chat in another window works there; it isn't opened here too.

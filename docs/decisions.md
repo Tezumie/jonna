@@ -142,6 +142,10 @@ unless noted.
 | · A Blood file icon; an updated color theme replaces the copy remembered from the last start; extension pages take the pages' color | D547 |
 | · The open-folder tool tells agents to switch the window by default | D548 |
 | · A trusted folder is known as trusted before its saved state is restored | D549 |
+| · Chats an agent starts report back to it | D550 |
+| · External agents are asked to keep a task list | D551 |
+| · Chats view menu and Collapse folders; connector menus; explorer names fade; tab titles not cut | D552 |
+| · Memory and Instructions pages | D553 |
 
 ## Seeded from PLAN §19
 
@@ -19544,3 +19548,126 @@ the last folder's state until the restore ends.
 
 **Checked.** A unit test of the trust service with the folder set and `onDidOpen` not fired
 yet (`trust.test.ts`); `trust-flip-ext-m7-34`.
+
+## D550 — Chats an agent starts report back to it
+
+**Asked.** The owner wants agents in the IDE to work as the agent in Claude Code's desktop app
+does: start other sessions for separate work, hear back when they finish, list, message and
+stop them. External agents must be able to do the same, since most people will use one.
+
+**What was there.** More than first thought: `propose_task` (a card the user starts),
+`hand_off_task` (work in flight moves to a new chat), `list_chats`, `message_chat` with
+`notify_when_idle` (one short note back), `search_chats`, workflows. Missing: starting a chat on
+a new task directly, a report that comes back by itself, knowing which chats a chat started,
+reading a chat, stopping one; and an external agent could only list and message.
+
+**Decided.**
+- `start_chat { title, brief, context, agent, worktree }` (`startedChats.ts`,
+  `core/agent/startedChats.ts`): a new chat whose first message is the brief, sent as a message
+  from the starting chat (the user sees who asked) in a turn of its own. `context: "fork"`
+  attaches the conversation so far. `agent` picks one of the user's agents, an external agent or
+  the main one; default the starter's. `worktree: true` moves the new chat into a worktree of
+  its own first (`sessions.enterWorktree`, the enter_worktree code). Asked once per starting
+  chat; Agent mode only; never a subagent's or a worktree helper's.
+- The report: when the started chat has taken the message and gone idle, its last answer (60
+  lines, 4000 characters) is delivered to the starter as an automatic message, which starts a
+  turn there or joins the running one. The same for every later `message_chat` to a chat this
+  one started, without `notify_when_idle`, and for a task started from a New task card
+  (`sessions.reportBack`). Turns the user drives in the started chat report nothing.
+- No new saved field. A chat's started chats are read from its own conversation (the calls
+  that started them keep the new chat's id in `detail`), and a started chat's first message
+  names its starter. Both survive a restart; the watcher for a report does not, and no turn
+  survives a restart either.
+- `read_chat { chat, messages }` (the newest messages, no tool output), `stop_chat { chat }`
+  (only chats this one started). `list_chats` marks them.
+- Limits: a started chat can't start chats (one level), four started chats working at once per
+  starter, eight starts in ten minutes.
+- External agents: `start_chat`, `read_chat`, `stop_chat` are lent (`agent.useTool`); the
+  start's step is added to the chat as the built-in one's is, so the card and the link work,
+  and the note with each message tells the agent about them. The report arrives as its next
+  message. An external agent's chat with `worktree: true` is told the folder; its own tools
+  aren't moved there by the IDE.
+- Shown: a "Started a new chat" card with Open chat; the report as "Report from chat <name>"
+  with its text; in the started chat, the brief as a message from its starter. Command
+  `agent.startedChats`, state `ide://agent/startedChats`.
+
+**Not done.** Chats in the cloud. A report when a started chat stops to ask the user
+something (it comes when the chat is idle). Offering a task card from an external agent
+(`propose_task` stays the built-in agent's).
+
+**Checked.** Unit tests (`startedChats.test.ts`); `agent-started-chats-d550` in the app, with
+the IDE's own agent and with an external agent as the starter.
+
+## D551 — External agents are asked to keep a task list
+
+**Seen.** With Claude Code as the agent, the plan card under the message never showed. The
+adapter does send its to-do and task tools' lists as plan updates and the IDE draws them
+(D489), but in the owner's recent chats Claude Code never called those tools (42 tool calls in
+one, none of them a to-do).
+
+**Decided.** The note an external agent gets with each message now says that the user follows
+progress on a task list drawn from its own to-do or task tool, and asks for one on any request
+of more than a couple of steps. Wording only.
+
+**Checked.** `npm run check`. Whether agents follow it was not tried.
+
+## D552 — Small things in the side views
+
+**Asked** (the owner, in one batch).
+- **Chats view.** A right-click where there is no row, folder or button opens the view's menu:
+  New chat, Usage, Customize, Collapse folders, Expand folders, then what ⋯ has
+  (`agent.channelsMenu { panel: true }`). A **Collapse folders** button sits left of ⋯, as the
+  explorer has one. Folding was a private method of the view; it is now the command
+  `agent.foldChatFolders { folded }`.
+- **Connectors in the chat's details.** A click on a connector opened the quick pick at the top
+  of the window. It now opens a menu at the row, and a right-click opens the same at the
+  pointer: its state and tool count, whose it is (this project's, the team's, the user's own in
+  the IDE, with the file's label), Reconnect (`agent.mcpServers { restart }`), Disconnect
+  (`agent.setMcpServerEnabled`), Configure…, the full list of actions, and All MCP servers. An
+  external agent's own connectors are rows with the same hover and a menu that says they are
+  set up in the agent; they are marked "Agent's". The list's rows carry `source` and `where`.
+- **Explorer names.** A long name fades out at the row's end, as chat titles do in Chats,
+  instead of ending in "…". The name fills the row so a short one never reaches the fade; not
+  while it is being renamed. A trial: the owner wasn't sure they would like it.
+- **Tab titles.** A tab's width comes from a hidden copy of its title at one weight, so the tab
+  doesn't change size when the shown title turns bold or italic. The shown one is a little
+  wider and its last letter was cut. It now borrows four pixels of the gap after it. The tab's
+  width is unchanged.
+
+**Checked.** `npm run check`; the Chats command in `agent-notes-pages-d553`; the rest by eye in
+the test app.
+
+## D553 — Memory and Instructions pages
+
+**Asked.** The owner uses the Memory and Instructions dialogs of Claude Code's desktop app
+(from its chat side panel) and wants the same in the IDE: as full tabs rather than dialogs,
+since they edit text, opened floating, and reachable from the settings too.
+
+**What was there.** Customize → Memory listed the notes and opened one in an editor;
+Customize → Rules lists every rules file with its scope. Neither is a place to just read a
+note or write "what the agent should always know".
+
+**Decided.**
+- Two dock views, `agent.memory` and `agent.instructions` (`notesPages.ts`,
+  `core/agent/notesPages.ts`), both in `workbench.floatingWindow.views`' default.
+- **Memory**: the notes at the left in two groups (this project, yours in every project), the
+  picked one at the right, rendered, with its file and when it was saved; Edit (title and
+  text), Open file, Delete, and New per group. A narrow tab stacks the list above the note.
+  `agent.showMemory { note, scope }`, `agent.saveMemoryNote { scope, name, title, text }` (a
+  new title renames the file; text that looks like a secret is refused, as the agent's own
+  notes are), `agent.deleteMemoryNote` (asks; a project's note goes to the trash).
+- **Instructions**: two sides, "Everyone on this project" (the folder's `AGENTS.md`, or its
+  `CLAUDE.md` when that is the only one) and "Only me" (the user's `<config>/AGENTS.md`), one
+  text field, Save. What was typed on one side is kept while looking at the other.
+  `agent.showInstructions { scope }`, `agent.saveInstructions { scope, text }`. The Rules page
+  stays the place for scopes, globs and the other rules files; a link goes there.
+- Reached from the chat's details (two rows in Environment), the Chats view's ⋯, Customize's
+  Memory rows (a note now opens on the page), and the settings: "Project memory" has
+  **Open memory**, "Rules turned off" has **Edit instructions**.
+- State: `ide://agent/notes` (the notes, and the two instructions files).
+
+**Not done.** An external agent's own memory (Claude Code keeps its notes in its own folder,
+which the IDE doesn't read). Someone whose `workbench.floatingWindow.views` is their own list
+gets the pages as tabs until they add them.
+
+**Checked.** Unit tests (`notesPages.test.ts`); `agent-notes-pages-d553` in the app.

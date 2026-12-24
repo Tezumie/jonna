@@ -26,7 +26,7 @@ import { type Disposable, DisposableStore } from "../../../core/lifecycle/index"
 import { effect, type ReadonlySignal, untracked } from "../../../core/reactive/index";
 import { agentFace } from "../../../ui/AgentFace";
 import { type IconName, icon } from "../../../ui/Icon";
-import { type MenuItem, showContextMenu, showMenu } from "../../../ui/Menu";
+import { type MenuAnchor, type MenuItem, showContextMenu, showMenu } from "../../../ui/Menu";
 import { setTooltip } from "../../../ui/Tooltip";
 import { backgroundProcesses } from "../backgroundProcesses";
 import { backgroundTaskSource } from "../backgroundTasks";
@@ -536,6 +536,16 @@ export class ChatDetails implements Disposable {
       setTooltip(r, "Output style · Change", "agent.setOutputStyle");
       body.push(r);
     }
+    // What the agent is told and what it remembers (D553): each opens its page.
+    const instructions = row("scroll-text", "Instructions", null, { action: "instructions" });
+    setTooltip(
+      instructions,
+      "What the agent is told in every chat: the project's, and your own · Open",
+      "agent.showInstructions",
+    );
+    const memory = row("brain", "Memory", null, { action: "memory" });
+    setTooltip(memory, "The notes the agent keeps between chats · Open", "agent.showMemory");
+    body.push(instructions, memory);
     // The IDE's own files take a lot of this computer (D499): said last, with a way to manage it.
     if (env.storage) {
       const r = row("archive", "Storage getting full", `${env.storage.label} · Manage`, {
@@ -563,7 +573,10 @@ export class ChatDetails implements Disposable {
         const r = row(
           h("span", { class: "agent-details-badge", "aria-hidden": "true" }, c.name.charAt(0)),
           c.name,
+          "Agent's",
+          { action: "connector", name: c.name },
         );
+        r.dataset.own = "";
         setTooltip(
           r,
           `${c.name} · the agent's own connector, used in this chat (${c.tools} tool${c.tools === 1 ? "" : "s"}). It is set up in the agent, not here.`,
@@ -595,8 +608,7 @@ export class ChatDetails implements Disposable {
         }${
           // An external agent has its own connectors; the IDE's reach it as IDE commands (D489).
           external ? " · this chat's agent uses it through the IDE's tools" : ""
-        } · Sign in, restart, remove…`,
-        "agent.mcpServerActions",
+        } · ${connectorWhere(c)} · Click for reconnect, disconnect and more`,
       );
       return r;
     });
@@ -1261,10 +1273,12 @@ ${x.repeat} · next ${describeNext(x.next, now)}`,
     else if (a === "folder") this.revealFolder(el.dataset.extra !== undefined, el.dataset.path);
     else if (a === "model") this.deps.showModelMenu(el);
     else if (a === "agent") run("agent.editAgent", { name: el.dataset.name });
-    else if (a === "connector") run("agent.mcpServerActions", { server: el.dataset.name });
+    else if (a === "connector") this.connectorMenu(el, el);
     else if (a === "mode") this.showModes(el);
     else if (a === "outputStyle") run("agent.setOutputStyle", {});
     else if (a === "storage") run("storage.show", {});
+    else if (a === "instructions") run("agent.showInstructions", {});
+    else if (a === "memory") run("agent.showMemory", {});
     else if (a === "branch") run("git.checkout", {});
     else if (a === "contextLength") this.showLengths(el);
     else if (a === "autoCompact") this.showAutoCompact(el);
@@ -1310,8 +1324,86 @@ ${x.repeat} · next ${describeNext(x.next, now)}`,
     return true;
   }
 
+  /**
+   * A connector row's menu (a click, or a right-click at the pointer): what it is doing, whose
+   * it is (this project's, the team's, the user's own in the IDE, or the agent's own), then
+   * reconnect, disconnect and the rest. Each item is the MCP page's command.
+   */
+  private connectorMenu(el: HTMLElement, anchor: MenuAnchor): void {
+    const name = el.dataset.name ?? "";
+    const { run } = this.deps;
+    const own = el.dataset.own !== undefined;
+    const c = own
+      ? this.lastData?.agentConnectors.find((x) => x.name === name)
+      : this.connectors.find((x) => x.name === name);
+    if (!c) return;
+    const tools = `${c.tools} tool${c.tools === 1 ? "" : "s"}`;
+    const items: MenuItem[] = [];
+    if (own) {
+      items.push(
+        { label: `Connected · ${tools}`, icon: "check", disabled: true, heading: name },
+        { label: "The agent's own: set up in the agent, not in the IDE", disabled: true },
+      );
+    } else {
+      const s = c as Connector;
+      const state =
+        s.state === "running"
+          ? `Connected · ${tools}`
+          : s.state === "failed"
+            ? `Failed${s.error ? `: ${s.error.slice(0, 80)}` : ""}`
+            : s.state === "starting"
+              ? "Connecting…"
+              : s.state === "waiting"
+                ? "Waiting for you"
+                : "Not connected yet: starts when the agent needs it";
+      const started = s.state !== "not started";
+      items.push(
+        {
+          label: state,
+          icon: s.state === "running" ? "check" : s.state === "failed" ? "triangle-alert" : "plug",
+          disabled: true,
+          heading: name,
+        },
+        { label: connectorWhere(s), disabled: true },
+        {
+          label: started ? "Reconnect" : "Connect",
+          icon: "refresh-cw",
+          separatorBefore: true,
+          run: () => run("agent.mcpServers", { restart: name }),
+        },
+        {
+          label: "Disconnect",
+          icon: "ban",
+          tooltip: "Turns it off for the agent; turn it on again in Customize, MCP servers",
+          run: () => run("agent.setMcpServerEnabled", { server: name, enabled: false }),
+        },
+        {
+          label: "Configure…",
+          icon: "settings",
+          separatorBefore: true,
+          run: () => run("agent.configureMcpServer", { server: name }),
+        },
+        {
+          label: "Sign in, sampling, remove…",
+          icon: "ellipsis",
+          run: () => run("agent.mcpServerActions", { server: name }),
+        },
+        { label: "All MCP servers", icon: "server", run: () => run("agent.showMcpPage") },
+      );
+    }
+    this.menu?.dispose();
+    this.menu =
+      "x" in anchor ? showContextMenu(anchor.x, anchor.y, items) : showMenu(anchor, items, name);
+  }
+
   private onContextMenu(e: MouseEvent): void {
     if (this.taskMenu(e)) return;
+    const connector = (e.target as Element).closest<HTMLElement>("[data-action='connector']");
+    if (connector && this.element.contains(connector)) {
+      e.preventDefault();
+      this.connectorMenu(connector, { x: e.clientX, y: e.clientY });
+      return;
+    }
     const el = (e.target as Element).closest<HTMLElement>(
       "[data-action='folder'], [data-action='openFolder']",
     );
@@ -1497,6 +1589,14 @@ function modeIcon(mode: string): IconName {
 }
 
 /** A row: a leading icon (or element), the text, an optional value on the right. */
+/** Whose a connector is and where it is set up, as a line of its menu and tooltip. */
+function connectorWhere(c: Connector): string {
+  const file = c.source ? ` (${c.source})` : "";
+  if (c.where === "project") return `This project's${file}`;
+  if (c.where === "team") return `Your team's${file}`;
+  return `Yours, in the IDE${file}`;
+}
+
 function row(
   lead: IconName | HTMLElement,
   text: string | HTMLElement,

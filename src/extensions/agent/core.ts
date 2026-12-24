@@ -73,6 +73,7 @@ import { memoryFor } from "./memory";
 import { registerMemoryAndHooksPages } from "./memoryPage";
 import { registerModelChoices } from "./modelChoices";
 import { registerNewChatMenu } from "./newChatMenu";
+import { registerNotesPages } from "./notesPages";
 import { registerOpenedTracking } from "./opened";
 import { movesWithFolder } from "./openFolder";
 import { registerOutputStyles } from "./outputStyles";
@@ -283,8 +284,11 @@ export function activateAgentCore(
     registerNewChatMenu(sub, services, sessions);
     registerCheckpointCommands(sub, services, sessions);
     // The Rules page (D204): edit, turn off, create from templates.
-    registerRulesPage(sub, services, registerRules(sub, services, sessions));
+    const rules = registerRules(sub, services, sessions);
+    registerRulesPage(sub, services, rules);
     registerMemoryAndHooksPages(sub, services);
+    // D553: the Memory and Instructions pages (tabs that open in the floating window).
+    registerNotesPages(sub, services, rules);
     registerWebFetch(sub, services);
     registerWebSearch(sub, services);
     registerUploadCommands(sub, services, sessions);
@@ -314,6 +318,10 @@ export function activateAgentCore(
               : "not started",
           tools: x.tools,
           ...(x.error && { error: x.error }),
+          ...(x.source && { source: x.source }),
+          // Whose it is: the open project's, the team's, or the user's own in the IDE.
+          where:
+            x.sourceKind === "workspace" ? "project" : x.sourceKind === "team" ? "team" : "ide",
         })),
       watch: () => {
         mcpClients.statuses.value;

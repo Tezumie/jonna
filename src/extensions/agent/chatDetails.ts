@@ -151,6 +151,10 @@ export interface Connector {
   state: "starting" | "running" | "failed" | "waiting" | "not started";
   tools: number;
   error?: string;
+  /** The file or place it is set up in ("user mcp.json", ".vscode/mcp.json", "settings"…). */
+  source?: string;
+  /** Whose it is: this project's files, the team's list, or the user's own in the IDE. */
+  where?: "project" | "team" | "ide";
 }
 
 /** A details panel on screen, for agent.toggleDetails and the state. */

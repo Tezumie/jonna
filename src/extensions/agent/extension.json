@@ -1098,7 +1098,8 @@
         "description": "Let the agent keep notes about the project in the project's memory folder (commands that work, conventions, your preferences) and read them in later sessions. Tidy them up with \"Tidy up agent memory\".",
         "order": 27,
         "section": "Memory",
-        "title": "Project memory"
+        "title": "Project memory",
+        "action": { "label": "Open memory", "command": "agent.showMemory" }
       },
       "agent.memory.model": {
         "type": "string",
@@ -1631,7 +1632,8 @@
         "description": "Rules files the agent ignores (paths as the Rules page shows them). Turned on and off on the Rules page.",
         "order": 24.5,
         "section": "Context and tools",
-        "title": "Rules turned off"
+        "title": "Rules turned off",
+        "action": { "label": "Edit instructions", "command": "agent.showInstructions" }
       },
       "agent.skills.disabled": {
         "type": "array",

@@ -15,7 +15,7 @@ import { icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
 import type { AgentSession } from "../session";
 import { PLAN_NO, PLAN_YES, WRAP_UP_LABELS } from "../turnTools";
-import { handOffCard } from "./chatFlowCards";
+import { handOffCard, startedChatCard } from "./chatFlowCards";
 
 type ToolItem = Extract<Item, { type: "tool" }>;
 
@@ -45,6 +45,8 @@ export function turnCard(item: ToolItem, host: TurnCardHost): HTMLElement | null
       return planModeCard(item, host);
     case "hand_off_task":
       return handOffCard(item, host);
+    case "start_chat":
+      return startedChatCard(item, host);
     default:
       return null;
   }

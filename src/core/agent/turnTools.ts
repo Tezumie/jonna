@@ -13,6 +13,8 @@ export const TURN_CARD_TOOLS = new Set([
   "enter_plan_mode",
   // D329: a task handed off to a new chat.
   "hand_off_task",
+  // D550: a chat started on a task of its own.
+  "start_chat",
 ]);
 
 /** Not drawn where they were called: the box at the turn's end shows wrap_up, a card dismiss. */
@@ -29,6 +31,9 @@ export const TURN_TOOL_NAMES = new Set([
   // D329, D332: handing a task to a new chat, a loop's next wake-up.
   "hand_off_task",
   "schedule_wakeup",
+  // D550: only a chat's own agent starts and stops chats.
+  "start_chat",
+  "stop_chat",
 ]);
 
 // --- wrap_up --------------------------------------------------------------------------------

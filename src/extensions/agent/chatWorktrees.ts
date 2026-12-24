@@ -345,6 +345,8 @@ export function registerChatWorktrees(
 
   const previous = sessions.extraTools;
   sessions.extraTools = (session) => [...previous(session), enterTool, exitTool];
+  // A chat another chat's agent starts in a worktree of its own (start_chat, D550).
+  sessions.enterWorktree = (session) => enter(session, {});
 
   // Deleted elsewhere (agent.worktrees → Delete, or the folder went): the chat comes back here.
   // Only a record seen before and gone now counts (the list loads after the chats may have).

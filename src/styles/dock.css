@@ -159,6 +159,12 @@
     font-weight: 500;
     visibility: hidden;
   }
+  /* The shown title may be bold or italic, a little wider than the sizer that fixes the tab's
+     width: it borrows a few pixels of the gap after it, so its last letter isn't cut (D552). */
+  .dock-tab-label > .dock-tab-text {
+    margin-right: calc(var(--space-2) * -1);
+    padding-right: var(--space-1);
+  }
   .dock-tab.is-preview .dock-tab-label {
     font-style: italic;
   }

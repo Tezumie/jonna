@@ -8,7 +8,9 @@
 //
 // Widgets are lent too (D529): show_widget's call becomes a step of the chat's own, which is
 // what its card draws from, so an external agent draws the same charts, diagrams and interactive
-// widgets as the built-in one.
+// widgets as the built-in one. So are the chats an agent starts (D550): start_chat's step is
+// what its card draws from and what marks the new chat as started by this one, and the started
+// chat's report arrives as the external agent's next message.
 //
 // Left out on purpose: the other tools that draw from their own step in the conversation (links,
 // chapters, the plan, a question card), since an external agent's step isn't theirs; tools the
@@ -38,6 +40,10 @@ export const LENT_TOOLS: Readonly<Record<string, string>> = {
   kill_process: "Stop a background command",
   list_chats: "The user's other chats",
   message_chat: "Send a message to another of the user's chats",
+  start_chat:
+    "Start a new chat that works on a task of its own at once; its report comes back to you as a message",
+  read_chat: "Read what was said in another of the user's chats",
+  stop_chat: "Stop the work in a chat you started",
   watch_pr: "Watch a pull request's checks and comments",
   mcp_status: "The state of the connectors set up in the IDE",
   widget_guide: "The design rules for show_widget: read once before the first widget",
@@ -46,7 +52,7 @@ export const LENT_TOOLS: Readonly<Record<string, string>> = {
 };
 
 /** Tools whose call is drawn in the chat from a step of its own (their card reads its arguments). */
-const DRAWN = new Set(["show_widget"]);
+const DRAWN = new Set(["show_widget", "start_chat"]);
 
 /** Tools that write into the project: asked about unless edits are applied by themselves. */
 const WRITES = new Set(["save_attachment", "save_image"]);
@@ -188,6 +194,8 @@ export function registerLentTools(
             args,
             status: "done",
             ...(out.summary && { summary: out.summary }),
+            // start_chat's new chat: its card links to it, and the chat is one this one started.
+            ...(out.detail && { detail: out.detail }),
           });
           target.bump();
         }

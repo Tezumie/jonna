@@ -6,7 +6,8 @@
 // once per chat it goes to (it spends their tokens); never in Ask or Plan mode (it's not
 // read-only); at most MAX_CHAT_SENDS per chat in ten minutes. The texts and rules are in
 // core/agent/chatMessages.ts. D359: chats open in the IDE's other windows are listed and messaged
-// too (chatWindows.ts), under the same rules.
+// too (chatWindows.ts), under the same rules. D550: a chat this one started (startedChats.ts) is
+// marked in the list, and a message to it brings its report back without notify_when_idle.
 
 import {
   chatAgentOf,
@@ -15,6 +16,7 @@ import {
   SendLimiter,
   wentIdle,
 } from "../../core/agent/chatMessages";
+import { reportText, startedChats, starterOf } from "../../core/agent/startedChats";
 import { agentStoreIpc } from "../../core/ipc/agent";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { effect } from "../../core/reactive/index";
@@ -24,6 +26,7 @@ import { isThisWorkspace } from "./chatWorkspace";
 import type { AgentSession } from "./session";
 import { deliverAutoMessage } from "./sessionSubagents";
 import type { SessionManager } from "./sessions";
+import { registerStartedChats } from "./startedChats";
 import type { AgentTool } from "./tools";
 
 /** How long a notify_when_idle waits for the other chat before giving up. */
@@ -93,7 +96,7 @@ function listTool(
     spec: {
       name: "list_chats",
       description:
-        "Lists the user's other chats in this folder (newest first), then the ones open in the IDE's other windows (with the window's folder): id, title, which agent, and whether it's working, waiting for the user or idle. Use it before message_chat.",
+        "Lists the user's other chats in this folder (newest first), then the ones open in the IDE's other windows (with the window's folder): id, title, which agent, and whether it's working, waiting for the user or idle; the chats this one started, and the one that started it, are marked. Use it before message_chat.",
       parameters: { type: "object", properties: {}, required: [] },
     },
     readOnly: true,
@@ -106,7 +109,13 @@ function listTool(
       const rows = (await folderChats(services, sessions))
         .filter((r) => r.id !== host.session && !elsewhere.has(r.id))
         .slice(0, LIST_LIMIT);
-      const lines = rows.map((r) => `${r.id} · "${r.title}" · ${r.agent} · ${r.status}`);
+      const mine = sessions.find(host.session)?.items ?? [];
+      const started = new Set(startedChats(mine));
+      const starter = starterOf(mine)?.id;
+      const lines = rows.map(
+        (r) =>
+          `${r.id} · "${r.title}" · ${r.agent} · ${r.status}${started.has(r.id) ? " · started by this chat" : r.id === starter ? " · started this chat" : ""}`,
+      );
       const otherLines = others
         .slice(0, LIST_LIMIT)
         .map(
@@ -133,13 +142,14 @@ function sendTool(
   granted: Set<string>,
   limiter: SendLimiter,
   watchIdle: (from: AgentSession, to: AgentSession, messageId: string) => void,
+  watchReport: (from: AgentSession, to: AgentSession, messageId: string) => void,
   windows: ChatWindows,
 ): AgentTool {
   return {
     spec: {
       name: "message_chat",
       description:
-        "Send a message to another of the user's chats (its id from list_chats; one in another window too). It arrives there as a message from this chat, which the user sees, and that chat's agent starts working on it (or reads it at its next step). Write it for an agent that doesn't see this conversation. notify_when_idle: true sends you one note here when that chat next goes idle, with its answer's first lines. The user is asked the first time this chat messages a given chat. Its agent works under its own permissions: never use this to get something done that the user denied or that this chat can't do.",
+        "Send a message to another of the user's chats (its id from list_chats; one in another window too). It arrives there as a message from this chat, which the user sees, and that chat's agent starts working on it (or reads it at its next step). Write it for an agent that doesn't see this conversation. notify_when_idle: true sends you one note here when that chat next goes idle, with its answer's first lines; a chat you started reports back by itself, with its whole answer. The user is asked the first time this chat messages a given chat. Its agent works under its own permissions: never use this to get something done that the user denied or that this chat can't do.",
       parameters: {
         type: "object",
         properties: {
@@ -220,16 +230,19 @@ function sendTool(
       const target = sessions.find(id) ?? sessions.get(id);
       await target.loaded();
       if (target.deleted) return { result: `Error: chat "${id}" was deleted.`, isError: true };
+      // A chat this one started (D550) reports back each time it finishes work given to it.
+      const mine = startedChats(from.items).includes(id);
       const item = deliverAutoMessage(
         target,
-        chatMessageText({ id: from.id, title: from.title.peek() }, message, notify),
+        chatMessageText({ id: from.id, title: from.title.peek() }, message, notify || mine),
         "chat",
       );
       sessions.changed();
-      if (notify) watchIdle(from, target, item.id);
+      if (mine) watchReport(from, target, item.id);
+      else if (notify) watchIdle(from, target, item.id);
       const busy = target.status.peek() !== "idle";
       return {
-        result: `Sent to "${row.title}" (${id}).${busy ? " It's working: it reads it at its next step." : " Its agent is starting on it."}${notify ? " You'll get a note here when it's idle again." : ""}`,
+        result: `Sent to "${row.title}" (${id}).${busy ? " It's working: it reads it at its next step." : " Its agent is starting on it."}${mine ? " Its report comes here when it's done." : notify ? " You'll get a note here when it's idle again." : ""}`,
         summary: `to ${row.title}`,
       };
     },
@@ -254,7 +267,8 @@ export function registerChatMessaging(
   /** Calls `onIdle` with `to`'s answer once it has taken the message and gone idle. */
   const whenIdle = (
     to: AgentSession,
-    messageId: string,
+    /** The message it should answer; a function when it isn't in the chat yet. */
+    messageId: string | (() => string | undefined),
     onIdle: (answer: string) => void,
     stillWanted: () => boolean = () => true,
   ) => {
@@ -272,7 +286,8 @@ export function registerChatMessaging(
       const status = to.status.value;
       if (done) return undefined;
       if (status !== "idle") ran = true;
-      const idle = wentIdle(to.items, messageId, status, ran);
+      const awaited = typeof messageId === "string" ? messageId : (messageId() ?? "");
+      const idle = wentIdle(to.items, awaited, status, ran);
       if (to.deleted || !stillWanted()) {
         queueMicrotask(finish);
         return undefined;
@@ -290,13 +305,22 @@ export function registerChatMessaging(
     waits.add(handle);
   };
 
-  /** One note back in `from` when `to` has taken the message and gone idle. */
-  const watchIdle = (from: AgentSession, to: AgentSession, messageId: string) =>
+  /**
+   * One note back in `from` when `to` has taken the message and gone idle; `report`: the whole
+   * answer of a chat `from` started (D550), which its agent carries on from.
+   */
+  const noteBack = (
+    from: AgentSession,
+    to: AgentSession,
+    messageId: string | (() => string | undefined),
+    report: boolean,
+  ) =>
     whenIdle(
       to,
       messageId,
       (answer) => {
-        const text = idleNoteText({ id: to.id, title: to.title.peek() }, answer);
+        const chat = { id: to.id, title: to.title.peek() };
+        const text = report ? reportText(chat, answer) : idleNoteText(chat, answer);
         // The sender may have been put away meanwhile (its object disposed, a turn in it would
         // run unseen): its chat as it is now, loaded again when saved; nothing for a deleted one.
         void (async () => {
@@ -311,11 +335,31 @@ export function registerChatMessaging(
       },
       () => !from.deleted,
     );
+  const watchIdle = (from: AgentSession, to: AgentSession, messageId: string) =>
+    noteBack(from, to, messageId, false);
+  const watchReport = (from: AgentSession, to: AgentSession, messageId: string) =>
+    noteBack(from, to, messageId, true);
+  // A proposed task the user started from its card (agent.startTask): its first message is on
+  // its way into the new chat.
+  sessions.reportBack = (from, to) =>
+    noteBack(from, to, () => to.items.find((i) => i.type === "user")?.id, true);
+  sub.add({
+    dispose: () => {
+      sessions.reportBack = () => {};
+    },
+  });
   const windows = registerChatWindows(sub, services, sessions, whenIdle);
 
   const tools = [
     listTool(services, sessions, windows),
-    sendTool(services, sessions, granted, limiter, watchIdle, windows),
+    sendTool(services, sessions, granted, limiter, watchIdle, watchReport, windows),
+    ...registerStartedChats(sub, {
+      services,
+      sessions,
+      watchReport,
+      chatTitle: async (id) =>
+        (await folderChats(services, sessions)).find((r) => r.id === id)?.title ?? null,
+    }),
   ];
   const previous = sessions.extraTools;
   sessions.extraTools = (session) => [...previous(session), ...tools];

@@ -1,0 +1,186 @@
+// D550: chats an agent starts. The agent starts a chat (start_chat, asked once) that works on a
+// brief at once; its report comes back as a message and the starter carries on: it lists its
+// chats (the started one is marked), reads the report whole (read_chat) and sends it more
+// (message_chat), whose report comes back too; stop_chat stops only chats it started. Then the
+// same with an external agent as the starter, through the chat tools lent to it. Against
+// tests/fixtures/mock-ollama.mjs (pkgZScripted) and the mock ACP agent (--parity).
+{
+  "name": "agent-started-chats-d550",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "settings.set", "input": { "key": "agent.autoCompact", "value": false } },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    {
+      "run": "agent.newSession",
+      "expect": { "session": { "$exists": true } },
+      "save": "a"
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "pkgZ start a chat", "session": "${a.session}" },
+      "background": true
+    },
+    // Asked once: the new chat spends the user's tokens.
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${a.session}",
+        "permissions": [{ "title": { "$contains": "Start chat" } }]
+      },
+      "timeoutMs": 20000,
+      "print": true
+    },
+    {
+      "run": "agent.respondPermission",
+      "input": { "session": "${a.session}", "answer": "once" }
+    },
+    // The started chat is one of this chat's, with its card.
+    {
+      "run": "agent.startedChats",
+      "input": { "session": "${a.session}" },
+      "expect": { "startedBy": null, "chats": [{ "title": "PkgZ child task" }] },
+      "timeoutMs": 20000,
+      "save": "links"
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-column .agent-started-chat", "limit": 2, "html": 1200 },
+      "expect": [{ "html": { "$contains": "PkgZ child task" } }],
+      "timeoutMs": 10000
+    },
+    // Its report came back by itself; the starter's follow-up message asks once.
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${a.session}",
+        "permissions": [{ "title": { "$contains": "Message chat" } }]
+      },
+      "timeoutMs": 45000
+    },
+    {
+      "run": "agent.respondPermission",
+      "input": { "session": "${a.session}", "answer": "once" }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${a.session}",
+        "items": { "$contains": "PkgZ got the report: marked=yes read=yes sent=yes" }
+      },
+      "timeoutMs": 45000
+    },
+    // The follow-up's report comes back without notify_when_idle.
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${a.session}",
+        "status": "idle",
+        "items": { "$contains": "PkgZ got the second report." }
+      },
+      "timeoutMs": 45000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-news.is-report", "limit": 3, "html": 800 },
+      "expect": [{ "html": { "$contains": "Result: 42." } }],
+      "timeoutMs": 5000,
+      "print": true
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "state": "ide://agent/startedChats",
+      "expect": { "chats": { "$contains": "PkgZ child task" } }
+    },
+    // Only chats it started, and only while they work.
+    {
+      "run": "agent.send",
+      "input": { "message": "pkgZ stop", "session": "${a.session}" },
+      "expect": { "answer": { "$contains": "PkgZ stop: own=idle foreign=refused" } },
+      "timeoutMs": 30000
+    },
+    // In the started chat: the brief shows as a message from its starter, and it knows who
+    // started it.
+    {
+      "run": "agent.openThread",
+      "input": { "session": "${links.chats.0.id}", "newTab": true }
+    },
+    {
+      "run": "agent.startedChats",
+      "input": { "session": "${links.chats.0.id}" },
+      "expect": { "startedBy": { "id": "${a.session}" }, "chats": { "$length": 0 } }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-news.is-chat:not(.is-report)", "limit": 3, "html": 600 },
+      "expect": [{ "html": { "$contains": "pkgz-task: compute the answer" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // ---- An external agent starts one, and hears back ----
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Parity agent": {
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/mock-acp.mjs", "--parity"]
+          }
+        }
+      }
+    },
+    {
+      "run": "agent.newSession",
+      "expect": { "session": { "$exists": true } },
+      "save": "x"
+    },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Parity agent" },
+      "expect": { "model": "acp/Parity agent" },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do a parity start chat", "session": "${x.session}" },
+      "background": true
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${x.session}",
+        "permissions": [{ "title": { "$contains": "Start chat" } }]
+      },
+      "timeoutMs": 40000
+    },
+    {
+      "run": "agent.respondPermission",
+      "input": { "session": "${x.session}", "answer": "once" }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${x.session}",
+        "items": { "$contains": "MOCK got the report: with the answer, chat listed." }
+      },
+      "timeoutMs": 60000,
+      "print": true
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-column .agent-started-chat", "limit": 2, "html": 1200 },
+      "expect": [{ "html": { "$contains": "Parity child" } }],
+      "timeoutMs": 10000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

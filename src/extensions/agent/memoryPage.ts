@@ -28,6 +28,7 @@ interface Note {
   path: string;
   /** Its first line that says something. */
   about: string;
+  scope: "project" | "user";
 }
 
 const firstLine = (text: string): string =>
@@ -44,6 +45,7 @@ async function notes(services: WorkbenchServices): Promise<{ project: Note[]; us
         name: f.name,
         path: memory.path(f.name),
         about: firstLine(f.text),
+        scope: "project" as const,
       }))
     : [];
   const userDir = memory.userDir();
@@ -52,6 +54,7 @@ async function notes(services: WorkbenchServices): Promise<{ project: Note[]; us
         name: f.name,
         path: joinPath(userDir, f.name),
         about: firstLine(f.text),
+        scope: "user" as const,
       }))
     : [];
   return { project, user };
@@ -115,7 +118,7 @@ class MemoryView implements DockView {
         glyph: icon("file-text"),
         name: n.name,
         details: [n.about],
-        open: () => this.run("editor.openFile", { path: n.path }),
+        open: () => this.run("agent.showMemory", { note: n.name, scope: n.scope }),
       });
     const list = (rows: Note[], empty: string) =>
       rows.length ? h("div", { class: "mcp-list" }, ...rows.map(row)) : emptyNote(empty);

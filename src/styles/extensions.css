@@ -110,9 +110,16 @@
     width: var(--size-icon-sm);
     flex: none;
   }
+  /* A long name fades out at the row's end, as a chat's title does in Chats (D552), instead of
+     ending in "…". It fills the row so a short name never reaches the fade. */
   .explorer-name {
+    flex: 1 1 auto;
+    min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .explorer-name:not(:has(input)) {
+    mask-image: linear-gradient(to right, black calc(100% - var(--space-6)), transparent);
   }
   /* files.exclude entries listed by "Show hidden files" (D142): there, but clearly set apart. */
   .explorer-row.is-excluded {

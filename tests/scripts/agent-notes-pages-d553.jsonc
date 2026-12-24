@@ -1,0 +1,125 @@
+// D553: the Memory and Instructions pages. Memory opens in the floating window, a note is added,
+// shown rendered, renamed by its title and deleted, each through its command; Instructions
+// writes the project's AGENTS.md. D552: the Chats view's Collapse folders command.
+{
+  "name": "agent-notes-pages-d553",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "agent.saveMemoryNote",
+      "input": {
+        "scope": "project",
+        "title": "Build commands",
+        "text": "# Build\n\n- run npm test before a commit"
+      },
+      "expect": { "name": "build-commands.md" }
+    },
+    {
+      "run": "agent.showMemory",
+      "input": { "note": "build-commands.md" },
+      "expect": { "tabId": { "$exists": true } }
+    },
+    {
+      "state": "ide://layout",
+      "expect": { "floatingGroupId": { "$exists": true } },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".notes-page .notes-item.is-selected", "limit": 1, "html": 400 },
+      "expect": [{ "html": { "$contains": "Build commands" } }],
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".notes-page .notes-body", "limit": 1, "html": 600 },
+      "expect": [{ "html": { "$contains": "run npm test before a commit" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // A secret is refused; a new title renames the file.
+    {
+      "run": "agent.saveMemoryNote",
+      "input": { "scope": "project", "title": "Keys", "text": "api_key = abcdef123456789" },
+      "expectError": "secret"
+    },
+    {
+      "run": "agent.saveMemoryNote",
+      "input": {
+        "scope": "project",
+        "name": "build-commands.md",
+        "title": "Testing",
+        "text": "- run npm test"
+      },
+      "expect": { "name": "testing.md" }
+    },
+    {
+      "state": "ide://agent/notes",
+      "expect": {
+        "notes": [
+          { "scope": "project", "name": "testing.md", "title": "Testing", "about": "run npm test" }
+        ]
+      }
+    },
+    // Edit mode in the page.
+    { "run": "dev.click", "input": { "selector": ".notes-page .notes-head-actions .button" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".notes-page textarea[data-field='text']", "limit": 1 },
+      "expect": [{ "tag": "textarea" }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "agent.deleteMemoryNote",
+      "input": { "scope": "project", "name": "testing.md" },
+      "expect": { "deleted": true }
+    },
+    { "state": "ide://agent/notes", "expect": { "notes": [] } },
+
+    // Instructions: the project's file is made on save.
+    {
+      "run": "agent.showInstructions",
+      "input": { "scope": "project" },
+      "expect": { "tabId": { "$exists": true } }
+    },
+    {
+      "run": "agent.saveInstructions",
+      "input": { "scope": "project", "text": "Always run the tests." },
+      "expect": { "chars": 21 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": "textarea[data-field='instructions']", "limit": 1 },
+      "expect": [{ "tag": "textarea" }],
+      "timeoutMs": 5000
+    },
+    {
+      "state": "ide://agent/notes",
+      "expect": { "instructions": { "project": { "exists": true } } }
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // D552: a long name fades out in the explorer; a preview tab's italic title isn't cut.
+    { "run": "layout.closeFloatingWindow" },
+    {
+      "run": "explorer.newFile",
+      "input": { "name": "a-very-long-file-name-that-does-not-fit-the-side-bar-at-all.txt" }
+    },
+    { "run": "editor.openFile", "input": { "path": "README.md", "preview": true } },
+    { "run": "explorer.focus" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".explorer-name", "limit": 1 },
+      "expect": [{ "tag": "span" }]
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // The Chats view: its folders fold from a command (the title bar's button).
+    { "run": "agent.showChats" },
+    {
+      "run": "agent.foldChatFolders",
+      "input": { "folded": true },
+      "expect": { "sections": { "$exists": true } }
+    }
+  ]
+}

@@ -139,8 +139,16 @@ export class McpClients {
   /** The last resolved list (for `ide://agent/mcp` and the servers menu). */
   servers: ResolvedServer[] = [];
   /** What's configured and how each is doing, as `ide://agent/mcp` lists it (set at registration). */
-  describe: () => Promise<{ name: string; state: string; tools: number; error?: string }[]> =
-    async () => [];
+  describe: () => Promise<
+    {
+      name: string;
+      state: string;
+      tools: number;
+      error?: string;
+      source?: string;
+      sourceKind?: McpSource["kind"];
+    }[]
+  > = async () => [];
 
   /** Answers a server's elicitation/create (D200; set by mcpFeatures.ts). */
   elicit: (server: string, request: ElicitRequest) => Promise<ElicitResult> = async () => ({
@@ -1090,6 +1098,7 @@ export function registerMcpClients(
       return {
         name: r.name,
         source: r.source.label,
+        sourceKind: r.source.kind,
         transport: r.config.url ? "http" : "stdio",
         target: r.config.url ?? [r.config.command, ...(r.config.args ?? [])].join(" "),
         inputs: inputIds(r.config),

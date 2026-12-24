@@ -530,9 +530,13 @@ A panel on the right of the chat shows small cards:
   path, open it in a terminal, change folder, or **Add folder…** to put another folder beside it.
   Added folders are listed under the first; the agent reads and edits files in all of them
   (name the folder in front of a path, as in `api/src/x.ts`). Remove one from its menu.
-- **Connectors:** your MCP servers, the first three and **Show more**. Click one to sign in,
-  restart or remove it. With an external agent such as Claude Code, the connectors set up in
-  that agent show here once the chat has used them (they are managed in the agent).
+  **Instructions** and **Memory** open their pages (below).
+- **Connectors:** your MCP servers, the first three and **Show more**. Click one (or
+  right-click it) for a menu: whether it is connected and how many tools it has, whose it is
+  (this project's, your team's, or yours in the IDE, with the file it is set up in),
+  **Reconnect**, **Disconnect**, **Configure…** and the rest. With an external agent such as
+  Claude Code, the connectors set up in that agent show here once the chat has used them,
+  marked **Agent's**: they are managed in the agent, and their menu says so.
 - **Context:** how full the context window is, split into messages, attachments, system prompt,
   rules and memory, skills, built-in tools (click for each tool's share) and MCP tools (each
   server's). Deferred tools, which the agent loads by name when it needs them, are listed apart:
@@ -556,6 +560,22 @@ The panel sits beside the chat when the tab is wide enough, and otherwise opens 
 **Chat details** button beside the chat's tabs. The chat's **⋯** menu (**Chat actions**) is the
 button to its left. `agent.detailsPanel` (`auto`, `always`, `never`) and **Toggle chat details**
 control it.
+
+### Instructions and memory
+
+Two pages hold what the agent knows before you type. Both open in the floating window, from
+the chat's details (**Instructions**, **Memory**), the Chats view's **⋯** menu, the settings
+(**Edit instructions**, **Open memory**) or the command palette.
+
+- **Instructions** is what the agent is told at the start of every chat. **Everyone on this
+  project** edits the folder's `AGENTS.md` (or its `CLAUDE.md`, when that is the file the project
+  has), which is kept with the project. **Only me** edits your own instructions, read in every
+  project. Type and press **Save**; the file is made when it isn't there. **All rules files…**
+  opens the Rules page, which lists every rules file the agent follows.
+- **Memory** lists the notes the agent keeps between chats: this project's, and yours in every
+  project. Click a note to read it; **Edit** changes its title and text, **Delete** removes it,
+  **New** writes one yourself, and **Open file** opens the Markdown file in an editor. Text
+  that looks like a key or a password isn't saved.
 
 ## Commands that keep running
 
@@ -633,6 +653,16 @@ helpers in worktrees, background commands, monitors and a watched pull request.
   it messages a given chat. It can ask to hear back once that chat is done. Chats open in the
   IDE's other windows are listed too (with the window's folder) and can be messaged the same way:
   the other window passes the message on within a few seconds.
+- **Chats the agent starts:** when you ask for separate or parallel work, the agent can start a
+  new chat on a task of its own. It writes that chat a brief, the chat starts working at once,
+  and a card in the conversation links to it (**Open chat**). You're asked the first time a chat
+  starts another. When the started chat finishes, its report arrives in the first chat as a
+  message and the agent there carries on from it; you don't have to pass anything along. The
+  agent can send it more work, read what it said, and stop it. It can pick who works there (one
+  of your agents, or an external agent such as Codex) and give the chat a git worktree of its
+  own. A task you start from a **New task** card reports back the same way. External agents
+  (Claude Code, Codex and others) can do all of this too. A started chat can't start chats of
+  its own, and at most four started by one chat work at the same time.
 - **Find in this chat:** **Ctrl+F** (Cmd+F) with the chat focused opens a find bar over the
   conversation. Matches are marked in your messages and the answers; Enter and Shift+Enter step
   through them, Escape closes. Folded thinking and folded work aren't searched until opened.
@@ -908,6 +938,7 @@ too, read from Claude Code's copy.
 | `schedule` | Schedule a message for later, or on repeat ("every weekday at 9am"). |
 | `schedule_wakeup` | In a loop (`/loop`): when to check next, a quiet check, or the end of the loop. |
 | `hand_off_task` | Move the task it's in the middle of to a new chat that carries on, to answer you now. |
+| `start_chat`, `read_chat`, `stop_chat` | Start a chat on a task of its own (asked first; its report comes back by itself), read what a chat said, stop a chat it started. |
 | `search_chats` | Search this folder's other chats for earlier work or decisions. |
 | `read_guide` | Read this guide (its guide helper uses it to answer how-to questions). |
 | `chat_attachments` | Find files attached earlier in the chat, and where each is. |

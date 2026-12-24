@@ -312,7 +312,10 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
           command: "agent.showChats",
           // New chat is the view's first row (right-click it: to the side, with an agent…); the
           // title bar keeps ⋯: Sessions…, scheduled messages, providers, MCP, memory, settings.
-          actions: [{ command: "agent.channelsMenu", icon: "ellipsis", title: "More", menu: true }],
+          actions: [
+            { command: "agent.foldChatFolders", icon: "list-collapse", title: "Collapse folders" },
+            { command: "agent.channelsMenu", icon: "ellipsis", title: "More", menu: true },
+          ],
           create: (host) => new ChatsView(host, services),
         }),
       );
