@@ -657,7 +657,9 @@ helpers in worktrees, background commands, monitors and a watched pull request.
   new chat on a task of its own. It writes that chat a brief, the chat starts working at once,
   and a card in the conversation links to it (**Open chat**). You're asked the first time a chat
   starts another. When the started chat finishes, its report arrives in the first chat as a
-  message and the agent there carries on from it; you don't have to pass anything along. The
+  message and the agent there carries on from it; you don't have to pass anything along.
+  Right-click the chat's name in a report (or **Open chat**) to open it to the side or in a
+  new tab. The
   agent can send it more work, read what it said, and stop it. It can pick who works there (one
   of your agents, or an external agent such as Codex) and give the chat a git worktree of its
   own. A task you start from a **New task** card reports back the same way. External agents

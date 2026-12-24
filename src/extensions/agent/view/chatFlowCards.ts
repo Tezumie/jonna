@@ -19,6 +19,7 @@ import { setTooltip } from "../../../ui/Tooltip";
 import { chatLoops, loopOf } from "../chatLoops";
 import { planDocOf } from "../planDocs";
 import type { AgentSession } from "../session";
+import { opensChat } from "./autoNews";
 
 type ToolItem = Extract<Item, { type: "tool" }>;
 type NoticeItem = Extract<Item, { type: "notice" }>;
@@ -93,6 +94,13 @@ export function startedChatCard(item: ToolItem, host: CardHost): HTMLElement | n
   ]
     .filter(Boolean)
     .join(", ");
+  // A click opens it; a right-click offers to the side or a new tab (D555).
+  const open = h(
+    "button",
+    { class: "button button-secondary button-sm", type: "button" },
+    "Open chat",
+  );
+  opensChat(open, chat, host.run);
   return h(
     "div",
     {
@@ -109,13 +117,7 @@ export function startedChatCard(item: ToolItem, host: CardHost): HTMLElement | n
     ),
     h("div", { class: "agent-task-title" }, title),
     brief,
-    h(
-      "div",
-      { class: "agent-turn-actions" },
-      button("Open chat", "button-secondary", () =>
-        host.run("agent.openThread", { session: chat }),
-      ),
-    ),
+    h("div", { class: "agent-turn-actions" }, open),
   );
 }
 

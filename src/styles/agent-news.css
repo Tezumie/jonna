@@ -41,3 +41,8 @@
   user-select: text;
   -webkit-user-select: text;
 }
+/* A started chat's report is drawn as an answer (D555): its own paragraphs, lists and tables. */
+.agent-news-body.md {
+  white-space: normal;
+  max-height: 360px;
+}

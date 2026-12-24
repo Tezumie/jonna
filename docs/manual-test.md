@@ -5431,3 +5431,10 @@ In an installed release with a newer version out:
 ## Explorer names (D554)
 
 1. Make the side bar narrow: a long file name ends in "…" (the fade of D552 is gone).
+
+## Started chats, after the first run (D555)
+
+1. With an external agent, have it start a chat and wait for the report: no "Continue."
+   message of yours appears after the report, and a table in the report is drawn as a table.
+2. Right-click the chat's name in "Report from chat …": Open chat, Open to the side, Open in
+   new tab. The same on a started chat's Open chat button.

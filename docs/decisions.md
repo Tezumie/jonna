@@ -147,6 +147,7 @@ unless noted.
 | · Chats view menu and Collapse folders; connector menus; explorer names fade; tab titles not cut | D552 |
 | · Memory and Instructions pages | D553 |
 | · Explorer names end in "…" again | D554 |
+| · What the first real run of started chats showed | D555 |
 
 ## Seeded from PLAN §19
 
@@ -19678,3 +19679,32 @@ gets the pages as tabs until they add them.
 D552 tried a fade at the end of long names in the explorer. The owner looked at it and prefers
 the "…" there. The rule is back as it was; the fade is kept in `extensions.css` as a comment,
 since they may come back to it. The rest of D552 stays.
+
+## D555 — What the first real run of started chats showed
+
+The owner ran D550 with Claude Code as the agent: it started a chat, got its report, sent it
+more, read it back and listed its chats, then started one in a worktree (after making the
+folder a repository). All of it worked. What the run showed:
+
+- **A "Continue." of the user's after every report.** An external agent's turn that an
+  automatic message starts sent the word "Continue." as a user message, with the report in
+  the "what you missed" context. The message that starts the turn is now what is sent (as a
+  group chat's hand-off note already was), so nothing the user didn't type shows in the chat.
+  This holds for every automatic message to an external agent (a finished command, a
+  schedule, a watched pull request), not only reports.
+- **Reports showed their Markdown source** (a table as rows of bars). A report's text is now
+  rendered as an answer is.
+- **Chat links**: the name in "Report from chat …" and "Message from chat …", and a started
+  chat's Open chat button, get a right-click menu: Open chat, Open to the side, Open in new
+  tab (`opensChat`, autoNews.ts).
+- **A started chat closed since** had no title in `agent.startedChats`: its saved title is
+  used.
+- **No task list** (D551): Claude Code made none in any of the chats, though the note reached
+  it; the tasks were three or four steps each. The note now asks for a list on every request
+  that edits files or runs more than one command, and names the usual tools. Still wording
+  only: an agent may not follow it.
+
+**Seen and left.** After `git init` in the open folder, the IDE took a few steps to see the
+repository (the agent retried until it did).
+
+**Checked.** `agent-started-chats-d550`, `acp-parity-d489` in the app.

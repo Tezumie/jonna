@@ -361,7 +361,9 @@ async function sendTurn(
     const rules = group ? [group.context] : soloRules(session);
     // An agent-to-agent turn: the hand-off note already in the chat is what's sent.
     const last = session.items[session.items.length - 1];
-    const note = opts.resume && last?.type === "user" && last.auto === "group" ? last : null;
+    // A report or another automatic message that starts the turn (D555) is sent the same way,
+    // rather than a "Continue." of the user's after it; earlier ones go along as what it missed.
+    const note = opts.resume && last?.type === "user" && last.auto ? last : null;
     const firstItem = session.items.length;
     // The user's hooks and the chat's budget hold for an external agent's turn as well (D489):
     // SessionStart and UserPromptSubmit before it (one can stop the message, which goes back

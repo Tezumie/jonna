@@ -312,21 +312,23 @@ function readTool(deps: StartedChatDeps): AgentTool {
 }
 
 /** The chats `session` started and the chat that started it, as they are now. */
-function linksOf(sessions: SessionManager, session: AgentSession) {
-  return {
-    session: session.id,
-    startedBy: starterOf(session.items),
-    chats: startedChats(session.items).map((id) => {
-      const chat = sessions.find(id);
-      return {
-        id,
-        // Not loaded in this window: nothing runs in it here.
-        title: chat?.title.peek() ?? null,
-        agent: chat ? agentLabel(chat) : null,
-        status: chat?.deleted ? "deleted" : statusWord(chat),
-      };
-    }),
-  };
+async function linksOf(
+  sessions: SessionManager,
+  session: AgentSession,
+  savedTitle: (id: string) => Promise<string | null>,
+) {
+  const chats = [];
+  for (const id of startedChats(session.items)) {
+    const chat = sessions.find(id);
+    chats.push({
+      id,
+      // Not loaded in this window (closed since): nothing runs in it here; its saved title.
+      title: chat?.title.peek() ?? (await savedTitle(id).catch(() => null)),
+      agent: chat ? agentLabel(chat) : null,
+      status: chat?.deleted ? "deleted" : statusWord(chat),
+    });
+  }
+  return { session: session.id, startedBy: starterOf(session.items), chats };
 }
 
 /** The tools, the command and the state path (called by chatMessaging.ts with its watcher). */
@@ -356,6 +358,7 @@ export function registerStartedChats(sub: DisposableStore, deps: StartedChatDeps
                 ? ctx.caller.session
                 : undefined),
           ),
+          deps.chatTitle,
         ),
     }),
   );
@@ -363,13 +366,12 @@ export function registerStartedChats(sub: DisposableStore, deps: StartedChatDeps
     services.state.register("ide://agent/startedChats", {
       description:
         "Chats started by an agent in another chat (D550): for each loaded chat that started some, or was started by one, `startedBy` { id, title } and `chats` [{ id, title, agent, status }].",
-      get: () => ({
-        chats: sessions
-          .all()
-          .filter((c) => !c.deleted)
-          .map((c) => linksOf(sessions, c))
-          .filter((l) => l.startedBy || l.chats.length),
-      }),
+      get: async () => {
+        const links = [];
+        for (const c of sessions.all())
+          if (!c.deleted) links.push(await linksOf(sessions, c, deps.chatTitle));
+        return { chats: links.filter((l) => l.startedBy || l.chats.length) };
+      },
     }),
   );
   return [startTool(deps, granted, limiter), stopTool(deps), readTool(deps)];
