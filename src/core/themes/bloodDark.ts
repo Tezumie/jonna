@@ -32,9 +32,10 @@ const SWAP: Record<string, string> = {
   // Text.
   "#e5e5e5": text,
   "#e5ecee": text,
-  "#a1a1a1": warmGray,
-  "#7a7a7a": "#7a756c",
-  "#6e6e6e": "#5c5a55",
+  // Dimmed text in the IDE's own parts stays a plain gray: the warm gray is for code.
+  "#a1a1a1": "#9c9c9c",
+  "#7a7a7a": "#767676",
+  "#6e6e6e": "#5c5c5c",
   // The accent, links, selection, find matches.
   "#257de0": red,
   "#1f6cc4": "#b81930",
@@ -88,7 +89,7 @@ export const BLOOD_DARK = {
     "terminal.ansiMagenta": "#c48aa8",
     "terminal.ansiCyan": "#7fb4ae",
     "terminal.ansiWhite": "#cfccc6",
-    "terminal.ansiBrightBlack": "#7a756c",
+    "terminal.ansiBrightBlack": "#767676",
     "terminal.ansiBrightRed": redBright,
     "terminal.ansiBrightGreen": "#b9d19c",
     "terminal.ansiBrightYellow": "#e6d5ad",
