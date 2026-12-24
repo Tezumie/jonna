@@ -3,10 +3,10 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
-## Next
+## 0.1.41
 
-- **Chats the agent starts**: ask for separate or parallel work and the agent starts a new chat
-  on it, with a brief. The chat works at once, and its report comes back to the first chat by
+- **Chats the agent starts**: ask for a separate chat on a task and the agent starts one, with
+  a brief. The chat works at once, and its report comes back to the first chat by
   itself, where the agent carries on. The agent can send it more, read it and stop it, pick who
   works there, and give it a git worktree of its own. External agents (Claude Code, Codex and
   others) can do the same. Work beside the agent still goes to its subagents first; right-click
