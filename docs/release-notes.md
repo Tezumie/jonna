@@ -3,7 +3,7 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
-## Next
+## 0.1.40
 
 - **Blood files**: `.blood` files are highlighted with the language's own grammar, show their
   declarations in the outline, and get the `blood` language server (`blood lsp`) when Blood is
@@ -12,6 +12,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - `.blood` files have their own icon, also under file icon themes that have none for them.
 - An extension's page, the rebase page and the pull request page have the same background as
   every other page.
+- An agent that opens another project switches this window to it by default, and opens a
+  second window only when you want one.
 - Fixed: after an update changed a color theme, the editor kept the old version's colors until
   the theme was picked again.
 
