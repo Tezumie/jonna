@@ -109,8 +109,8 @@ test("Blood Dark is Claude Dark with its palette swapped (D546)", async () => {
   const mapped = mapVsCodeTheme(BLOOD_DARK);
   assert.equal(mapped.kind, "dark");
   assert.equal(mapped.tokens["--accent"], "#dc1f3a");
-  assert.equal(mapped.tokens["--bg-surface"], "#0c0c0c");
-  assert.equal(mapped.tokens["--bg-app"], "#090909");
+  assert.equal(mapped.tokens["--bg-surface"], "#090909");
+  assert.equal(mapped.tokens["--bg-app"], "#0c0c0c");
   // Every color key the base theme sets is set here, and the base is left as it was.
   assert.deepEqual(Object.keys(CLAUDE_DARK.colors), Object.keys(BLOOD_DARK.colors));
   assert.equal(CLAUDE_DARK.colors.focusBorder, "#257de0");

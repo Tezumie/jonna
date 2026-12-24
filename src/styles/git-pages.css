@@ -4,7 +4,7 @@
   .rebase-view {
     height: 100%;
     overflow: auto;
-    background: var(--bg-app);
+    background: var(--bg-surface);
     padding: var(--space-6) var(--space-8) var(--space-10);
   }
   .rebase-header {
@@ -116,7 +116,7 @@
   .pr-view {
     height: 100%;
     overflow: auto;
-    background: var(--bg-app);
+    background: var(--bg-surface);
   }
   .pr-body {
     max-width: 920px;

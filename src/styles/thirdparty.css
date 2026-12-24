@@ -365,7 +365,8 @@
     overflow: auto;
     /* The scrollbar's room is kept: a long tab and a short one line up (D185). */
     scrollbar-gutter: stable;
-    background: var(--bg-app);
+    /* The color every other page in the dock has. */
+    background: var(--bg-surface);
   }
   /* One width for every tab (the Details tab's side panel used to widen only that one). */
   .ext-page-inner {
@@ -1111,7 +1112,7 @@
     flex: none;
     overflow: hidden;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--bg-app);
+    box-shadow: 0 0 0 2px var(--bg-surface);
     background: color-mix(in srgb, var(--tint, var(--fg-muted)) 30%, var(--bg-surface));
     color: var(--fg-default);
     font-size: 9px;

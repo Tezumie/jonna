@@ -16,8 +16,9 @@ const dim = "#686868";
 /** Claude Dark's colors → this theme's. Keys are lower case, without an alpha part. */
 const SWAP: Record<string, string> = {
   // Surfaces, borders.
-  "#191919": "#0c0c0c",
-  "#1f1f1f": "#090909",
+  // Pages are the darker of the two, the side bar a step lighter, as in Claude Dark.
+  "#191919": "#090909",
+  "#1f1f1f": "#0c0c0c",
   "#252525": "#141414",
   "#262626": "#161616",
   "#2a2a2a": "#1a1a1a",
