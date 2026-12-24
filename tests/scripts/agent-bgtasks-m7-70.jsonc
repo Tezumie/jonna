@@ -215,6 +215,25 @@
       "expect": [{ "html": { "$contains": "2 stopped" } }],
       "timeoutMs": 5000
     },
-    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // D556: the stopped subagent's task goes on in a chat of its own, which names its starter.
+    {
+      "state": "ide://agent/background",
+      "expect": { "finished": [{ "kind": "subagent" }] },
+      "save": "done"
+    },
+    {
+      "run": "agent.taskToChat",
+      "input": { "task": "${done.finished.0.id}" },
+      "expect": { "session": { "$exists": true } },
+      "save": "moved"
+    },
+    {
+      "run": "agent.startedChats",
+      "input": { "session": "${moved.session}" },
+      "expect": { "startedBy": { "id": { "$exists": true } } },
+      "timeoutMs": 15000
+    },
+    { "run": "agent.stop", "input": { "session": "${moved.session}" } }
   ]
 }

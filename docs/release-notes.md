@@ -9,7 +9,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   on it, with a brief. The chat works at once, and its report comes back to the first chat by
   itself, where the agent carries on. The agent can send it more, read it and stop it, pick who
   works there, and give it a git worktree of its own. External agents (Claude Code, Codex and
-  others) can do the same.
+  others) can do the same. Work beside the agent still goes to its subagents first; right-click
+  one in Background tasks and choose **Continue in a chat** to move its task into a chat.
 - External agents are asked to keep a task list on longer work, so the plan shows under their
   message.
 - **Memory and Instructions pages**: read, edit, add and delete the notes the agent keeps, and

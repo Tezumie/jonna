@@ -46,7 +46,16 @@ export function stoppableTasks(tasks: readonly BackgroundTask[]): BackgroundTask
   return tasks.filter((t) => t.status === "running" && t.canStop && t.kind !== "pr");
 }
 
-export type TaskAction = "open" | "chat" | "output" | "copy" | "stop" | "end" | "dismiss" | "clear";
+export type TaskAction =
+  | "open"
+  | "chat"
+  | "toChat"
+  | "output"
+  | "copy"
+  | "stop"
+  | "end"
+  | "dismiss"
+  | "clear";
 
 /**
  * What a row's right-click menu offers (D526), in order. A running task the IDE can stop has
@@ -58,6 +67,9 @@ export function taskActions(t: BackgroundTask, finishedCount: number): TaskActio
   const out: TaskAction[] = [];
   if (t.transcript || t.kind === "subagent") out.push("open");
   if (t.chat) out.push("chat");
+  // A subagent's task can go on in a chat of its own (D556): a finished one, or a running one
+  // the IDE can stop first.
+  else if (t.kind === "subagent" && (t.status !== "running" || t.canStop)) out.push("toChat");
   if (t.kind === "command" || t.kind === "monitor") out.push("output", "copy");
   if (t.status === "running") {
     if (t.canStop) out.push("stop");

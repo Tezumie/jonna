@@ -653,8 +653,11 @@ helpers in worktrees, background commands, monitors and a watched pull request.
   it messages a given chat. It can ask to hear back once that chat is done. Chats open in the
   IDE's other windows are listed too (with the window's folder) and can be messaged the same way:
   the other window passes the message on within a few seconds.
-- **Chats the agent starts:** when you ask for separate or parallel work, the agent can start a
-  new chat on a task of its own. It writes that chat a brief, the chat starts working at once,
+- **Chats the agent starts:** work that runs beside the agent (a search, a check, two things at
+  once) goes to its subagents in the background. When you ask for a separate chat, or for a
+  task of its own that you'll want to follow and steer, the agent can start a new chat on it.
+  A subagent's task can also move into a chat later: right-click it in **Background tasks**
+  and choose **Continue in a chat**. It writes that chat a brief, the chat starts working at once,
   and a card in the conversation links to it (**Open chat**). You're asked the first time a chat
   starts another. When the started chat finishes, its report arrives in the first chat as a
   message and the agent there carries on from it; you don't have to pass anything along.

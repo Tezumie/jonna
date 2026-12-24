@@ -69,6 +69,33 @@ export function parseStartChat(args: unknown): { start: StartChat } | { error: s
   };
 }
 
+/** The most of a background task's work that goes along when it becomes a chat. */
+export const HANDOVER_WORK_MAX = 6000;
+
+/**
+ * The brief of a chat that takes over a subagent's task (D556): what the subagent was asked,
+ * what it did so far (`work`, a transcript, its end kept when it is long), and whether it
+ * was stopped for this or had finished.
+ */
+export function taskHandover(
+  task: { title: string; brief: string; agent: string },
+  work: string,
+  wasRunning: boolean,
+): string {
+  const done = work.trim();
+  const kept = done.length > HANDOVER_WORK_MAX ? `…\n${done.slice(-HANDOVER_WORK_MAX)}` : done;
+  return [
+    wasRunning
+      ? `Carry on this task. A subagent (${task.agent}) was doing it in the background and was stopped so that it goes on here, in a chat the user can follow and steer.`
+      : `Carry on from this task, which a subagent (${task.agent}) finished in the background. The user moved it here to follow up on it in a chat of its own.`,
+    `The task it was given:\n${task.brief.trim() || task.title}`,
+    kept ? `What it did so far:\n${kept}` : "It had not done anything yet.",
+    wasRunning
+      ? "Check what is really there before you build on it, then finish the task."
+      : "Say in a line or two where it stands, then wait for what the user wants next.",
+  ].join("\n\n");
+}
+
 /** Marks a started chat's first message (what `starterOf` looks for). */
 const STARTED_MARK = "(Sent by that chat's agent, which started this chat for the task above.";
 

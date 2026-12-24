@@ -19,7 +19,11 @@ export function backgroundTaskMenu(
   for (const action of taskActions(task, finishedCount)) {
     // The actions that change something come after a line.
     const changes =
-      action !== "open" && action !== "chat" && action !== "output" && action !== "copy";
+      action !== "open" &&
+      action !== "chat" &&
+      action !== "toChat" &&
+      action !== "output" &&
+      action !== "copy";
     const separatorBefore = changes && !grouped && items.length > 0;
     if (changes) grouped = true;
     const base = separatorBefore ? { separatorBefore } : {};
@@ -38,6 +42,18 @@ export function backgroundTaskMenu(
           label: "Open its chat",
           icon: "message-square",
           run: () => run("agent.openThread", { session: task.chat }),
+        });
+        break;
+      case "toChat":
+        items.push({
+          ...base,
+          label: "Continue in a chat",
+          icon: "message-square-plus",
+          tooltip:
+            task.status === "running"
+              ? "Stops it here and carries its task on in a chat of its own, which you can follow and steer"
+              : "Opens a chat of its own that carries on from what it did",
+          run: () => run("agent.taskToChat", { session, task: id }),
         });
         break;
       case "output":

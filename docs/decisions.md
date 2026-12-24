@@ -148,6 +148,8 @@ unless noted.
 | · Memory and Instructions pages | D553 |
 | · Explorer names end in "…" again | D554 |
 | · What the first real run of started chats showed | D555 |
+| · A chat is the exception; a subagent's task can move into one | D556 |
+| · A saved floating-window list gets the views added since | D557 |
 
 ## Seeded from PLAN §19
 
@@ -19708,3 +19710,49 @@ folder a repository). All of it worked. What the run showed:
 repository (the agent retried until it did).
 
 **Checked.** `agent-started-chats-d550`, `acp-parity-d489` in the app.
+
+## D556 — A chat is the exception; a subagent's task can move into one
+
+**Seen.** Asked for "two things done at the same time … keep working with me here", with no
+word about chats, Claude Code started two full chats (a check of the scripts, a changelog).
+Both were pieces of the work at hand: its own background subagents were the right tool, and
+the owner got two extra tabs. D550's wording ("separate or parallel work") invited it.
+
+**Decided.**
+- The wording, in `start_chat`'s description and in the note to external agents: work that
+  runs beside the agent goes to a subagent in the background; a chat only when the user asks
+  for a chat or session by name, or for a task of its own they will want to open and steer
+  apart from this conversation. When unsure, a subagent.
+- A subagent's task can become a chat afterwards, so starting small costs nothing:
+  **Continue in a chat** in a background task's right-click menu (`agent.taskToChat
+  { session, task }`), and `start_chat { task }` for the agent. A running one is stopped
+  first; the new chat gets what the subagent was asked and what it did so far
+  (`taskHandover`, the last 6000 characters of its work), starts working, opens beside the
+  chat, and reports back as any started chat does. Not offered for a task that already works
+  in a chat of its own, nor for a running one only its own agent can stop (an external
+  agent's subagent): that one can be moved once it has ended.
+
+**Not done.** A running external agent's subagent can't be moved live: the IDE has no way to
+stop it or take its context. Commands and monitors don't become chats.
+
+**Checked.** Unit tests (`taskHandover`, `taskActions`); `agent-bgtasks-m7-70` moves a stopped
+subagent into a chat. Whether Claude Code now picks subagents by itself was not tried.
+
+## D557 — A saved floating-window list gets the views added since
+
+**Seen.** The owner's Memory and Instructions pages opened as tabs. Their settings hold a
+`workbench.floatingWindow.views` list of their own (written when it was edited once), without
+Storage and without the two new pages: a saved list replaces the default, so nothing added to
+the default later reaches it. D553 noted this and left it; it was the owner's own case.
+
+**Decided.** Once per installation and per change of the default: the views the default has
+gained since this installation last looked (`uiChoices.floatingDefaults`; before that, the
+first eight) are appended to a saved list that lacks them (`newFloatingDefaults`,
+`workbench/dock/floatingDefaults.ts`, in tabOptions.ts once the settings are read). After
+that the list is the user's again: taking one out sticks, since it then counts as seen.
+Without a saved list nothing is written.
+
+**Cost.** Someone who took Storage out on purpose gets it back once (it wasn't in the first
+eight); they take it out again.
+
+**Checked.** Unit tests (`floatingDefaults.test.ts`).

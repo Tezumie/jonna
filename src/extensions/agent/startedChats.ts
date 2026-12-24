@@ -10,21 +10,25 @@
 
 import { chatAgentOf, SendLimiter } from "../../core/agent/chatMessages";
 import { findCustomMode } from "../../core/agent/chatModes";
+import { transcript } from "../../core/agent/compact";
 import type { Item } from "../../core/agent/conversation";
 import { forkBudget, forkTranscript } from "../../core/agent/fork";
 import { beforeCall } from "../../core/agent/handOff";
 import {
   chatTail,
+  HANDOVER_WORK_MAX,
   MAX_STARTED_WORKING,
   MAX_STARTS,
   parseStartChat,
   readCount,
+  START_TITLE_MAX,
   START_WINDOW_MS,
   startChatResult,
   startedChatContext,
   startedChatMessage,
   startedChats,
   starterOf,
+  taskHandover,
 } from "../../core/agent/startedChats";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { s } from "../../core/schema/index";
@@ -37,6 +41,7 @@ import { newId } from "./ids";
 import type { AgentSession } from "./session";
 import { flushReports } from "./sessionSubagents";
 import type { SessionManager } from "./sessions";
+import { subagentRuns } from "./subagentRuns";
 import { helperRootOf } from "./toolRoots";
 import type { AgentTool } from "./tools";
 
@@ -96,13 +101,45 @@ const statusWord = (session: AgentSession | undefined) => {
   return status === "running" ? "working" : status === "waiting" ? "waiting for the user" : "idle";
 };
 
+/**
+ * A background subagent of chat `session` whose task a chat takes over (D556): the brief the
+ * chat gets, and `stop` for when the chat starts. One only its own agent can stop (an external
+ * agent's subagent) can be taken over once it has ended.
+ */
+function takeTask(
+  session: string,
+  id: string,
+): { title: string; brief: string; stop(): void } | { error: string } {
+  const run = subagentRuns.get(id);
+  if (!run || run.session !== session)
+    return {
+      error: `this chat has no background subagent "${id}" (ide://agent/background lists them).`,
+    };
+  if (run.chat)
+    return {
+      error: `"${run.title}" already works in a chat of its own (${run.chat}): open that one.`,
+    };
+  const running = run.status === "running";
+  if (running && run.stoppable === false)
+    return {
+      error: `"${run.title}" is run by the agent itself and can't be stopped from here: move it into a chat once it has ended.`,
+    };
+  return {
+    title: run.title.slice(0, START_TITLE_MAX),
+    brief: taskHandover(run, transcript(run.items, HANDOVER_WORK_MAX * 2), running),
+    stop: () => {
+      if (run.status === "running") run.stop();
+    },
+  };
+}
+
 function startTool(deps: StartedChatDeps, granted: Set<string>, limiter: SendLimiter): AgentTool {
   const { services, sessions } = deps;
   return {
     spec: {
       name: "start_chat",
       description:
-        "Start a new chat that works on a task of its own, at once, while you go on here. Its agent sees only your brief (and, with context \"fork\", this conversation so far), so write the brief to stand alone: the goal, the files or area, what you already ruled out, what done looks like. When it finishes, its report comes to you here as a message and you carry on from it: don't wait or poll. For a task of its own that outlives this turn and ends in something of its own (a separate fix, a branch, a second line of work to run in parallel); a search, a check or a piece of the task at hand is a subagent's job, not a chat's. Start one when the user asked for separate, parallel or background work, or when independent pieces would otherwise wait on each other; otherwise offer the task instead of starting it. agent: who works there (one of the user's agents, an external agent such as Codex, or \"agent\" for the main one; default: the same as here). worktree: true gives it a branch and folder of its own, for work that changes the same files as yours or another chat's. The user is asked the first time this chat starts another. Its agent works under its own permissions: never use this to get something done that the user denied or that this chat can't do.",
+        "Start a new chat that works on a task of its own, at once, while you go on here. Its agent sees only your brief (and, with context \"fork\", this conversation so far), so write the brief to stand alone: the goal, the files or area, what you already ruled out, what done looks like. When it finishes, its report comes to you here as a message and you carry on from it: don't wait or poll. A chat is the exception, not the way to do things in parallel: work that runs beside you (a search, a check, a review, two pieces done at the same time, \"in the background\") is a subagent's job, delegated in the background, and it reports to you the same way without opening anything for the user. Start a chat only when the user asked for a chat or session by name, or when the work is a task of its own that they will want to open, follow and steer apart from this conversation and that ends in something of its own (another feature, a branch or worktree of its own, a long job that outlives this conversation). When unsure, use a subagent; a subagent's task can still be moved into a chat later (task). agent: who works there (one of the user's agents, an external agent such as Codex, or \"agent\" for the main one; default: the same as here). worktree: true gives it a branch and folder of its own, for work that changes the same files as yours or another chat's. The user is asked the first time this chat starts another. Its agent works under its own permissions: never use this to get something done that the user denied or that this chat can't do.",
       parameters: {
         type: "object",
         properties: {
@@ -119,8 +156,13 @@ function startTool(deps: StartedChatDeps, granted: Set<string>, limiter: SendLim
             type: "boolean",
             description: "Give it a git worktree of its own (default false)",
           },
+          task: {
+            type: "string",
+            description:
+              "A background subagent of this chat (its run id) whose task the new chat takes over: it is stopped if it runs, and the chat gets its task and what it did so far. brief is then optional (what to add).",
+          },
         },
-        required: ["title", "brief"],
+        required: ["title"],
       },
     },
     // It starts work that edits files: offered in Agent mode only.
@@ -129,11 +171,18 @@ function startTool(deps: StartedChatDeps, granted: Set<string>, limiter: SendLim
     verb: "Started chat",
     target: (a) => String(a.title ?? ""),
     async run(args, host, itemId) {
-      const r = parseStartChat(args);
-      if ("error" in r) return { result: `Error: ${r.error}`, isError: true };
-      const { start } = r;
       const from = sessions.find(host.session);
       if (!from) return { result: "Error: this chat isn't loaded.", isError: true };
+      // A subagent's task moved into the chat (D556): its brief and its work so far.
+      const taskId = typeof args.task === "string" ? args.task.trim() : "";
+      const taken = taskId ? takeTask(from.id, taskId) : null;
+      if (taken && "error" in taken) return { result: `Error: ${taken.error}`, isError: true };
+      const extra = typeof args.brief === "string" ? args.brief.trim() : "";
+      const r = parseStartChat(
+        taken ? { ...args, brief: extra ? `${taken.brief}\n\nAlso: ${extra}` : taken.brief } : args,
+      );
+      if ("error" in r) return { result: `Error: ${r.error}`, isError: true };
+      const { start } = r;
       // A helper's chat works in its own worktree: a new chat would work in the window's folder.
       if (helperRootOf(host.session))
         return {
@@ -180,6 +229,8 @@ function startTool(deps: StartedChatDeps, granted: Set<string>, limiter: SendLim
             "Error: this chat has started too many chats in the last ten minutes. Wait, or ask the user.",
           isError: true,
         };
+      // Stopped only now, once the chat is sure to start.
+      if (taken) taken.stop();
       const next = sessions.get();
       next.title.value = start.title;
       who.apply(next);
@@ -360,6 +411,50 @@ export function registerStartedChats(sub: DisposableStore, deps: StartedChatDeps
           ),
           deps.chatTitle,
         ),
+    }),
+  );
+  sub.add(
+    services.dispatcher.register({
+      id: "agent.taskToChat",
+      title: "Continue a background task in a chat",
+      category: "Agent",
+      description:
+        "Moves a background subagent's task into a chat of its own (D556; \"Continue in a chat\" in a background task's menu): a running one is stopped, and a new chat with the same agent as `session` gets its task and what it did so far, starts working, opens beside the chat, and reports back to it when done. `task`: the subagent run's id (ide://agent/background). Not for one that already works in a chat, nor for a running one only its own agent can stop.",
+      input: s.object({
+        session: s
+          .string()
+          .describe("The chat the task belongs to (default: the active one)")
+          .optional(),
+        task: s.string(),
+      }),
+      effects: ["exec"],
+      agent: "hidden",
+      palette: false,
+      run: async ({ session, task }, ctx) => {
+        const from = sessions.require(session);
+        const taken = takeTask(from.id, task);
+        if ("error" in taken)
+          throw new Error(taken.error.charAt(0).toUpperCase() + taken.error.slice(1));
+        const who = whoWorks(services, from, undefined);
+        if ("error" in who) throw new Error(who.error);
+        taken.stop();
+        const next = sessions.get();
+        next.title.value = taken.title;
+        who.apply(next);
+        sessions.changed();
+        await ensureChatFolder(services, next.id).catch(() => null);
+        const item: Item = {
+          type: "user",
+          id: newId("u"),
+          text: startedChatMessage({ id: from.id, title: from.title.peek() }, taken.brief),
+          auto: "chat",
+        };
+        next.reports.push(item);
+        flushReports(next);
+        deps.watchReport(from, next, item.id);
+        await ctx.execute("agent.openThread", { session: next.id, side: true }).catch(() => null);
+        return { session: next.id, title: taken.title };
+      },
     }),
   );
   sub.add(

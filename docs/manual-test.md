@@ -5438,3 +5438,18 @@ In an installed release with a newer version out:
    message of yours appears after the report, and a table in the report is drawn as a table.
 2. Right-click the chat's name in "Report from chat …": Open chat, Open to the side, Open in
    new tab. The same on a started chat's Open chat button.
+
+## Subagents first, chats when asked (D556)
+
+1. With an external agent, ask for two things done at the same time without saying "chat":
+   it uses its own subagents (rows in Background tasks), not new chats.
+2. Right-click a subagent in Background tasks → Continue in a chat: a running one stops, a
+   new chat opens beside with its task and what it did so far, and carries on. Its report
+   comes back to the first chat.
+
+## Pages added to the floating window (D557)
+
+1. With a "Open in the floating window" list of your own in the settings (one without Memory
+   and Instructions), start the IDE: the list gains Storage, Memory and Instructions, and the
+   chat details' Memory opens in the floating window.
+2. Take Memory out of the list and restart: it stays out.

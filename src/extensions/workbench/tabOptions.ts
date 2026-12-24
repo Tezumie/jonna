@@ -6,11 +6,15 @@
 import { allTabs } from "../../core/dock/index";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { effect } from "../../core/reactive/index";
+import {
+  FLOATING_DEFAULTS_AT_FIRST,
+  newFloatingDefaults,
+} from "../../workbench/dock/floatingDefaults";
 import { DEFAULT_TAB_OPTIONS, type TabOptions } from "../../workbench/dock/model";
 import type { WorkbenchServices } from "../../workbench/services";
 
 export function registerTabOptions(sub: DisposableStore, services: WorkbenchServices): void {
-  const { context, dock, settings } = services;
+  const { context, dock, persistence, settings } = services;
   sub.add(
     effect(() => {
       const bool = (key: string, fallback: boolean) => {
@@ -47,6 +51,28 @@ export function registerTabOptions(sub: DisposableStore, services: WorkbenchServ
       dock.tabOptions.value = next;
       // A limit turned on or lowered applies now, as in VS Code.
       if (JSON.stringify(before.limit) !== JSON.stringify(next.limit)) dock.applyTabLimit();
+      return undefined;
+    }),
+  );
+  // A list the user saved gets the views added to the default since (D557), once: later it is
+  // theirs again, and taking one out sticks.
+  let merged = false;
+  sub.add(
+    effect(() => {
+      if (merged || !settings.loaded.value) return undefined;
+      merged = true;
+      const key = "workbench.floatingWindow.views";
+      const defaults = settings.registry.get(key)?.default;
+      if (!Array.isArray(defaults)) return undefined;
+      const names = defaults.filter((x): x is string => typeof x === "string");
+      const seen =
+        persistence.uiChoice("floatingDefaults")?.split(",") ?? FLOATING_DEFAULTS_AT_FIRST;
+      if (names.every((n) => seen.includes(n))) return undefined;
+      const saved = settings.model.inspect(key, "user");
+      const add = newFloatingDefaults(names, seen, saved);
+      if (add.length && Array.isArray(saved))
+        void settings.update(key, [...saved, ...add], "user").catch(() => {});
+      persistence.setUiChoice("floatingDefaults", names.join(","));
       return undefined;
     }),
   );

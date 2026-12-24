@@ -28,7 +28,8 @@ The DOM side of the dock (docs/dock.md). The tree itself and every tree operatio
   doesn't shrink it, D484), and until the user moves or sizes it, it is the starting box for
   the page as it is now (D486); whether the user last worked in it (`inUse`), which decides where things open
   (`DockModel.floatingHasFocus`). Service: `floatTab` (move or copy in), `dockFloating`,
-  `closeFloating`, `floatingTypes` (what opens there by itself, from
+  `closeFloating`, `floatingDefaults.ts` (D557: a saved list gets the views the default gained
+  since), `floatingTypes` (what opens there by itself, from
   `workbench.floatingWindow.views`), `floatingMaximized`; a descriptor with `floatable: false`
   stays out. Commands `layout.moveToFloatingWindow`, `layout.dockFloatingWindow`,
   `layout.closeFloatingWindow`; `floatingGroupId` in `ide://layout`.

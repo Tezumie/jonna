@@ -1571,7 +1571,9 @@ the three services (one line in index.ts).
   reads the calls' `detail`, `starterOf(items)` the first message. One level, four working at
   once, eight starts in ten minutes. Lent to external agents (`lentTools.ts`, whose `DRAWN`
   adds the step the card draws from). Cards: `startedChatCard` (chatFlowCards.ts), the report
-  in `autoNews.ts`. Command `agent.startedChats`; state `ide://agent/startedChats`.
+  in `autoNews.ts`. Command `agent.startedChats`; state `ide://agent/startedChats`. D556: a
+  background subagent's task moves into a chat with `agent.taskToChat` ("Continue in a chat",
+  backgroundTaskMenu.ts) or `start_chat { task }` (`takeTask`, `taskHandover`).
 
 ## Workflow scripts (D338)
 Claude Code's Workflow tool: a script that runs subagents deterministically, in the background.

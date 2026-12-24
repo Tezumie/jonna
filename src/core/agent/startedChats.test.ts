@@ -12,6 +12,7 @@ import {
   startedChatOf,
   startedChats,
   starterOf,
+  taskHandover,
 } from "./startedChats";
 
 const tool = (name: string, detail?: string, status: "done" | "error" = "done"): Item =>
@@ -120,4 +121,17 @@ test("read_chat: the newest messages, without tool output", () => {
   assert.equal(readCount(100), 30);
   assert.equal(readCount(2.7), 2);
   assert.equal(readCount(-1), 6);
+});
+
+test("a subagent's task taken over by a chat keeps its brief and the end of its work", () => {
+  const long = `${"a".repeat(7000)}THE END`;
+  const running = taskHandover({ title: "T", brief: "Find the bug", agent: "explore" }, long, true);
+  assert.match(running, /was stopped so that it goes on here/);
+  assert.match(running, /Find the bug/);
+  assert.match(running, /THE END/);
+  assert.ok(running.length < 7000);
+  const finished = taskHandover({ title: "Only a title", brief: "", agent: "general" }, "", false);
+  assert.match(finished, /finished in the background/);
+  assert.match(finished, /Only a title/);
+  assert.match(finished, /had not done anything yet/);
 });
