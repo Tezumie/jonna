@@ -5427,3 +5427,7 @@ In an installed release with a newer version out:
 6. Chat details → Instructions: type under "Everyone on this project", Save: AGENTS.md in the
    folder has the text. "Only me" keeps its own text. Both pages also open from Settings →
    Agent (Open memory, Edit instructions).
+
+## Explorer names (D554)
+
+1. Make the side bar narrow: a long file name ends in "…" (the fade of D552 is gone).

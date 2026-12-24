@@ -17,8 +17,7 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   the chat's details, the Chats menu or the settings.
 - Chats view: right-click its empty part for a menu, and a Collapse folders button. Connectors
   in the chat's details open a menu with Reconnect and Disconnect, and say whether each is the
-  project's or yours. Long names in the explorer fade out instead of ending in "…". An italic
-  or bold tab title is no longer cut at its end.
+  project's or yours. An italic or bold tab title is no longer cut at its end.
 - Fixed: a folder you had trusted was asked about again at every start when an extension
   that runs code had a file open.
 

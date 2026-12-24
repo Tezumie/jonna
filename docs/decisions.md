@@ -146,6 +146,7 @@ unless noted.
 | · External agents are asked to keep a task list | D551 |
 | · Chats view menu and Collapse folders; connector menus; explorer names fade; tab titles not cut | D552 |
 | · Memory and Instructions pages | D553 |
+| · Explorer names end in "…" again | D554 |
 
 ## Seeded from PLAN §19
 
@@ -19671,3 +19672,9 @@ which the IDE doesn't read). Someone whose `workbench.floatingWindow.views` is t
 gets the pages as tabs until they add them.
 
 **Checked.** Unit tests (`notesPages.test.ts`); `agent-notes-pages-d553` in the app.
+
+## D554 — Explorer names end in "…" again
+
+D552 tried a fade at the end of long names in the explorer. The owner looked at it and prefers
+the "…" there. The rule is back as it was; the fade is kept in `extensions.css` as a comment,
+since they may come back to it. The rest of D552 stays.

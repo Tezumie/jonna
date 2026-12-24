@@ -100,7 +100,7 @@
     },
     { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
 
-    // D552: a long name fades out in the explorer; a preview tab's italic title isn't cut.
+    // D552: a long name in the explorer (it ends in "…" again, D554); a preview tab's italic title isn't cut.
     { "run": "layout.closeFloatingWindow" },
     {
       "run": "explorer.newFile",
