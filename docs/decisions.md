@@ -139,6 +139,7 @@ unless noted.
 | · What was typed and not sent stays with its chat | D544 |
 | · A chat from the list doesn't take a new chat's text; the agents list stays when a re-read finds nothing new | D545 |
 | · Blood files: grammar, outline, language server, tasks, and the Blood Dark theme | D546 |
+| · A Blood file icon; an updated color theme replaces the copy remembered from the last start; extension pages take the pages' color | D547 |
 
 ## Seeded from PLAN §19
 
@@ -19481,3 +19482,30 @@ a formatter (the language server's, if it has one, applies by itself).
 tasks, the theme. `blood-language-d546` in the app: a `.blood` file is Blood and colored, the
 outline, the tasks, the server listed, the theme set. The language server itself was not
 run: Blood isn't installed on the owner's machine, and its Windows build is experimental.
+
+## D547 — A Blood file icon; an updated color theme replaces the copy remembered from the last start; extension pages take the pages' color
+
+**Asked.** The owner, trying D546: Blood Dark's dimmed text should be plain gray, its pages
+darker than its side bar (as Claude Dark); extension pages should have the background every
+other page has; the editor was lighter than the page around it after the theme changed; and
+`.blood` files need an icon, also under icon themes that have none.
+
+**Decided.**
+- **Blood Dark.** Dimmed text in the IDE's own parts is neutral gray (the warm gray stays for
+  code); pages are `#090909`, the side bar `#0c0c0c`.
+- **Pages' color.** An extension's page, the interactive rebase page and the pull request page
+  painted `--bg-app`; they paint `--bg-surface` like every other page in the dock.
+- **An updated theme.** The look remembered for the next start's first paint holds the picked
+  theme's JSON. `setSyntaxTheme` returned early on the same name, so after an update changed a
+  theme (a built-in one, or an extension's new version) the editor kept the old copy's colors
+  while the tokens were the new ones: the editor's background differed from its gutter. The
+  name and the JSON are compared now, and the editor loads a theme into the highlighter again
+  when its JSON is another object than the one loaded under that name.
+- **The icon.** `file-blood` in the sprite: the drop from the language's mark, filled, tinted
+  `--file-icon-blood`. Under a file icon theme, a `.blood` file that resolves to the theme's
+  plain file icon (`IconTheme.defaultFile`) gets the IDE's own instead (`hasOwnFileIcon`); a
+  theme that has a Blood icon keeps it.
+
+**Checked.** Unit tests (theme tokens, tints, the theme's default file, icon names against the
+sprite). The owner saw the stale editor background go away on picking the theme again; the
+fix for it and the icon were not run in the app by the agent.

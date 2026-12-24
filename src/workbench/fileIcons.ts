@@ -5,6 +5,7 @@
 import { type IconDefinition, IconTheme } from "../core/iconTheme/index";
 import type { Disposable } from "../core/lifecycle/index";
 import {
+  hasOwnFileIcon,
   icon,
   minimalThemedIcon,
   setThemedIconRenderer,
@@ -86,6 +87,9 @@ export class FileIconThemes implements Disposable {
     });
     const def = id ? active.theme.definition(id) : undefined;
     if (!id || !def) return minimalThemedIcon(kind, name);
+    // A file type the theme doesn't know and the IDE has its own icon for (a Blood file).
+    if (kind === "file" && hasOwnFileIcon(name) && id === active.theme.defaultFile(this.light))
+      return minimalThemedIcon(kind, name);
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("class", "icon icon-themed");
     svg.setAttribute("viewBox", "0 0 16 16");

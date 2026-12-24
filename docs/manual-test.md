@@ -5388,3 +5388,6 @@ In an installed release with a newer version out:
 3. With Blood installed (`blood` on PATH), hover and go to definition work in a `.blood`
    file; Settings → Language servers lists Blood.
 4. Color theme… → Blood Dark: near-black surfaces, red keywords and accent.
+5. `.blood` files show a red drop in the explorer and on tabs, with the minimal icons and with
+   a file icon theme that has no Blood icon (D547).
+6. An extension's page has the same background as the editor beside it (D547).

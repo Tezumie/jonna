@@ -10,6 +10,7 @@ const BY_EXT: Record<string, string> = {
   ".css": "style", ".scss": "style", ".sass": "style", ".less": "style",
   ".md": "md", ".markdown": "md", ".txt": "md", ".rst": "md",
   ".rs": "rust", ".py": "python", ".go": "go", ".ipynb": "notebook",
+  ".blood": "blood",
   ".sh": "shell", ".bash": "shell", ".zsh": "shell", ".fish": "shell", ".ps1": "shell",
   ".bat": "shell", ".cmd": "shell",
   ".toml": "config", ".yaml": "config", ".yml": "config", ".ini": "config", ".env": "config",

@@ -42,6 +42,9 @@ test("icon themes: files by name, longest extension, language, default", () => {
     "undefined icons fall back",
   );
   assert.equal(theme.resolve({ name: ".env", kind: "file" }), "file");
+  // The plain file icon is named, so a caller can tell "no rule" from a rule's icon (D546).
+  assert.equal(theme.defaultFile(false), "file");
+  assert.equal(theme.resolve({ name: "main.blood", kind: "file" }), theme.defaultFile(false));
 });
 
 test("icon themes: folders by name, expanded, root", () => {

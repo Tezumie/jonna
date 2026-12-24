@@ -325,12 +325,17 @@ class MonacoEngine implements EditorEngine {
     return editor;
   }
 
+  /** The JSON each picked color theme was last loaded into the highlighter with, by name. */
+  private readonly loadedSyntaxThemes = new Map<string, unknown>();
+
   async applyTheme(theme: EditorTheme): Promise<void> {
     this.theme = theme;
     // An extension's color theme: load its JSON into Shiki under the theme's name first.
-    if (theme.syntaxTheme && !this.highlighter.getLoadedThemes().includes(theme.syntax)) {
+    // Loaded again when its colors changed under the same name (an updated theme).
+    if (theme.syntaxTheme && this.loadedSyntaxThemes.get(theme.syntax) !== theme.syntaxTheme) {
       try {
         const json = theme.syntaxTheme as Record<string, unknown>;
+        this.loadedSyntaxThemes.set(theme.syntax, theme.syntaxTheme);
         await this.highlighter.loadTheme({
           ...json,
           name: theme.syntax,

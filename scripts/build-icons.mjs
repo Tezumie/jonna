@@ -74,6 +74,9 @@ const CUSTOM = {
   // drawing; Lucide's git-fork reads as git's).
   "chat-fork":
     '<path d="M3 17h17" /><path d="m17 14 3 3-3 3" /><path d="M7 17c4 0 3-10 8-10h5" /><path d="m17 4 3 3-3 3" />',
+  // A Blood file (D546): the drop from the language's own mark, filled, on the 24-unit grid.
+  "file-blood":
+    '<path d="M11.235 2.438A.887.887 0 0 1 12.765 2.438L18.042 11.425A7.007 7.007 0 1 1 5.958 11.425Z" fill="currentColor" stroke="none" />',
   "panel-left-on":
     '<rect width="18" height="18" x="3" y="3" rx="2" /><path d="M5 5h4v14H5z" fill="currentColor" stroke="none" />',
   "panel-bottom-on":

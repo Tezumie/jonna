@@ -221,6 +221,7 @@ export type IconName =
   | "file-audio"
   | "file-video"
   | "file-spreadsheet"
+  | "file-blood"
   | ThemedIconName;
 
 /**
@@ -265,6 +266,12 @@ export function minimalThemedIcon(kind: ThemedIconKind, name: string): SVGSVGEle
   }
   return icon(kind.endsWith("open") ? "folder-open" : "folder");
 }
+
+/**
+ * Whether the IDE draws this file's icon itself when a file icon theme has only its plain file
+ * icon for it: file types too new for icon themes to know (Blood, D546).
+ */
+export const hasOwnFileIcon = (name: string): boolean => name.toLowerCase().endsWith(".blood");
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const injected = new WeakSet<Document>();
@@ -348,6 +355,7 @@ export const fileIcon = (name: string): ThemedIconName => `fi:file:${name}`;
 export function minimalFileIcon(name: string): IconName {
   const lower = name.toLowerCase();
   const ext = lower.includes(".") ? lower.slice(lower.lastIndexOf(".")) : "";
+  if (ext === ".blood") return "file-blood";
   if ([".json", ".jsonc", ".lock"].includes(ext)) return "file-json";
   if ([".md", ".markdown", ".txt", ".rst"].includes(ext) || lower === "license") return "file-text";
   if ([".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd"].includes(ext)) return "file-terminal";

@@ -356,7 +356,13 @@ export class HeadlessTheme implements ThemeApi {
   }
 
   setSyntaxTheme(theme: { name: string; json: unknown } | null): void {
-    if (this.syntaxTheme?.name === theme?.name) return;
+    // Same name and same colors: nothing to do. The colors are compared too, since the theme
+    // remembered from the last start can be an older copy of one an update has changed.
+    const before = this.syntaxTheme;
+    if (before?.name === theme?.name) {
+      if (before?.json === theme?.json) return;
+      if (JSON.stringify(before?.json) === JSON.stringify(theme?.json)) return;
+    }
     this.syntaxTheme = theme;
     this.changed.fire();
   }

@@ -7,4 +7,5 @@ test("file tints by extension and well-known names", () => {
   assert.equal(fileIconTint("Cargo.toml"), "config");
   assert.equal(fileIconTint("Dockerfile"), "config");
   assert.equal(fileIconTint("notes"), "default");
+  assert.equal(fileIconTint("main.blood"), "blood");
 });

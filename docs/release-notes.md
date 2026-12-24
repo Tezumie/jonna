@@ -9,6 +9,11 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   declarations in the outline, and get the `blood` language server (`blood lsp`) when Blood is
   installed. A folder with `package.blood` gets tasks for build, run, check, test and lint.
 - A new color theme, **Blood Dark**, with the colors of the language's website.
+- `.blood` files have their own icon, also under file icon themes that have none for them.
+- An extension's page, the rebase page and the pull request page have the same background as
+  every other page.
+- Fixed: after an update changed a color theme, the editor kept the old version's colors until
+  the theme was picked again.
 
 ## 0.1.39
 

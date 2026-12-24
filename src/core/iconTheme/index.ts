@@ -105,6 +105,11 @@ export class IconTheme {
     return byLanguage ?? this.defined(m.file);
   }
 
+  /** The theme's plain file icon: what a file gets when no rule names it. */
+  defaultFile(light: boolean): string | null {
+    return this.defined((light ? this.lightMaps : this.dark).file);
+  }
+
   definition(id: string): IconDefinition | undefined {
     return this.doc.iconDefinitions[id];
   }

@@ -290,6 +290,7 @@ Nothing else in the UI uses a gradient or glow.
 | `--file-icon-style` | .css .scss .less | `#9C8AD6` | `#6650B0` |
 | `--file-icon-md` | .md .mdx .txt | `#9AA3AD` | `#5B6470` |
 | `--file-icon-rust` | .rs | `#D08A5B` | `#9E5420` |
+| `--file-icon-blood` | .blood (a filled drop, the language's mark) | `#DC1F3A` | `#C11A32` |
 | `--file-icon-python` | .py | `#7FAFD6` | `#2F6E9E` |
 | `--file-icon-go` | .go | `#6CC2C9` | `#1E7F87` |
 | `--file-icon-shell` | .sh .ps1 .bat .cmd | `#8CBF7A` | `#3F7A2C` |
