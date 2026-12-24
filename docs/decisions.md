@@ -140,6 +140,7 @@ unless noted.
 | · A chat from the list doesn't take a new chat's text; the agents list stays when a re-read finds nothing new | D545 |
 | · Blood files: grammar, outline, language server, tasks, and the Blood Dark theme | D546 |
 | · A Blood file icon; an updated color theme replaces the copy remembered from the last start; extension pages take the pages' color | D547 |
+| · The open-folder tool tells agents to switch the window by default | D548 |
 
 ## Seeded from PLAN §19
 
@@ -19509,3 +19510,16 @@ other page has; the editor was lighter than the page around it after the theme c
 **Checked.** Unit tests (theme tokens, tints, the theme's default file, icon names against the
 sprite). The owner saw the stale editor background go away on picking the theme again; the
 fix for it and the icon were not run in the app by the agent.
+
+## D548 — The open-folder tool tells agents to switch the window by default
+
+**Seen.** An agent that had made a new project opened it with `newWindow: true` because a file
+in the open folder had unsaved changes. The owner wanted the window to switch; the chat
+stayed behind in the old folder, and the agent hadn't asked.
+
+**Decided.** `agent.openFolder`'s description named both ways without a preference. It now
+says the switch is the default and safe with unsaved files (the user is asked, nothing is
+lost), and that a second window is for when the user asks for one, wants both folders open, or
+declined the switch. Wording only: the command behaves as before.
+
+**Checked.** `npm run check`. How agents choose with the new wording was not tried.

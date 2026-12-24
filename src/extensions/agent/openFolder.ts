@@ -92,14 +92,14 @@ export function registerOpenFolder(
     id: "agent.openFolder",
     title: "Open a folder for this chat",
     description:
-      "Opens a project folder in this window and moves the chat into it: the file explorer, editor, terminal and git then work on it, and so do your tools. Use it when the user asks to start, open, switch to or link a project or folder, or to move this chat to another folder. `create` makes the folder if it isn't there. When another folder is open, the window switches to the new one (the user is asked about unsaved editors; the old folder's terminals and background commands end) and the chat goes along; `newWindow: true` leaves the open folder as it is and opens the other in a second window, where this chat doesn't follow.",
+      "Opens a project folder in this window and moves the chat into it: the file explorer, editor, terminal and git then work on it, and so do your tools. Use it when the user asks to start, open, switch to or link a project or folder, or to move this chat to another folder. `create` makes the folder if it isn't there. When another folder is open, the window switches to the new one and the chat goes along: this is the default, and it is safe with unsaved files, since the user is asked to save, discard or stay and nothing is lost (the old folder's terminals and background commands end). `newWindow: true` leaves the open folder as it is and opens the other in a second window, where this chat doesn't follow: only when the user asks for a second window, wants both folders open, or declined the switch. Unsaved files are no reason for it.",
     input: s.object({
       path: s.string().describe("The folder's whole path, or ~/… for the home folder"),
       create: s.boolean().describe("Make the folder if it isn't there").optional(),
       newWindow: s
         .boolean()
         .describe(
-          "With another folder open: open this one in a second window and leave the chat where it is",
+          "Only when the user wants a second window: opens the folder there and leaves the chat where it is",
         )
         .optional(),
       session: s.string().describe("The chat (default: the one calling)").optional(),
