@@ -80,7 +80,7 @@ editors' margins and the lines edits moved them to (D143). `gitAccess.ts` (D208)
 the git extension fills with read-only git (repositories, blame, line log, diffs between refs,
 stashes, gh notifications) for third-party extensions' `ide.git` / `ide.github`. `SettingsService.registerChoices` gives a
 string setting a runtime dropdown (themes); `getForLanguage` / `peekForLanguage` /
-`updateForLanguage` read and write a language's own values (`"[python]": {…}`, D201). `trust.ts` is workspace trust (whether a folder's own tasks may run, D103; asked when a
+`updateForLanguage` read and write a language's own values (`"[python]": {…}`, D201). `trust.ts` is workspace trust (whether a folder's own tasks may run, D103; known from the moment the folder is set, before its saved state is restored, D549; asked when a
 folder opens, with "trust the parent folder", `askOnOpen`, D200), `trustModel.ts` (tested) which
 decision applies (the folder's own, else a trusted parent's; a risky folder only its own, D213);
 `riskyFolders.ts` (D213) knows where the user's Downloads, Desktop, temp and home folders are

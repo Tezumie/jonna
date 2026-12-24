@@ -5391,3 +5391,9 @@ In an installed release with a newer version out:
 5. `.blood` files show a red drop in the explorer and on tabs, with the minimal icons and with
    a file icon theme that has no Blood icon (D547).
 6. An extension's page has the same background as the editor beside it (D547).
+
+## A trusted folder stays trusted (D549)
+
+1. Open a folder with a file of a language whose extension runs code (a VS Code extension
+   with a language server), keep that file open, answer "Trust folder".
+2. Quit and start again: the folder and the file come back and nothing asks about trust.

@@ -3,6 +3,11 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- Fixed: a folder you had trusted was asked about again at every start when an extension
+  that runs code had a file open.
+
 ## 0.1.40
 
 - **Blood files**: `.blood` files are highlighted with the language's own grammar, show their

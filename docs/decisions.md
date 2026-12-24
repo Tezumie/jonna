@@ -141,6 +141,7 @@ unless noted.
 | · Blood files: grammar, outline, language server, tasks, and the Blood Dark theme | D546 |
 | · A Blood file icon; an updated color theme replaces the copy remembered from the last start; extension pages take the pages' color | D547 |
 | · The open-folder tool tells agents to switch the window by default | D548 |
+| · A trusted folder is known as trusted before its saved state is restored | D549 |
 
 ## Seeded from PLAN §19
 
@@ -19523,3 +19524,23 @@ lost), and that a second window is for when the user asks for one, wants both fo
 declined the switch. Wording only: the command behaves as before.
 
 **Checked.** `npm run check`. How agents choose with the new wording was not tried.
+
+## D549 — A trusted folder is known as trusted before its saved state is restored
+
+**Seen.** The owner was asked "Trust the authors of …?" at every start for a folder they had
+trusted (its parent too), with an extension whose code runs in Node named as what wanted to
+run. The decisions were in the global state file; they were not read in time.
+
+**Why.** The trust service worked out the open folder's state on `onDidOpen`, which fires
+after the folder's saved state is restored. Restoring an editor on a file of the extension's
+language starts its code, which asks `trust.require` while the state is still "unknown", and
+`require` asks the user then. The same gap stopped code running in Node for a moment when a
+trusted folder opened in a window that had none (the flip D285 works around).
+
+**Decided.** The state is worked out the moment the folder is set (an effect on the
+workspace's root, folders and file), before the restore; `onDidOpen` works it out again as
+before. A folder nobody decided about is "unknown" from that moment too, instead of keeping
+the last folder's state until the restore ends.
+
+**Checked.** A unit test of the trust service with the folder set and `onDidOpen` not fired
+yet (`trust.test.ts`); `trust-flip-ext-m7-34`.

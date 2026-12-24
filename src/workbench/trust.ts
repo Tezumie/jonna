@@ -104,10 +104,16 @@ export class WorkspaceTrust implements Disposable {
     );
     this.store.add(toDisposable(() => this.dialog?.abort()));
     // Where Downloads is becomes known (or a test moves it): a parent's trust may no longer count.
+    // And the moment a folder is set, before its saved state is restored (`onDidOpen` fires
+    // after that): a restored editor can start an extension's code, which asks `require`, and
+    // with the state still "unknown" the user was asked again at every start about a folder
+    // they had trusted (D549).
     this.store.add(
       effect(() => {
         this.risky.version.value;
-        if (workspace.root.peek()) update();
+        workspace.folders.value;
+        workspace.file.value;
+        if (workspace.root.value) update();
         return undefined;
       }),
     );
