@@ -31,6 +31,8 @@ export const GRAMMARS: Record<string, () => Promise<GrammarModule>> = {
   php: () => import("shiki/langs/php.mjs"),
   lua: () => import("shiki/langs/lua.mjs"),
   zig: () => import("shiki/langs/zig.mjs"),
+  // Not one of Shiki's: the language's own grammar, kept in ../grammars (D546).
+  blood: () => import("../grammars/blood"),
   shellscript: () => import("shiki/langs/shellscript.mjs"),
   powershell: () => import("shiki/langs/powershell.mjs"),
   bat: () => import("shiki/langs/bat.mjs"),

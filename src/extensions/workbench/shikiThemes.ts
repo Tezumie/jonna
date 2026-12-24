@@ -83,6 +83,12 @@ export function registerShikiThemes(sub: DisposableStore, services: WorkbenchSer
         source: "built-in",
         load: async () => (await import("../../core/themes/claudeDark")).CLAUDE_DARK,
       },
+      {
+        label: "Blood Dark",
+        kind: "dark",
+        source: "built-in",
+        load: async () => (await import("../../core/themes/bloodDark")).BLOOD_DARK,
+      },
       ...SHIKI_THEMES.map(([label, kind, load]) => ({
         label,
         kind,

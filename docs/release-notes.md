@@ -3,6 +3,13 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- **Blood files**: `.blood` files are highlighted with the language's own grammar, show their
+  declarations in the outline, and get the `blood` language server (`blood lsp`) when Blood is
+  installed. A folder with `package.blood` gets tasks for build, run, check, test and lint.
+- A new color theme, **Blood Dark**, with the colors of the language's website.
+
 ## 0.1.39
 
 - The Context card's row for an external agent's own part is "System and tools" (it was cut

@@ -86,6 +86,13 @@ const OWN: Record<string, Conf> = {
     brackets,
     autoClosingPairs: pairs(quotes),
   },
+  // Blood's own language-configuration.json: line comments only, and only double quotes pair
+  // (a single quote is a character or a lifetime-like mark).
+  blood: {
+    comments: { lineComment: "//" },
+    brackets,
+    autoClosingPairs: pairs(quotes.slice(0, 1)),
+  },
   make: { comments: { lineComment: "#" }, brackets, autoClosingPairs: pairs(quotes) },
 };
 

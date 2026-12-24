@@ -1,7 +1,7 @@
 // Document symbols for languages without a language service (D114): what breadcrumbs and the
 // Outline show when no language server is running. Markdown headings (VS Code has these built in),
 // and declarations found line by line for common languages (Python, Rust, Go, shell, Ruby, PHP,
-// Java/Kotlin/C#/Swift, C/C++, Lua, YAML/TOML/INI sections, Dockerfile stages, Makefile targets).
+// Java/Kotlin/C#/Swift, C/C++, Lua, Blood, YAML/TOML/INI sections, Dockerfile stages, Makefile targets).
 // Nesting follows indentation (or heading level), which is what formatted code has. A language
 // server, when one runs, replaces these (the engine only asks here when it isn't there). DOM-free.
 
@@ -111,6 +111,17 @@ const RULES: Record<string, Rule[]> = {
   zig: [
     rule(`^\\s*(?:pub\\s+)?fn\\s+(${ID})`, "function"),
     rule(`^\\s*(?:pub\\s+)?const\\s+(${ID})\\s*=\\s*(?:struct|enum|union)`, "struct"),
+  ],
+  blood: [
+    rule(`^\\s*(?:pub\\s+|priv\\s+)?(?:extern\\s+)?fn\\s+(${ID})`, "function"),
+    rule(`^\\s*(?:pub\\s+|priv\\s+)?(?:linear\\s+)?struct\\s+(${ID})`, "struct"),
+    rule(`^\\s*(?:pub\\s+|priv\\s+)?enum\\s+(${ID})`, "enum"),
+    rule(`^\\s*(?:pub\\s+|priv\\s+)?(?:trait|service)\\s+(${ID})`, "interface"),
+    rule(`^\\s*(?:pub\\s+|priv\\s+)?(?:layer|bundle)\\s+(${ID})`, "class"),
+    rule(`^\\s*(?:pub\\s+|priv\\s+)?type\\s+(${ID})`, "class"),
+    rule(`^\\s*namespace\\s+([\\w.]+)`, "namespace"),
+    rule(`^\\s*impl(?:<[^>]*>)?\\s+([^{]+?)\\s*(?:\\{|$)`, "class"),
+    rule(`^\\s*(?:test|prop)\\s+"([^"]+)"`, "method"),
   ],
   sql: [
     rule(

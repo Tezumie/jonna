@@ -183,6 +183,13 @@
         "install": [
           { "tool": "brew", "package": "kotlin-language-server", "platforms": ["mac", "linux"] }
         ]
+      },
+      "blood": {
+        "title": "Blood",
+        "command": "blood",
+        "args": ["lsp"],
+        "languages": ["blood"],
+        "description": "Blood (the language server is part of the blood command; install Blood from blood-lang.org)"
       }
     }
   }

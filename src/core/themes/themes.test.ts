@@ -103,6 +103,21 @@ test("Claude Dark maps to the IDE's tokens: the Claude app's surfaces, the blue 
   assert.equal(mapped.tokens["--fg-default"], "#e5ecee");
 });
 
+test("Blood Dark is Claude Dark with its palette swapped (D546)", async () => {
+  const { BLOOD_DARK } = await import("./bloodDark");
+  const { CLAUDE_DARK } = await import("./claudeDark");
+  const mapped = mapVsCodeTheme(BLOOD_DARK);
+  assert.equal(mapped.kind, "dark");
+  assert.equal(mapped.tokens["--accent"], "#dc1f3a");
+  assert.equal(mapped.tokens["--bg-surface"], "#0c0c0c");
+  assert.equal(mapped.tokens["--bg-app"], "#090909");
+  // Every color key the base theme sets is set here, and the base is left as it was.
+  assert.deepEqual(Object.keys(CLAUDE_DARK.colors), Object.keys(BLOOD_DARK.colors));
+  assert.equal(CLAUDE_DARK.colors.focusBorder, "#257de0");
+  // None of the base's blue or purple is left, with or without an alpha part.
+  assert.doesNotMatch(JSON.stringify(BLOOD_DARK), /#257de0|#cb7bf3|#6cb8fe/i);
+});
+
 test("a subtle text color as bright as the text isn't taken (D273: Claude Dark)", async () => {
   const { CLAUDE_DARK } = await import("./claudeDark");
   const bright = mapVsCodeTheme({

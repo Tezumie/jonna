@@ -272,6 +272,23 @@ test("names", () => {
     "gulpfile.js",
   ]);
   assert.deepEqual([...buildKinds(["pom.xml", "Cargo.toml"])].sort(), ["cargo", "maven"]);
+  assert.deepEqual([...buildKinds(["workspace.blood"])], ["blood"]);
+});
+
+test("detected tasks: blood, for a package and for a workspace (D546)", () => {
+  const labels = (names: string[], skip?: Set<string>) =>
+    detectTasks(folder({ names }), "linux", skip).map((t) => t.label);
+  assert.deepEqual(labels(["package.blood", "main.blood"]), [
+    "blood: build",
+    "blood: run",
+    "blood: check",
+    "blood: test",
+    "blood: lint",
+  ]);
+  // A workspace has nothing to build or run by itself.
+  assert.deepEqual(labels(["workspace.blood"]), ["blood: check", "blood: test", "blood: lint"]);
+  // A package below a workspace's root is the root's to run.
+  assert.deepEqual(labels(["package.blood"], new Set(["blood"])), []);
 });
 
 test("detected tasks: tsc, make, cargo", () => {

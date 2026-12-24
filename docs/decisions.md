@@ -138,6 +138,7 @@ unless noted.
 | · The Chats list: titles fade, the top edge fades when scrolled, faces show on hover | D543 |
 | · What was typed and not sent stays with its chat | D544 |
 | · A chat from the list doesn't take a new chat's text; the agents list stays when a re-read finds nothing new | D545 |
+| · Blood files: grammar, outline, language server, tasks, and the Blood Dark theme | D546 |
 
 ## Seeded from PLAN §19
 
@@ -19445,3 +19446,38 @@ passes with it. The related scripts pass but `details-per-chat-d482`, whose menu
 the dock's focus request (run on the next frame) arrived late in a window that was not in
 front while the machine was in use. With a pause before its click it passes, and the script
 has that pause now.
+
+## D546 — Blood files: grammar, outline, language server, tasks, and the Blood Dark theme
+
+**Why.** The owner looked at the Blood language (blood-lang.org, pre-alpha) as something to
+port the IDE to. Not now; a port is to be looked at again in three and in six months. Until
+then, someone trying Blood should find the IDE ready for it.
+
+**Decided.**
+
+- **Grammar.** Shiki has none for Blood. The language's repository ships a TextMate grammar
+  for editors (`editors/textmate/blood.tmLanguage.json`, MIT, 10 KB), and that file is kept in
+  `src/extensions/editor/grammars/` and loaded as its own lazy chunk like Shiki's. Not a new
+  runtime dependency in the package sense: one data file, MIT, listed in
+  `THIRD_PARTY_NOTICES.md`. A tokenizer of our own would only drift from the language while
+  it changes every week; a newer copy of their file replaces this one.
+- **Language basics.** `.blood` is the language `blood`; `//` comments, brackets and a
+  double quote pair (their language-configuration.json); the outline without a server finds
+  `fn`, `struct`, `enum`, `trait`, `service`, `layer`, `bundle`, `type`, `namespace`, `impl`
+  and tests by their names; the agent's search knows the file type.
+- **Language server.** `blood lsp` is one of the built-in servers. It has no install method:
+  it is part of the `blood` command, which has its own installer.
+- **Tasks.** A folder with `package.blood` gets `blood: build`, `run`, `check`, `test`,
+  `lint`; one with only `workspace.blood` gets the last three. No problem matcher: the
+  compiler's output isn't settled, and the server reports the same problems. A Blood root
+  hides its subfolders' own, as Cargo does.
+- **Blood Dark.** A built-in theme with the website's colors, made by swapping Claude Dark's
+  palette (`core/themes/bloodDark.ts`), so nothing the base theme colors is left out.
+
+**Not done.** Tests in the Testing view (it has no adapter for `blood test`), debugging, and
+a formatter (the language server's, if it has one, applies by itself).
+
+**Checked.** Unit tests: the grammar loads in Shiki and scopes a sample, the outline, the
+tasks, the theme. `blood-language-d546` in the app: a `.blood` file is Blood and colored, the
+outline, the tasks, the server listed, the theme set. The language server itself was not
+run: Blood isn't installed on the owner's machine, and its Windows build is experimental.

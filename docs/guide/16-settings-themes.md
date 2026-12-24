@@ -141,6 +141,8 @@ settings and which language server opens the file.
 
 A color theme colors the whole IDE, not only the code.
 
+- **Blood Dark** has the colors of the Blood language's website: near-black, red keywords and
+  accent, white function names, sand strings.
 - **Claude Dark** is the default. It has a second accent, a blue, for selection in lists, resize
   handles and drop targets.
 - **Dark+** and **Light+** are VS Code's default themes, built in.

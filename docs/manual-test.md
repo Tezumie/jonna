@@ -5378,3 +5378,13 @@ In an installed release with a newer version out:
 2. New chat, type, open an old chat, New chat again: the text is there. Send it: the next new
    chat is empty.
 3. Two new chats side by side with different text: each keeps its own.
+
+## Blood files (D546)
+
+1. Open a `.blood` file: the status bar says Blood, the code is colored, the outline lists
+   its functions, types and tests.
+2. In a folder with `package.blood`, Run task lists `blood: build`, `run`, `check`, `test`
+   and `lint`.
+3. With Blood installed (`blood` on PATH), hover and go to definition work in a `.blood`
+   file; Settings → Language servers lists Blood.
+4. Color theme… → Blood Dark: near-black surfaces, red keywords and accent.

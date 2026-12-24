@@ -73,6 +73,11 @@ test("languageForPath: shebangs of the built-in languages, contributed patterns"
   }
 });
 
+test("languageForPath: Blood files, its manifests too (D546)", () => {
+  assert.equal(languageForPath("src/main.blood"), "blood");
+  assert.equal(languageForPath("package.blood"), "blood");
+});
+
 test("files.associations: names, patterns and paths (D201)", () => {
   const list = parseFileAssociations({
     "*.mdx": "markdown",

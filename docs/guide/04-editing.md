@@ -225,6 +225,7 @@ of that language.
 | Svelte | Svelte | npm |
 | ZLS (Zig) | Zig | winget (Windows), brew (macOS, Linux) |
 | Kotlin | Kotlin (needs a JDK) | brew (macOS, Linux) |
+| Blood | Blood (`blood lsp`, part of the `blood` command) | install Blood itself, from blood-lang.org |
 
 ### Install a server
 

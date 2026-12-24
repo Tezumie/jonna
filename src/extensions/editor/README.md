@@ -5,7 +5,7 @@ one per file, shared by every tab showing it (a split edits the same model) — 
 via Monaco's alternative version id, BOM and line-ending preservation, renames/deletes and paths
 compared case-insensitively on Windows. `monaco/entry.ts` is the Monaco implementation of
 `EditorEngine`, a separate bundle loaded after the shell paints (`engine.ts`); until it is ready a
-tab shows the file's first lines as plain text. Grammars: Shiki's TextMate grammars on the
+tab shows the file's first lines as plain text. Grammars: Shiki's TextMate grammars (and Blood's own, kept in `grammars/`, D546) on the
 Oniguruma engine (WebAssembly; the JavaScript engine as fallback), one lazy chunk per language,
 loaded while the file is read and the common ones while idle; `monaco/textmate.ts` hands their
 encoded tokens to Monaco as VS Code does, with the theme's color map (D132). Extensions'

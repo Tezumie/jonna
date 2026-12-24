@@ -63,6 +63,7 @@ export const LANGUAGES: readonly LanguageInfo[] = [
   { id: "php", extensions: [".php"] },
   { id: "lua", extensions: [".lua"] },
   { id: "zig", extensions: [".zig"] },
+  { id: "blood", extensions: [".blood"] },
   {
     id: "shellscript",
     extensions: [".sh", ".bash", ".zsh"],

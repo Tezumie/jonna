@@ -59,6 +59,7 @@ Code's task providers do:
 | `tsconfig*.json` | `tsc: build - tsconfig.json` and `tsc: watch - tsconfig.json` | `$tsc`, `$tsc-watch` |
 | `Makefile` | `make: <target>` for each target | `$gcc` |
 | `Cargo.toml` | `cargo: build`, `check`, `test`, and `run` for a package with a binary | `$rustc` |
+| `package.blood`, `workspace.blood` | `blood: check`, `test`, `lint`, and `build` and `run` for a package | none |
 | `build.gradle` | `gradle: build`, `test`, and `run` with the application plugin | |
 | `pom.xml` | `maven: compile`, `test`, `package` | |
 | gulpfile, Gruntfile | `gulp: <task>`, `grunt: <task>` | |
@@ -71,7 +72,7 @@ Code's task providers do:
 - Tasks are found in the folder and the folders below it, down to `task.autoDetectDepth` levels
   (2 by default, so `packages/app`; at most 80 folders). A task from a subfolder is named after it,
   like `make: test - packages/native`, and runs there. Dependency, build output, hidden and
-  ignored folders are skipped, and a Cargo, Gradle or Maven project hides its subfolders' own.
+  ignored folders are skipped, and a Cargo, Gradle, Maven or Blood project hides its subfolders' own.
 - Turn detection off with `task.autoDetect`. package.json scripts are always listed.
 
 To make one of them what Ctrl+Shift+B runs, use [Configure default build

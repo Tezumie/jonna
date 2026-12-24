@@ -1,0 +1,59 @@
+// D546: Blood files. A .blood file is the Blood language with the language's own grammar
+// (colored tokens), its declarations show in the outline with no language server, a folder with
+// package.blood gets the blood tasks, the blood language server is listed, and the Blood Dark
+// theme can be picked.
+{
+  "name": "blood-language-d546",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true }, "expect": { "state": "trusted" } },
+    { "run": "dev.setWindowSize", "input": { "width": 1300, "height": 850 } },
+    { "run": "explorer.newFolder", "input": { "parent": ".", "name": "vault" } },
+    { "run": "explorer.newFile", "input": { "parent": "vault", "name": "package.blood" } },
+    { "run": "editor.insertText", "input": { "text": "Package { name: \"vault\" }\n" } },
+    { "run": "editor.save" },
+    { "run": "explorer.newFile", "input": { "parent": "vault", "name": "main.blood" } },
+    {
+      "run": "editor.insertText",
+      "input": {
+        "text": "namespace vault\n\n@derive(Copy)\npub struct Vault { balance: u64, locked: bool }\n\n/// Adds one.\npub fn bump(mut v: Vault) -> u64 {\nif v.locked { return 0 }\nv.balance + 1 // done\n}\n\ntest \"bump adds one\" {\nassert true\n}\n"
+      }
+    },
+    { "run": "editor.save" },
+    {
+      "state": "ide://editors/active",
+      "expect": { "path": { "$contains": "main.blood" }, "language": "blood" }
+    },
+    // The grammar colors it: more than one token class in the editor.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".monaco-editor .view-line span[class*='mtk']:not(.mtk1)" },
+      "expect": [{ "tag": "span" }],
+      "timeoutMs": 10000
+    },
+    // The outline, with no language server running.
+    {
+      "state": "ide://editors/active/outline",
+      "expect": { "$contains": "bump adds one" },
+      "timeoutMs": 8000
+    },
+    { "state": "ide://editors/active/outline", "expect": { "$contains": "Vault" } },
+    // The folder's tasks.
+    {
+      "run": "tasks.list",
+      "expect": { "tasks": { "$contains": "\"label\":\"blood: test - vault\"" } },
+      "timeoutMs": 10000
+    },
+    { "run": "tasks.list", "expect": { "tasks": { "$contains": "blood: build - vault" } } },
+    // The language server is one of the known ones.
+    { "state": "ide://lsp", "expect": { "$contains": "\"blood\"" } },
+    // The theme.
+    { "run": "settings.set", "input": { "key": "workbench.colorTheme", "value": "Blood Dark" } },
+    { "wait": 1200 },
+    {
+      "run": "workbench.screenshot",
+      "input": { "save": true },
+      "print": true
+    },
+    { "run": "settings.set", "input": { "key": "workbench.colorTheme", "value": "Claude Dark" } }
+  ]
+}

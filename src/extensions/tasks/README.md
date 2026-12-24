@@ -33,7 +33,8 @@ bun), plus tasks detected from build files (D201).
   application plugin; `./gradlew` when there), `maven: compile / test / package` (`./mvnw`),
   `gulp: <task>` / `grunt: <task>` from their files. Build and test groups as VS Code. A subfolder
   matcher reads paths from its folder (`fileLocation: ["relative", "${workspaceFolder}/<dir>"]`).
-  A Cargo / Gradle / Maven folder hides its subfolders' own (at any level). `detectFolders.ts`
+  A Cargo / Gradle / Maven / Blood (`package.blood`, `workspace.blood`: check, test, lint, and
+  build and run for a package) folder hides its subfolders' own (at any level). `detectFolders.ts`
   reads the files; a detection is reused for 4 s (its key: platform, depth, trust, root listing).
   `task.autoDetect` ("on" / "off").
 - `runner.ts` — runs a task: dependencies (parallel or in sequence; a background dependency is

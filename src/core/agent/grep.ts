@@ -55,6 +55,7 @@ const FILE_TYPES: Record<string, string[]> = {
   py: ["py", "pyi"],
   rust: ["rs"],
   go: ["go"],
+  blood: ["blood"],
   java: ["java"],
   kotlin: ["kt", "kts"],
   c: ["c", "h"],

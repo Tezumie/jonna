@@ -33,6 +33,8 @@ export interface DetectFolder {
 export const MAKEFILES = ["GNUmakefile", "makefile", "Makefile"];
 const GULPFILES = ["gulpfile.js", "gulpfile.mjs", "gulpfile.cjs", "gulpfile.ts", "Gulpfile.js"];
 const GRUNTFILES = ["Gruntfile.js", "gruntfile.js", "Gruntfile.cjs"];
+/** A Blood package's manifest and a workspace's (the blood command reads them itself). */
+const BLOOD_FILES = ["package.blood", "workspace.blood"];
 const GRADLE = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"];
 
 /** Which of a folder's files detection reads (the rest are only looked at by name). */
@@ -381,6 +383,7 @@ export function buildKinds(names: readonly string[]): Set<string> {
   if (names.includes("Cargo.toml")) kinds.add("cargo");
   if (names.some((n) => GRADLE.includes(n))) kinds.add("gradle");
   if (names.includes("pom.xml")) kinds.add("maven");
+  if (names.some((n) => BLOOD_FILES.includes(n))) kinds.add("blood");
   return kinds;
 }
 
@@ -483,6 +486,20 @@ export function detectTasks(
         source: "Cargo.toml",
         problemMatcher: matcher,
       });
+  }
+
+  // Blood: check, test and lint for a package or a workspace; build and run for a package
+  // (a workspace has no entry of its own). No problem matcher: the compiler's output format
+  // isn't settled before its 1.0, and its language server reports the same problems.
+  const bloodFile = BLOOD_FILES.find((n) => folder.names.includes(n));
+  if (bloodFile && !skip.has("blood")) {
+    if (bloodFile === "package.blood") {
+      add({ label: "blood: build", command: "blood build", source: bloodFile, group: "build" });
+      add({ label: "blood: run", command: "blood run", source: bloodFile });
+    }
+    add({ label: "blood: check", command: "blood check", source: bloodFile });
+    add({ label: "blood: test", command: "blood test", source: bloodFile, group: "test" });
+    add({ label: "blood: lint", command: "blood lint", source: bloodFile });
   }
 
   // Gradle: build and test, run with the application plugin.

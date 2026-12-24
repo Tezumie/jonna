@@ -2672,4 +2672,6 @@ Each crate's license text is in its repository.
 
 - **OpenConsole / ConPTY** (Microsoft, MIT): `src-tauri/conpty/x64/LICENSE.txt`.
 - **notify** (vendored, CC0-1.0): `src-tauri/vendor/notify/LICENSE-CC0`.
+- **Blood's TextMate grammar** (Anomaly, MIT): `src/extensions/editor/grammars/blood.tmLanguage.json`,
+  from https://github.com/anomalyco/blood (`editors/textmate`).
 - **Provider and agent logos**: `src/assets/brands/` (see its `SOURCES.md` and license file).

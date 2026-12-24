@@ -20,6 +20,21 @@ test("python: classes and methods by indentation, docstrings skipped", () => {
   assert.deepEqual(names(findSymbols("python", py)), [["A", ["f", "g"]], "top"]);
 });
 
+test("blood: declarations, tests by their names (D546)", () => {
+  const src =
+    'namespace vault\n\n@derive(Copy)\npub struct Vault { balance: u64 }\n\nenum Action { Lock }\n\nservice Users {\n    fn get(id: i64) -> User\n}\n\nlayer UsersLive: Users {\n    fn get(id: i64) -> User { User {} }\n}\n\ntype Month = u8 where self >= 1\n\npub fn main() -> u8 {\n    0\n}\n\ntest "a locked balance never decreases" {\n    assert true\n}\n';
+  assert.deepEqual(names(findSymbols("blood", src)), [
+    "vault",
+    "Vault",
+    "Action",
+    ["Users", ["get"]],
+    ["UsersLive", ["get"]],
+    "Month",
+    "main",
+    "a locked balance never decreases",
+  ]);
+});
+
 test("rust, go, shell, yaml and others", () => {
   assert.deepEqual(
     names(

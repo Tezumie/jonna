@@ -254,7 +254,7 @@ export const tasksExtension: BuiltinExtension<WorkbenchServices> = {
       if (!tasks.length) {
         notifications.show(
           "info",
-          "No tasks found. Add .vscode/tasks.json, package.json scripts or a build file (Makefile, Cargo.toml, tsconfig.json…).",
+          "No tasks found. Add .vscode/tasks.json, package.json scripts or a build file (Makefile, Cargo.toml, package.blood, tsconfig.json…).",
           {
             actions: [
               {

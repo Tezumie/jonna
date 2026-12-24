@@ -7,6 +7,7 @@ import { type DirEntry, fsIpc } from "../../core/ipc/fs";
 import { execIpc } from "../../core/ipc/process";
 import { joinPath } from "../../core/paths/index";
 import {
+  buildKinds,
   type DetectFolder,
   detectTasks,
   foldersToScan,
@@ -134,7 +135,10 @@ async function describeFolder(
 }
 
 const looksLikeProject = (names: readonly string[]) =>
-  wantedFiles(names).length > 0 || tsconfigNames(names).length > 0 || names.includes("pom.xml");
+  wantedFiles(names).length > 0 ||
+  tsconfigNames(names).length > 0 ||
+  names.includes("pom.xml") ||
+  buildKinds(names).has("blood");
 
 /** A workspace-relative folder ("/" separated) as an absolute path. */
 const absOf = (root: string, rel: string) =>

@@ -123,6 +123,7 @@ export const BUILTIN_SCOPES: Readonly<Record<string, string>> = {
   "source.php": "php",
   "source.lua": "lua",
   "source.zig": "zig",
+  "source.blood": "blood",
   "source.shell": "shellscript",
   "source.powershell": "powershell",
   "source.batchfile": "bat",
