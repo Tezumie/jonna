@@ -3,7 +3,7 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
-## Next
+## 0.1.42
 
 - **What you typed and didn't send is still there after a restart**: each chat's message box
   gets its text back, and a new chat's text goes to the next new chat. Text only, not
