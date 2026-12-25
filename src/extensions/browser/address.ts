@@ -38,6 +38,32 @@ export function rootFor(roots: Roots, path: string): string | null {
   return folderOf(folders, path)?.path ?? folders[0]?.path ?? null;
 }
 
+/**
+ * The chat's own folder (D474) that holds `path`, for a preview with no folder open:
+ * `<base>/<chat>`, where `base` is the folder the app keeps them in (`agent/scratch` in its data).
+ * A path the app's folder doesn't hold as spelled (through a link, or a short name on Windows) is
+ * read by those folders' names. Null for anything else, the folders' parent included. This only
+ * picks the folder to ask for: the proxy serves it once it has checked that it is a chat's.
+ */
+export function chatFolderHolding(base: string | null, path: string): string | null {
+  if (!isAbsolute(path)) return null;
+  // Its "." and ".." collapsed first: the folder named is the one the path ends in.
+  const full = resolveInRoot(base ?? "", path);
+  if (base && isWithin(base, full)) {
+    const [chat] = relativePath(base, full).split(/[\\/]/).filter(Boolean);
+    return chat ? resolveInRoot(base, chat) : null;
+  }
+  return /^(.*?[\\/]agent[\\/]scratch[\\/][^\\/]+)([\\/]|$)/.exec(full)?.[1] ?? null;
+}
+
+/**
+ * What a tab's addresses are read and shown against: the workspace, or with no folder open the
+ * chat's own folder the tab previews (its files then read like a folder's: "game/index.html").
+ */
+export function shownRoots(workspace: Roots, chatFolder: string | null): Roots {
+  return workspace ?? chatFolder;
+}
+
 /** `text` (relative) inside the folders: "api/x.html" names a folder first when there are several. */
 function resolveIn(folders: readonly RootFolder[], text: string): string | null {
   const [first] = folders;

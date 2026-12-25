@@ -19,7 +19,15 @@ pub async fn browser_proxy(state: State<'_, AppState>, target: String) -> Result
     let target = if target.starts_with("http://") || target.starts_with("https://") {
         browser::local_target(&target)?
     } else {
-        let root = state.workspace.resolve(&target)?;
+        let root = match state.workspace.resolve(&target) {
+            Ok(root) => root,
+            // A chat's own folder (D474), or a folder inside one: its files are previewed with
+            // no folder open. Nothing else outside the workspace is served.
+            Err(err) => {
+                crate::agent::scratch::within(&state.dirs.data, std::path::Path::new(&target))
+                    .ok_or(err)?
+            }
+        };
         if !root.is_dir() {
             return Err(Error::Invalid(format!("{target} is not a folder")));
         }

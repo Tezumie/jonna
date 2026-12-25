@@ -1,0 +1,58 @@
+// A browser tab's page keeps running while the layout around it changes: Settings opening in the
+// floating window and closing again, and a region hidden and shown, each rebuild the dock's
+// tree, and the page used to load again every time (a white blink, its state gone). The page's
+// counter stays at 1 and the tab has shown one document throughout.
+// Windows only: it relies on the engine moving an element in one step (WebView2 has it).
+{
+  "name": "browser-keeps-page-d564",
+  "platforms": ["win32"],
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "browser.open",
+      "input": { "url": "http://localhost:11998" },
+      "expect": { "connected": true, "title": "Dev app" },
+      "timeoutMs": 20000
+    },
+    { "run": "browser.click", "input": { "name": "Increment" } },
+    { "run": "browser.text", "input": { "selector": "#count" }, "expect": { "text": "1" } },
+    { "state": "ide://browser", "save": "before" },
+    // ---- Settings open in the floating window: a new group in the tree ----
+    { "run": "settings.open", "input": {} },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-floating:not([hidden]) .dock-tab[data-view-type='settings']" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 8000
+    },
+    // (A page that loaded again would have reported by now.)
+    { "wait": 1500 },
+    {
+      "state": "ide://browser",
+      "expect": [{ "connected": true, "documents": "${before.0.documents}" }]
+    },
+    { "run": "browser.text", "input": { "selector": "#count" }, "expect": { "text": "1" } },
+    // ---- The window closes: the tree is rebuilt again ----
+    { "run": "layout.closeFloatingWindow", "input": {} },
+    { "state": "ide://layout", "expect": { "floatingGroupId": null }, "timeoutMs": 5000 },
+    { "wait": 1500 },
+    {
+      "state": "ide://browser",
+      "expect": [{ "connected": true, "documents": "${before.0.documents}" }]
+    },
+    { "run": "browser.text", "input": { "selector": "#count" }, "expect": { "text": "1" } },
+    // ---- A region hidden and shown ----
+    { "run": "layout.toggleRightRegion", "input": {} },
+    { "wait": 800 },
+    { "run": "layout.toggleRightRegion", "input": {} },
+    { "wait": 1500 },
+    {
+      "state": "ide://browser",
+      "expect": [{ "connected": true, "documents": "${before.0.documents}" }]
+    },
+    { "run": "browser.text", "input": { "selector": "#count" }, "expect": { "text": "1" } },
+    // The page still answers.
+    { "run": "browser.click", "input": { "name": "Increment" } },
+    { "run": "browser.text", "input": { "selector": "#count" }, "expect": { "text": "2" } }
+  ]
+}

@@ -10,10 +10,17 @@ import { effect } from "../../core/reactive/index";
 import { FloatingWindow } from "./floating";
 import { type GroupDeps, GroupElement } from "./group";
 import { dragPair } from "./keepRightWidth";
+import { moveInto } from "./moveInto";
 import type { DockService } from "./service";
 
 const MIN_WIDTH = 160;
 const MIN_HEIGHT = 80;
+
+/** Where a group's element goes in a tree being built: the dock itself, or a split's cell. */
+interface GroupPlace {
+  parent: HTMLElement;
+  element: HTMLElement;
+}
 
 export class DockRenderer implements Disposable {
   readonly element: HTMLElement;
@@ -88,7 +95,21 @@ export class DockRenderer implements Disposable {
       this.structureKey = key;
       this.structure.clear();
       this.cells = new Map();
-      this.element.replaceChildren(this.build(maximized ?? root, []));
+      // The new splits go in beside the old ones, then each group is moved into its cell
+      // without leaving the page (moveInto): built apart and swapped in, every group left the
+      // document for a moment, and a browser tab's page loaded again each time (opening
+      // Settings in the floating window was enough: its group is a new node of the tree).
+      const old = Array.from(this.element.children);
+      const places: GroupPlace[] = [];
+      this.build(maximized ?? root, [], this.element, places);
+      const placed = new Set<Element>();
+      for (const { parent, element } of places) {
+        moveInto(parent, element);
+        placed.add(element);
+      }
+      // What is left of the old tree (its splits, and the groups no longer shown in them). A
+      // group placed again is where it belongs now: not removed.
+      for (const child of old) if (!placed.has(child)) child.remove();
     } else {
       this.applySizes(maximized ?? root, []);
       // A divider being dragged shows sizes the tree doesn't have yet (they're committed on
@@ -140,8 +161,15 @@ export class DockRenderer implements Disposable {
     return group;
   }
 
-  private build(node: DockNode, path: number[]): HTMLElement {
-    if (node.kind === "group") return this.groupElement(node.id).element;
+  /**
+   * Builds `node` into `parent`. Groups aren't put in yet: where each goes is added to `places`,
+   * for the caller to move them once the new splits are in the page (see render).
+   */
+  private build(node: DockNode, path: number[], parent: HTMLElement, places: GroupPlace[]): void {
+    if (node.kind === "group") {
+      places.push({ parent, element: this.groupElement(node.id).element });
+      return;
+    }
     const split = h("div", { class: `dock-split is-${node.direction}` });
     const visible = node.children.map((c, i) => ({ c, i })).filter(({ c }) => dock.isVisible(c));
     visible.forEach(({ c, i }, n) => {
@@ -154,12 +182,13 @@ export class DockRenderer implements Disposable {
             n,
           ),
         );
-      const cell = h("div", { class: "dock-cell" }, this.build(c, [...path, i]));
+      const cell = h("div", { class: "dock-cell" });
+      this.build(c, [...path, i], cell, places);
       this.cells.set(`${path.join(".")}/${i}`, cell);
       split.appendChild(cell);
     });
     this.applySizes(node, path);
-    return split;
+    parent.appendChild(split);
   }
 
   /** Re-applies the sizes of the divider being dragged, if one is (see render). */

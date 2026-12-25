@@ -1,0 +1,75 @@
+// A page in a chat's own folder is previewed with no folder open: the IDE's own agent writes
+// game/index.html and its script there, the browser tab serves the chat's folder (the page's
+// relative script loads), shows the file relative to that folder, and reads an address typed
+// that way.
+{
+  "name": "browser-chat-folder-d565",
+  "startLayout": "agent",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    { "run": "workspace.closeFolder", "expect": { "closed": true }, "timeoutMs": 20000 },
+    { "run": "agent.newSession" },
+    { "run": "agent.selectModel", "input": { "model": "ollama/mock-coder:1b" } },
+    {
+      "run": "agent.send",
+      "input": { "message": "chat preview page", "wait": true },
+      "expect": { "error": null, "answer": { "$contains": "Chat preview: wrote=2" } },
+      "timeoutMs": 90000
+    },
+    {
+      "run": "agent.chatFolder",
+      "save": "own",
+      "expect": { "folder": { "$contains": "scratch" } }
+    },
+    // ---- The page opens from the chat's folder: no "Open a folder" note, its script ran ----
+    {
+      "run": "browser.open",
+      "input": { "path": "${own.folder}/game/index.html" },
+      "expect": { "connected": true, "title": "Chat game", "url": "game/index.html" },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "browser.text",
+      "input": { "selector": "#state" },
+      "expect": { "text": "chat-game-ready" },
+      "timeoutMs": 10000
+    },
+    {
+      "state": "ide://browser",
+      "expect": [
+        {
+          "url": "game/index.html",
+          "title": "Chat game",
+          "connected": true,
+          "documents": { "$gte": 1 }
+        }
+      ],
+      "timeoutMs": 8000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".browser-note:not([hidden])" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 8000
+    },
+    // ---- An address typed relative to the chat's folder is read against it ----
+    {
+      "run": "browser.navigate",
+      "input": { "url": "game/index.html" },
+      "expect": { "url": "game/index.html", "title": "Chat game" },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "browser.text",
+      "input": { "selector": "#state" },
+      "expect": { "text": "chat-game-ready" },
+      "timeoutMs": 10000
+    },
+    { "wait": 800 },
+    { "run": "workbench.screenshot", "input": { "inline": true }, "print": false }
+  ]
+}

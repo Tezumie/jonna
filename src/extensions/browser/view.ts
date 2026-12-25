@@ -9,7 +9,7 @@ import { h, on } from "../../core/dom/index";
 import { Emitter } from "../../core/events/index";
 import { browserIpc, type NetEvent } from "../../core/ipc/browser";
 import { DisposableStore } from "../../core/lifecycle/index";
-import { basename } from "../../core/paths/index";
+import { basename, isWithin, resolveInRoot } from "../../core/paths/index";
 import { effect } from "../../core/reactive/index";
 import { icon } from "../../ui/Icon";
 import { showMenu } from "../../ui/Menu";
@@ -24,8 +24,10 @@ import {
   fileUrl,
   parseAddress,
   pathFromUrl,
+  type Roots,
   rootFor,
   rootsOf,
+  shownRoots,
 } from "./address";
 import { renderDeviceBar } from "./deviceBar";
 import type { Viewport } from "./devices";
@@ -74,6 +76,8 @@ export interface BrowserHost {
   openTab(address: Address, opener: string, extras?: TabExtras): Promise<string>;
   /** The form a new tab was opened to post (by the token in its state), taken once. */
   takeForm(token: unknown): PendingForm | null;
+  /** The chat's own folder holding `path` (previewed with no folder open), else null. */
+  chatFolder(path: string): Promise<string | null>;
 }
 
 /** The proxy page a tab posts a form from (proxy.rs POST_PATH). */
@@ -106,6 +110,11 @@ export class BrowserView implements DockView {
   /** Origin of the proxy the frame currently loads (bridge messages must come from it). */
   proxyOrigin: string | null = null;
   private targetOrigin: string | null = null;
+  /**
+   * The chat's own folder this tab last previewed a file of, with no folder open: addresses are
+   * read and shown against it, as against a workspace's folder.
+   */
+  private chatFolder: string | null = null;
   /** Bumped by each load(); an older load seeing a newer token stops after its await. */
   private loadToken = 0;
   /** External window label, when the page is shown there. */
@@ -134,7 +143,7 @@ export class BrowserView implements DockView {
   ) {
     const s = this.store;
     // The workspace's folder, or its folders (D251: a file shows with its folder's name).
-    const root = () => rootsOf(host.services.workspace);
+    const root = () => this.roots();
     this.address = addressFromState(state, root());
     this.options = readOptions(state);
     this.popup = readPopup(stateField(state, "popup"));
@@ -424,7 +433,7 @@ export class BrowserView implements DockView {
 
   /** Navigates to what the user typed (or an agent asked for). */
   async go(text: string): Promise<void> {
-    const address = parseAddress(text, rootsOf(this.host.services.workspace));
+    const address = parseAddress(text, this.roots()) ?? (await this.chatFile(text.trim()));
     if (!address) throw new Error(`"${text}" isn't an address.`);
     this.returnTo = null;
     await this.load(address);
@@ -539,8 +548,14 @@ export class BrowserView implements DockView {
     } else {
       // The file's own folder is previewed (each folder of a multi-root workspace has its
       // proxy, D251).
-      const folder = rootFor(rootsOf(this.host.services.workspace), address.path);
+      const workspace = rootsOf(this.host.services.workspace);
+      // With no folder open, a file in a chat's own folder is previewed from that folder (its
+      // pages' relative links and scripts load); the proxy checks that it is one.
+      const own = workspace === null ? await this.host.chatFolder(address.path) : null;
+      if (token !== this.loadToken) return;
+      const folder = own ?? rootFor(workspace, address.path);
       if (!folder) throw new Error("Open a folder to preview its files.");
+      this.chatFolder = own;
       const info = await browserIpc.proxy(folder);
       proxies.remember(info.origin, info.target);
       if (token !== this.loadToken) return;
@@ -549,10 +564,7 @@ export class BrowserView implements DockView {
       src = fileUrl(info.origin, folder, address.path);
     }
     this.page.proxied = true;
-    const shown =
-      address.kind === "local"
-        ? address.url
-        : displayAddress(address, rootsOf(this.host.services.workspace));
+    const shown = address.kind === "local" ? address.url : displayAddress(address, this.roots());
     if (this.options.popped) return this.openWindow(src, shown, true, token);
     // Back from a window (or a site's webview) to the frame.
     this.closeSite();
@@ -849,15 +861,32 @@ export class BrowserView implements DockView {
     );
   }
 
+  /** `path` (absolute) as a file of some chat's own folder, with no folder open; else null. */
+  private async chatFile(path: string): Promise<Address | null> {
+    if (rootsOf(this.host.services.workspace) !== null) return null;
+    const own = await this.host.chatFolder(path);
+    return own ? { kind: "file", path: resolveInRoot(own, path) } : null;
+  }
+
+  /** The workspace's folders, or with none open the chat's own folder this tab previews. */
+  private roots(): Roots {
+    return shownRoots(rootsOf(this.host.services.workspace), this.chatFolder);
+  }
+
+  /** True for a file of the chat's own folder this tab previews (it reloads when one changes). */
+  servesChatFile(path: string): boolean {
+    return (
+      this.chatFolder !== null && this.address?.kind === "file" && isWithin(this.chatFolder, path)
+    );
+  }
+
   /** Proxy URL → the address the user knows (dev server origin or workspace path). */
   mapUrl(url: string): string {
     if (!this.proxyOrigin || !url.startsWith(this.proxyOrigin)) return url;
     if (this.targetOrigin) return this.targetOrigin + url.slice(this.proxyOrigin.length);
     const root = this.proxyRoot();
     const path = root ? pathFromUrl(this.proxyOrigin, root, url) : null;
-    return path && root
-      ? displayAddress({ kind: "file", path }, rootsOf(this.host.services.workspace))
-      : url;
+    return path && root ? displayAddress({ kind: "file", path }, this.roots()) : url;
   }
 
   /** The address the user knows → the URL the frame uses. */
@@ -867,7 +896,7 @@ export class BrowserView implements DockView {
       return this.proxyOrigin + mapped.slice(this.targetOrigin.length);
     const root = this.proxyRoot();
     if (!this.targetOrigin && root) {
-      const parsed = parseAddress(mapped, rootsOf(this.host.services.workspace));
+      const parsed = parseAddress(mapped, this.roots());
       if (parsed?.kind === "file") return fileUrl(this.proxyOrigin, root, parsed.path);
     }
     return mapped;
@@ -887,7 +916,7 @@ export class BrowserView implements DockView {
     if (direction === "back" && to && (!result || result.atStart)) {
       this.returnTo = null;
       await this.load(to);
-      return { ok: true, url: displayAddress(to, rootsOf(this.host.services.workspace)) };
+      return { ok: true, url: displayAddress(to, this.roots()) };
     }
     return result ?? { ok: false };
   }
@@ -1037,7 +1066,7 @@ export class BrowserView implements DockView {
     const liveOnEdit = settings.peek<boolean>("browser.liveReload.onEdit") !== false;
     const items = moreMenuItems({
       address: this.address,
-      root: rootsOf(this.host.services.workspace),
+      root: this.roots(),
       deviceMode: !this.deviceBar.hidden,
       inOwnWindow: this.inOwnWindow,
       popped: this.options.popped,
@@ -1071,7 +1100,7 @@ export class BrowserView implements DockView {
     // Static previews are real local pages too (the bridge stays idle outside the IDE).
     const url =
       a.kind === "file" && this.proxyOrigin
-        ? this.rawUrl(displayAddress(a, rootsOf(this.host.services.workspace)))
+        ? this.rawUrl(displayAddress(a, this.roots()))
         : a.kind === "file"
           ? null
           : a.url;

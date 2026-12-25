@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addressFiles,
+  chatFolderHolding,
   displayAddress,
   fileUrl,
   isLocalUrl,
@@ -9,6 +10,7 @@ import {
   pathFromUrl,
   rootFor,
   rootsOf,
+  shownRoots,
 } from "./address";
 
 const root = "/work/app";
@@ -142,4 +144,54 @@ test("the files an address may show (what a caller may see is checked on these)"
     "/work/app/.env",
     "/work/api/.env",
   ]);
+});
+
+test("a chat's own folder is previewed with no folder open", () => {
+  const base = "/data/agent/scratch";
+  assert.equal(
+    chatFolderHolding(base, "/data/agent/scratch/c1/game/index.html"),
+    "/data/agent/scratch/c1",
+  );
+  assert.equal(chatFolderHolding(base, "/data/agent/scratch/c1"), "/data/agent/scratch/c1");
+  // The folders' parent, app data beside it, a way out with "..", and relative paths: none.
+  assert.equal(chatFolderHolding(base, base), null);
+  assert.equal(chatFolderHolding(base, "/data/settings.json"), null);
+  assert.equal(chatFolderHolding(base, "/data/agent/scratch/c1/../../keys.json"), null);
+  assert.equal(chatFolderHolding(base, "/data/agent/scratch/../x.html"), null);
+  assert.equal(chatFolderHolding(base, "c1/index.html"), null);
+  assert.equal(chatFolderHolding(null, "/work/app/x.html"), null);
+  // A ".." that stays inside names the chat it ends in.
+  assert.equal(
+    chatFolderHolding(base, "/data/agent/scratch/c1/../c2/x.html"),
+    "/data/agent/scratch/c2",
+  );
+  // The app's folder spelled otherwise (a link, a short name): read by the folders' names.
+  assert.equal(
+    chatFolderHolding(base, "/real/data/agent/scratch/c1/game/x.html"),
+    "/real/data/agent/scratch/c1",
+  );
+  assert.equal(
+    chatFolderHolding(
+      "C:\\Users\\RUNNER~1\\data\\agent\\scratch",
+      "C:/Users/runner/data/agent/scratch/c1/x.html",
+    ),
+    "C:\\Users\\runner\\data\\agent\\scratch\\c1",
+  );
+  assert.equal(chatFolderHolding(base, "/real/data/agent/scratch"), null);
+  assert.equal(chatFolderHolding(base, "/real/data/agent/c1/x.html"), null);
+  assert.equal(chatFolderHolding(base, "/home/me/site/index.html"), null);
+  assert.equal(
+    chatFolderHolding("C:\\Data\\agent\\scratch", "C:\\Data\\agent\\scratch\\c1\\game\\index.html"),
+    "C:\\Data\\agent\\scratch\\c1",
+  );
+  // Its files read and show like a folder's; a workspace, when there is one, comes first.
+  const own = "/data/agent/scratch/c1";
+  assert.equal(shownRoots(null, own), own);
+  assert.equal(shownRoots(root, own), root);
+  assert.equal(shownRoots(null, null), null);
+  const file = { kind: "file", path: `${own}/game/index.html` } as const;
+  assert.deepEqual(parseAddress("game/index.html", shownRoots(null, own)), file);
+  assert.equal(displayAddress(file, shownRoots(null, own)), "game/index.html");
+  assert.equal(rootFor(shownRoots(null, own), file.path), own);
+  assert.equal(fileUrl("http://127.0.0.1:9", own, file.path), "http://127.0.0.1:9/game/index.html");
 });

@@ -6,14 +6,17 @@
 
 import { evalPlan } from "../../core/agent/browserEval";
 import { textMatcher } from "../../core/agent/browserInput";
+import type { Caller } from "../../core/dispatcher/index";
 import type { Json } from "../../core/dock/index";
 import type { BuiltinExtension } from "../../core/extensions/index";
 import { browserIpc } from "../../core/ipc/browser";
-import { samePath } from "../../core/paths/index";
+import { appIpc } from "../../core/ipc/system";
+import { isAbsolute, isWithin, joinPath, resolveInRoot, samePath } from "../../core/paths/index";
 import { effect } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
+import { chatFolderFor } from "../../workbench/chatFolder";
 import type { WorkbenchServices } from "../../workbench/services";
-import { type Address, displayAddress, parseAddress, rootsOf } from "./address";
+import { type Address, chatFolderHolding, displayAddress, parseAddress, rootsOf } from "./address";
 import { registerDevtoolsCommands } from "./commands";
 import { applyDownload, downloadsSignal, registerDownloads } from "./downloads";
 import manifest from "./extension.json";
@@ -61,8 +64,17 @@ export const browserExtension: BuiltinExtension<WorkbenchServices> = {
     // Forms posted into new tabs, by the token in the new tab's state (taken once).
     const forms = new Map<string, PendingForm>();
     let formSeq = 0;
+    // Where the app keeps chats' own folders (D474), previewed with no folder open.
+    let chatFolderBase: Promise<string | null> | undefined;
     const host: BrowserHost = {
       services,
+      chatFolder: async (path) => {
+        chatFolderBase ??= appIpc
+          .info()
+          .then((info) => joinPath(joinPath(info.dataDir, "agent"), "scratch"))
+          .catch(() => null);
+        return chatFolderHolding(await chatFolderBase, path);
+      },
       views: new Map(),
       windows: new Map(),
       run: (command, input = {}) => void dispatcher.execute(command, input).catch(() => {}),
@@ -88,7 +100,8 @@ export const browserExtension: BuiltinExtension<WorkbenchServices> = {
           const a = addressFromState(st, root());
           if (!a) return "Browser";
           return a.kind === "file"
-            ? displayAddress(a, root()).split("/").pop() || "Preview"
+            ? // A chat's own file with no folder open is shown by its whole path, either slash.
+              displayAddress(a, root()).split(/[\\/]/).pop() || "Preview"
             : a.url.replace(/^https?:\/\//, "");
         },
         icon: () => "globe",
@@ -121,7 +134,12 @@ export const browserExtension: BuiltinExtension<WorkbenchServices> = {
     // Live reload of workspace previews, and external windows' reports.
     let servedStatic = false;
     const changed = ({ path }: { path: string }) => {
-      if (!workspace.contains(path)) return;
+      if (!workspace.contains(path)) {
+        // A file of a chat's own folder, previewed with no folder open, reloads as well.
+        for (const view of host.views.values())
+          if (view.servesChatFile(path)) view.fileChanged(path);
+        return;
+      }
       // Saved: the file on disk is the truth again, and once a static preview has been served,
       // the proxy hears of it so the preview open in an outside browser reloads too (D284).
       if (servedStatic || [...host.views.values()].some((v) => v.current?.kind === "file")) {
@@ -316,11 +334,33 @@ export const browserExtension: BuiltinExtension<WorkbenchServices> = {
       return dock.openView("browser", st, placement, true);
     };
 
+    /**
+     * The file `path` names for a preview. With no folder open, a chat's agent means its chat's
+     * own folder (D474): a relative path is read against it, and a file anywhere else is refused
+     * here, with what to do, instead of opening a tab that can't show it.
+     */
+    const previewPath = async (path: string, caller: Caller): Promise<string> => {
+      if (workspace.root.peek() || (caller.kind !== "agent" && caller.kind !== "acp"))
+        return workspace.resolve(path);
+      const own = await chatFolderFor(services, caller);
+      const full = own ? resolveInRoot(own, path) : path;
+      if (!isAbsolute(full) || !((own && isWithin(own, full)) || (await host.chatFolder(full))))
+        throw new Error(
+          `No folder is open, so only files in this chat's own folder${own ? ` (${own})` : ""} can be previewed: pass a path inside it, or open the file's folder first with agent.openFolder { path }.`,
+        );
+      return full;
+    };
+    /** A file of the calling chat's own folder given as `url` ("game/index.html"), no folder open. */
+    const chatFileAddress = async (url: string, caller: Caller): Promise<Address | null> => {
+      if (workspace.root.peek()) return null;
+      const own = await chatFolderFor(services, caller);
+      return own ? parseAddress(url, own) : null;
+    };
     register({
       id: "browser.open",
       title: "Open browser",
       description:
-        "Opens a page in a browser tab: a local dev server (`url: http://localhost:5173`), a workspace HTML file (`path`, served with live reload) or another site (`url`, in its own window). Reuses a tab already showing it unless `newTab`. Without input, an empty tab.",
+        "Opens a page in a browser tab: a local dev server (`url: http://localhost:5173`), a workspace HTML file (`path`, served with live reload) or another site (`url`, in its own window). With no folder open, `path` may name a file in the chat's own folder (relative to it, or absolute): no server is needed. Reuses a tab already showing it unless `newTab`. Without input, an empty tab.",
       input: s.object({
         url: s
           .string()
@@ -336,12 +376,14 @@ export const browserExtension: BuiltinExtension<WorkbenchServices> = {
         window: s.boolean().describe("Show it in its own window even if it's local").optional(),
       }),
       effects: ["network"],
-      agent: "discoverable",
-      run: async ({ url, path, toSide, largest, newTab, window: inWindow }) => {
+      // Listed for agents (D560): with only browser.console listed, an external agent asked to
+      // run a project started the user's Chrome, the one browser it had been told about.
+      agent: "core",
+      run: async ({ url, path, toSide, largest, newTab, window: inWindow }, ctx) => {
         const address = path
-          ? ({ kind: "file", path: workspace.resolve(path) } as const)
+          ? ({ kind: "file", path: await previewPath(path, ctx.caller) } as const)
           : url
-            ? parseAddress(url, root())
+            ? (parseAddress(url, root()) ?? (await chatFileAddress(url, ctx.caller)))
             : null;
         if ((url || path) && !address) throw new Error(`"${url ?? path}" isn't an address.`);
         const tabId = await open(
@@ -640,6 +682,9 @@ export const browserExtension: BuiltinExtension<WorkbenchServices> = {
         title: v.page.title.peek(),
         shownIn: v.shownIn,
         connected: v.page.connected.peek(),
+        // Documents the tab has shown: a page that loaded again adds one (it shouldn't when only
+        // the layout around it changed).
+        documents: v.page.documents.peek(),
         errors,
         warnings,
         // Where the pane's frame loads from (the local proxy): the debugger attaches to it (D204).
@@ -664,7 +709,7 @@ export const browserExtension: BuiltinExtension<WorkbenchServices> = {
     sub.add(
       state.register("ide://browser", {
         description:
-          "Browser tabs: url, title, frame or window, connected, error and warning counts, the latest errors and failed requests, and whether input reaches the page as trusted or synthesized events. browser.snapshot shows the page itself.",
+          "Browser tabs: url, title, frame or window, connected, how many documents the tab has loaded (a reload adds one), error and warning counts, the latest errors and failed requests, and whether input reaches the page as trusted or synthesized events. browser.snapshot shows the page itself.",
         get: () => [
           ...[...host.views.values()].map((v) => ({
             ...summary(v),

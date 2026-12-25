@@ -11,6 +11,7 @@ import { setTooltip } from "../../ui/Tooltip";
 import { scrollMemory } from "../scrollMemory";
 import type { FileDecorationService } from "../services";
 import { showGroupMenu } from "./groupMenu";
+import { moveInto } from "./moveInto";
 import type { NewTabTool } from "./newTab";
 import type { DockService } from "./service";
 import { showTabMenu } from "./tabMenu";
@@ -334,7 +335,9 @@ export class GroupElement implements Disposable {
     // A tab shown in its own window: its view stays there; the group shows a placeholder.
     if (view && !detached && view.element.parentElement !== this.body) {
       const moved = view.element.ownerDocument !== this.body.ownerDocument;
-      this.body.appendChild(view.element);
+      // From another group of this window: moved without leaving the page, so a browser tab's
+      // page doesn't load again (moveInto).
+      moveInto(this.body, view.element);
       if (moved) view.onWindowChanged?.(window);
       this.scheduleResize();
     }

@@ -62,8 +62,8 @@ The window starts from this when there's nothing to restore (`workbench/baseLayo
 - Whole groups (D97): pointer down on the empty part of a tab strip (or on a group's only tab) and
   move ≥ 4px. The live group element is transformed in place (`lift.ts`: never cloned or
   re-parented) and shrinks toward the pointer to at most 360×240, keeping its aspect ratio and the
-  grabbed point under the cursor; its slot shows a dashed outline; browser iframes follow through
-  the iframe layer. Same zones as tabs (the group itself is never a target); the drop commits
+  grabbed point under the cursor; its slot shows a dashed outline; iframes on the iframe layer
+  (§6) follow it. Same zones as tabs (the group itself is never a target); the drop commits
   `layout.moveGroup` and the group glides into its new slot. Right-click on the strip's empty area
   or its ⋯ opens the group menu (`groupMenu.ts`).
 
@@ -78,7 +78,9 @@ The window starts from this when there's nothing to restore (`workbench/baseLayo
 ### 6. Keeping views alive when moved (important)
 Moving a tab must **not** recreate its view.
 - Monaco and the terminal: move the existing DOM node into the new group, then call `onResize()` (Monaco `layout()`, terminal fit).
-- **Iframes reload when their DOM node moves.** Any view containing an iframe (browser preview, extension webview panels) must be rendered into a stable "iframe layer" outside the dock tree and absolutely positioned over its slot (ResizeObserver + rAF to track the slot's rect). The browser and extension pages use it; `dev.openIframeTest` is a test view that proves an iframe survives a move.
+- **An iframe loads again when its DOM node leaves the document**, and an ordinary move takes it out for a moment. Two ways keep its page:
+  - The "iframe layer" (`iframeLayer.ts`): the view puts an empty slot in the dock and its iframe lives in a stable layer outside the dock tree, absolutely positioned over the slot (ResizeObserver + rAF to track the slot's rect). Extension webview panels use it; `dev.openIframeTest` is a test view that proves an iframe survives a move.
+  - A one-step move (`moveInto.ts`, D564): the browser tab doesn't use the layer, its page is an iframe inside the tab's own element. When the tree is rebuilt (`render.ts`) or a tab changes group (`group.ts`), the element is moved with the engine's `moveBefore` where it has it (Chromium 133 on, so WebView2), which doesn't take it out of the document; elsewhere it is appended as before and the page loads again. A browser tab whose own group leaves the screen (its region hidden, another group maximized) still loads again when it comes back.
 - Hidden (non-active) tabs are kept alive but detached from layout work (`display:none` + `onHide()`), never disposed until closed. A view whose tab leaves the tree some other way (a layout replaced, a transient tab left out) is disposed a microtask after the change (D379).
 - Scroll offsets survive moves, closing and restarts (`scrollMemory`, D190). Chromium drops a hidden box's offsets, so they're put back when a tab moves to another group, when it comes back in front of its group's other tabs, and for every shown view after the tree is rebuilt (D370).
 - A view whose `persist()` returns false (generated read-only text, test views, a terminal marked `transient`, D388) is left out of the saved tree and doesn't come back after a restart.

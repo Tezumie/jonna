@@ -122,7 +122,8 @@ The bridge (`input.prepare` / `input.report`) says where events land and reports
 `browser.trustedInput` off, or for HTML drag and drop in the built-in tab, the bridge synthesizes
 them; results say `input: trusted | synthesized` (with `inputNote`), as does `ide://browser`.
 **State:** `ide://browser` (`shownIn`:
-frame, tab — a site inside the tab — or window), `ide://downloads`. **Settings:**
+frame, tab — a site inside the tab — or window; `documents`: how many documents the tab has
+loaded, also in `browser.list`, D564), `ide://downloads`. **Settings:**
 `browser.notifyOnServer`, `browser.liveReload.onEdit`, `browser.externalLinks`,
 `browser.embedSites`, `browser.trustedInput`.
 **Tests:** `page.test.ts`, `address.test.ts`, `devices.test.ts`, `links.test.ts`,
@@ -139,3 +140,23 @@ new tabs, named tabs, opener.location, popup.document, streamed HTML),
 static proxy (`rootFor`, `proxies.folder`); live reload covers every folder; `browser.goLive
 {folder}` previews a folder's index.html (default: the active file's folder's, else asks among
 the folders that have one).
+
+**Listed for agents** (D560): `browser.open` is `agent: "core"` (`browser_open`), so an agent
+asked to show, run or test a page has the IDE's own browser among its tools; the notes that
+say so are `ideToolsNote` (the agent extension's `openFolder.ts`), the MCP server's
+instructions (Rust `mcp/handler.rs`) and the built-in agent's context (`context.ts`).
+
+**A chat's own folder, no folder open** (D565, `address.ts`, tested): `chatFolderHolding(base,
+path)` names the chat's own folder (D474, `<data>/agent/scratch/<chat>`) that holds a path,
+and `shownRoots` gives a tab the roots its addresses are read and shown against (the
+workspace's, else that folder). `view.ts` previews such a file from the chat's folder
+(`BrowserHost.chatFolder`), and `servesChatFile` reloads it when one of its files changes.
+`browser.open` reads a relative `path`, or a file given as `url`, against the calling chat's
+folder (`previewPath`, `chatFileAddress`; callers `agent` and `acp`) and refuses a file
+anywhere else with what to do. The proxy checks the folder itself (Rust `browser_proxy`,
+`agent::scratch::within`). Test: `tests/scripts/browser-chat-folder-d565.jsonc`.
+
+**The page keeps running** (D564): the page's iframe is inside the tab's element, and the dock
+moves that element without taking it out of the document (`workbench/dock/moveInto.ts`), so
+a rebuilt layout doesn't load the page again. `page.documents` counts the documents a tab
+loaded. Test: `tests/scripts/browser-keeps-page-d564.jsonc` (Windows).

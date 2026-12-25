@@ -43,6 +43,12 @@ The DOM side of the dock (docs/dock.md). The tree itself and every tree operatio
 - `lift.ts` — a dragged group: the live element shrinks toward the pointer (aspect kept), then
   glides into its new slot (FLIP); browser iframes follow (D97).
 - `iframeLayer.ts` — iframes live outside the dock, positioned over a slot, so moves don't reload
-  them; inside a lifted group they take the group's transform.
+  them; inside a lifted group they take the group's transform. Extension webviews use it.
+- `moveInto.ts` (tested, D564) — `moveInto(parent, node)`: makes an element the last child of
+  another with the engine's `moveBefore` where it has it (Chromium 133 on, so WebView2), so
+  what runs in it carries on (an iframe's page, the focus, a transition); else `appendChild`.
+  `render.ts` builds the new splits beside the old ones and moves each group into its cell
+  with it, and `group.ts` moves a view's element in with it: a browser tab, whose page is an
+  iframe inside its own element, no longer loads again when the tree is rebuilt.
 - `keepRightWidth.ts` (tested) — the agent's column keeps its width in pixels when the dock is
   resized; the editor area takes the difference (D164).
