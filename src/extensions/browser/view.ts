@@ -82,6 +82,8 @@ export interface BrowserHost {
 
 /** The proxy page a tab posts a form from (proxy.rs POST_PATH). */
 const POST_PATH = "/__ide/post";
+/** How long after a device size change a capture waits, so the page has laid out and painted. */
+const VIEWPORT_SETTLE_MS = 300;
 
 const SANDBOX =
   "allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-pointer-lock";
@@ -133,6 +135,8 @@ export class BrowserView implements DockView {
   private readonly embed: EmbeddedSite;
   /** The device scale the page is shown at (device mode). */
   private deviceScale = 1;
+  /** When the device size last changed: a capture waits for the page to settle after it. */
+  private viewportChangedAt = Number.NEGATIVE_INFINITY;
   /** The local page a link to another site left (that site's window has no way back to it). */
   private returnTo: Address | null = null;
 
@@ -388,6 +392,13 @@ export class BrowserView implements DockView {
       await nextPaint();
     }
     await nextPaint();
+    // Right after a device size change the page is still laying out at its new width: a capture
+    // one frame later showed the old picture (an agent that resizes and captures in one go).
+    const sinceResize = performance.now() - this.viewportChangedAt;
+    if (sinceResize < VIEWPORT_SETTLE_MS) {
+      await new Promise((r) => setTimeout(r, VIEWPORT_SETTLE_MS - sinceResize));
+      await nextPaint();
+    }
     const win = this.element.ownerDocument.defaultView;
     const label = win && win !== window ? this.host.services.auxWindows.labelOf(win) : null;
     return captureRect(
@@ -984,6 +995,7 @@ export class BrowserView implements DockView {
 
   setViewport(viewport: Viewport): void {
     this.options.viewport = viewport;
+    this.viewportChangedAt = performance.now();
     if (viewport.width !== null) this.deviceBar.hidden = false;
     this.renderDeviceBar();
     this.fitViewport();

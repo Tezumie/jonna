@@ -5592,3 +5592,12 @@ Use Claude Code as the chat's agent, with a folder open.
 2. When the first step arrives, the chevron appears without the line moving; click it for
    the steps.
 3. The same on a subagent's transcript page in Background tasks.
+
+## A long name in the picture viewer; a screenshot after a size change (D569)
+
+1. Have an external agent take a screenshot saved under a long path, then click its
+   thumbnail with the chat narrow. The name is one line ending in an ellipsis, the buttons
+   stay to its right, and hovering the name shows all of it.
+2. With several pictures, "2 of 5" stays visible however long the name is.
+3. Ask an agent to set a browser tab to a phone size and take a screenshot at once: the
+   picture shows the phone layout, not the one before.

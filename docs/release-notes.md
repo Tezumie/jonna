@@ -36,6 +36,10 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - Pictures an external agent looked at (a screenshot it took) are small thumbnails on the
   work line; click one for the whole picture.
 - Fixed: opening a work line before its first step drew an empty box.
+- Fixed: a long name in the picture viewer wrapped over the picture; it now shortens on one
+  line, with the whole name on hover.
+- Fixed: a screenshot of a browser tab taken right after its device size changed could show
+  the page from before the change.
 
 ## 0.1.41
 

@@ -185,7 +185,9 @@ export function openViewer(items: readonly ViewerItem[], index: number): void {
   const textBody = h("pre", { class: "agent-viewer-text-body" });
   const textHead = h("div", { class: "agent-viewer-text-head" });
   const text = h("div", { class: "agent-viewer-text" }, textHead, textBody);
-  const count = h("span", { class: "agent-viewer-count" });
+  const countName = h("span", { class: "agent-viewer-count-name" });
+  const countPosition = h("span", { class: "agent-viewer-count-position" });
+  const count = h("span", { class: "agent-viewer-count" }, countName, countPosition);
   const nav = (glyph: "arrow-left" | "arrow-right", label: string, step: number) => {
     const b = h(
       "button",
@@ -277,9 +279,15 @@ export function openViewer(items: readonly ViewerItem[], index: number): void {
       textBody.textContent = shot.text;
       textBody.scrollTop = 0;
     }
-    count.textContent = [shot?.caption, shots.length > 1 ? `${at + 1} of ${shots.length}` : ""]
-      .filter(Boolean)
-      .join(" · ");
+    // Two parts, so a long name (a path) shortens on one line and "2 of 5" stays readable; the
+    // whole name is in the tooltip.
+    const caption = shot?.caption ?? "";
+    const position = shots.length > 1 ? `${at + 1} of ${shots.length}` : "";
+    countName.textContent = caption;
+    countPosition.textContent = caption && position ? ` · ${position}` : position;
+    count.hidden = !caption && !position;
+    if (caption) setTooltip(count, caption, undefined, { ariaLabel: false });
+    else delete count.dataset.tooltip;
     prev.toggleAttribute("disabled", at === 0);
     next.toggleAttribute("disabled", at === shots.length - 1);
   };

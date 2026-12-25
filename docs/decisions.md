@@ -161,6 +161,7 @@ unless noted.
 | · Pictures an external agent looks at are thumbnails on the work line | D566 |
 | · A work line with nothing to open has no chevron and draws no card | D567 |
 | · The external agent's backend is split by what it does | D568 |
+| · The picture viewer's name stays on one line; a capture waits after a size change | D569 |
 
 ## Seeded from PLAN §19
 
@@ -20131,3 +20132,23 @@ state and is read with the rest of `onUpdate`. `acp.ts` is 1156 lines.
 **Checked.** A script compared every moved block with the original (the same apart from
 dropped `private` words and one assignment that goes through the host); tsc, biome, the unit
 tests, and the external-agent scripts in the app.
+
+## D569 — The picture viewer's name stays on one line; a capture waits after a size change
+
+**Seen.** A picture opened from an external agent's work line is named after its step, which
+can be a whole path. In the viewer beside the chat the name wrapped onto a second line, under
+the buttons and over the picture. And an agent that changed a browser tab's device size and
+took a screenshot in the same breath got the picture from before the change.
+
+**Decided.** The viewer's label is two parts: the name, which shortens with an ellipsis on
+one line, and the position ("2 of 5"), which always shows. The whole name is the label's
+tooltip. With neither, the label is hidden instead of drawing an empty chip. In the browser
+tab, `capture()` waits until 300 ms after the last device size change, then one more paint,
+before it reads the frame; a capture with no recent change waits no longer than before.
+
+**Not found.** The same agent reported that captures stopped changing at an emulated desktop
+width (a 1440 px frame scaled down into a narrow tab). That was not reproduced here; the wait
+may be all of it, or WebView2's capture of a heavily scaled frame may need a look.
+
+**Checked.** tsc, biome; the viewer scripts (`agent-images-m7-110`, `agent-m6-55`) read the
+label's text, which is the same as before.
