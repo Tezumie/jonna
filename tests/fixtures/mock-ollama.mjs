@@ -53,6 +53,15 @@ function reply(messages) {
         ? "Invoice totals off by a cent"
         : "Named by mock.",
     };
+  // ---- D563 (agent-suggest-next-d563): the request for the user's likely next message after a
+  // turn. Quoted, as models answer; NONE when the user's last message says nothing follows.
+  if (String(messages[0]?.content).startsWith("You predict what the user of a coding assistant"))
+    return {
+      text: String(messages[1]?.content).includes("d563 nothing next")
+        ? "NONE"
+        : '"Say hello again d563"',
+    };
+  // ---- end of D563
   // git.generateCommitMessage: a reasoning model's habit of thinking inline first.
   if (String(messages[0]?.content).startsWith("You write git commit messages"))
     return {
@@ -252,6 +261,38 @@ function d474Scripted(messages, user, last) {
   return {
     text: `Chat folder: ran=${result("run_command").includes("d474-hello") ? "yes" : "no"}/listed=${result("list_dir").includes("notes") ? "yes" : "no"}/shot=${saved ? "saved" : "none"}`,
   };
+}
+
+/**
+ * browser-chat-folder.jsonc: the IDE's own agent in a chat with no folder open writes a small
+ * page and its script into the chat's own folder (the page is then previewed from there). null:
+ * not this.
+ */
+function chatPreviewScripted(messages, user, last) {
+  if (!user.includes("chat preview page")) return null;
+  const writes = messages.filter((m) => m.role === "tool" && m.tool_name === "write_file").length;
+  if (last.role !== "tool" || writes === 0)
+    return {
+      tool: {
+        name: "write_file",
+        arguments: {
+          path: "game/index.html",
+          content:
+            '<!doctype html><title>Chat game</title><h1 id="state">loading</h1><script src="./game.js"></script>\n',
+        },
+      },
+    };
+  if (writes === 1)
+    return {
+      tool: {
+        name: "write_file",
+        arguments: {
+          path: "game/game.js",
+          content: 'document.getElementById("state").textContent = "chat-game-ready";\n',
+        },
+      },
+    };
+  return { text: `Chat preview: wrote=${writes}` };
 }
 
 /**
@@ -1439,6 +1480,25 @@ function pkgGScripted(messages, user, last) {
       };
     return { text: "PkgG started both." };
   }
+  // ---- D559 (agent-terminal-tasks-d559): a command the agent starts in a terminal tab, which
+  // keeps printing there until it is interrupted ----
+  if (user.includes("d559 terminal task")) {
+    if (results.length === 0)
+      return {
+        tool: {
+          name: "call_command",
+          arguments: {
+            id: "terminal.start",
+            input: {
+              command:
+                "node -e \"console.log('d559-tick');setInterval(()=>console.log('d559-tick'),1000)\"",
+              waitMs: 3000,
+            },
+          },
+        },
+      };
+    return { text: "D559 started." };
+  }
   // ---- m7-71: finished tasks ----
   // D510: code blocks to color.
   if (user.includes("code colors d510"))
@@ -2319,6 +2379,8 @@ function scripted(messages) {
   const system = messages[0]?.role === "system" ? messages[0].content : "";
   const chatFolder = d474Scripted(messages, user, last);
   if (chatFolder) return chatFolder;
+  const chatPreview = chatPreviewScripted(messages, user, last);
+  if (chatPreview) return chatPreview;
   const skills221 = skills221Scripted(user, last);
   if (skills221) return skills221;
   const agentA = agentAScripted(user, last);

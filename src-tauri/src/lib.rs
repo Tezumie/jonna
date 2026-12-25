@@ -670,6 +670,7 @@ macro_rules! all_commands {
                 ipc::acp_agents::acp_agent_cancel,
                 ipc::acp_agents::acp_agent_remove,
                 ipc::acp_agents::acp_agents_on_disk,
+                ipc::acp_agents::acp_task_output_read,
                 ipc::fs::fs_write,
                 ipc::fs::encoding_encode,
                 ipc::fs::encoding_guess,

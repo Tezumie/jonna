@@ -162,6 +162,7 @@
     "allow-acp-agent-cancel",
     "allow-acp-agent-remove",
     "allow-acp-agents-on-disk",
+    "allow-acp-task-output-read",
     "allow-fs-start-drag",
     "allow-fs-write",
     "allow-encoding-encode",

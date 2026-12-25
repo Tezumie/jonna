@@ -114,7 +114,12 @@ function cutFrom(session: AgentSession, at: number): Item[] {
   if (cutTurn !== undefined)
     for (const [name, turn] of session.toldSkills)
       if (turn >= cutTurn) session.toldSkills.delete(name);
+  // An agent that can forget from a message on is rewound, not started over (D562): only when
+  // the cut starts at one of the user's messages it has a place for.
+  const first = removed[0];
+  session.externalRewind = first?.type === "user" ? (session.acpCursors[first.id] ?? null) : null;
   session.externalStale = true;
+  session.suggestion.value = null;
   session.bump();
   return removed;
 }

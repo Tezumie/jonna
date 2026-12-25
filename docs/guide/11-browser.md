@@ -49,6 +49,12 @@ app sets are kept, so you stay signed in.
 To start a server, run your project's `dev` script in a [terminal](10-terminal.md) or as a
 [task](12-tasks.md); the IDE notices its address.
 
+The page keeps running when the layout around it changes: opening Settings or another tab,
+splitting, resizing, or moving the browser's tab to another group doesn't load it again, so
+what you typed into it and where you were stay (on Windows; elsewhere it depends on the
+system's web view). It still loads again when its own group leaves the screen: its region
+is hidden, or another group is maximized.
+
 ## Preview an HTML file (Go live)
 
 For a static site you don't need a server:
@@ -68,6 +74,11 @@ In a workspace with several folders, each folder's files are served by their own
 The preview's address works in any browser too (**Open in system browser**, in the address bar).
 A page opened there reloads by itself when you save a file of the folder (or, with live reload
 while typing, as you type), as Live Server's pages do.
+
+**With no folder open**, an HTML file in a chat's own folder previews the same way: when the
+agent makes a page there and shows it, the tab serves that folder (the page's scripts and
+links load), shows the address relative to it (`game/index.html`), and reloads when the agent
+changes a file. Files elsewhere on the disk aren't previewed until their folder is open.
 
 **Go Live** leaves the status bar while an extension with its own Go Live is installed and enabled
 (Live Server, Live Preview, Five Server), so there's only one. `browser.goLive.statusBar` hides it
@@ -217,6 +228,11 @@ downloads**, for the downloads list: open a file, show it in its folder, or canc
 
 The agent can look at the page, read its console and network requests, and click through it, and
 it asks first. See [The agent](05-agent.md).
+
+Asked to show, run or test a page, the IDE's own agent and external agents (Claude Code and
+others) open it in this browser tab, where you see it beside the chat. They use
+[your own Chrome, Edge or Brave](#your-own-chrome-edge-or-brave) only when you ask, when you
+already have one connected, or when the page needs your own sign-in.
 
 ## Settings
 

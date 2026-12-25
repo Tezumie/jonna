@@ -1,7 +1,8 @@
 // The Background tasks view (D326, D327; after Claude Code's app): one list over everything a
 // chat has working on its own — its subagents (delegate, explore, forks, skills run in a
 // subagent, the automatic review; subagentRuns.ts), its helpers in worktrees (D231), its
-// background commands and monitors (D201, D322, D328) and its watched pull request (D323).
+// background commands and monitors (D201, D322, D328), its watched pull request (D323) and the
+// terminal tabs its agent works in (D559, core/agent/terminalTasks.ts).
 // Running and finished, a stop button on each running one; a subagent opens as a transcript.
 // agent.showBackgroundTasks opens it beside the chat; the chip under the conversation
 // (view/backgroundChip.ts) opens it too. State: ide://agent/background.
@@ -16,6 +17,7 @@ import {
   type TaskStatus,
 } from "../../core/agent/backgroundTasks";
 import type { HelperState } from "../../core/agent/isolatedHelpers";
+import { agentTerminals } from "../../core/agent/terminalTasks";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { type ReadonlySignal, signal } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
@@ -36,6 +38,10 @@ const cleared = signal<ReadonlyMap<string, number>>(new Map());
 const dismissed = signal<ReadonlySet<string>>(new Set());
 /** When this window first saw a chat's pull request watch (it doesn't record its start). */
 const prSeen = new Map<string, { number: number; at: number }>();
+
+/** Stop on a terminal tab's row (D559): how often the interrupt is typed, and the wait between. */
+const INTERRUPT_TRIES = 3;
+const INTERRUPT_WAIT_MS = 1500;
 
 const helperStatus = (state: HelperState): TaskStatus =>
   state === "done"
@@ -138,6 +144,8 @@ function tasksOf(
       autoMerge: !!pr.autoMerge,
     });
   } else prSeen.delete(session);
+  // Terminal tabs the chat's agent opened or ran a command in (D559).
+  out.push(...agentTerminals.tasks(session));
   const gone = dismissed.value;
   return out.filter(
     (t) => t.status === "running" || ((t.endedAt ?? t.startedAt) > clearedAt && !gone.has(t.id)),
@@ -183,7 +191,7 @@ export function registerBackgroundTasks(
     id: "agent.showBackgroundTasks",
     title: "Show background tasks",
     description:
-      "Opens a chat's Background tasks view (D326) beside it: its subagents, worktree helpers, background commands and monitors, and its watched pull request, running and finished, each with Stop. `task` opens a subagent's (or helper's) transcript in it.",
+      "Opens a chat's Background tasks view (D326) beside it: its subagents, worktree helpers, background commands and monitors, its watched pull request and the terminal tabs its agent works in, running and finished, each with Stop. `task` opens a subagent's (or helper's) transcript in it.",
     input: s.object({
       session: sessionInput,
       task: s.string().describe("A subagent run or helper id to open").optional(),
@@ -211,7 +219,7 @@ export function registerBackgroundTasks(
     id: "agent.stopBackgroundTask",
     title: "Stop a background task",
     description:
-      "Stops one of a chat's background tasks by its id (D326): a subagent run, a worktree helper, a background command or monitor (bg3), or the pull request watch (pr12). `stopped: false` for one that isn't running or that only its own agent can stop (an external agent's command it didn't report as stoppable): put that one away with agent.dismissBackgroundTask.",
+      "Stops one of a chat's background tasks by its id (D326): a subagent run, a worktree helper, a background command or monitor (bg3), or the pull request watch (pr12). For a terminal tab (term5, D559) it types the interrupt (Ctrl+C) into the terminal when a command is known to run there, again if the command goes on (up to three times, 1.5 s apart): the tab stays open, the row ends when the shell says the command did, and `stopped` says whether it had by then (terminal.kill { id } ends a terminal for good). `stopped: false` for one that isn't running or that only its own agent can stop (an external agent's command it didn't report as stoppable): put that one away with agent.dismissBackgroundTask.",
     input: s.object({ session: sessionInput, id: s.string() }),
     effects: ["exec"],
     run: async ({ session, id }) => {
@@ -223,6 +231,37 @@ export function registerBackgroundTasks(
         );
       if (task.status !== "running") return { id, stopped: false };
       switch (task.kind) {
+        case "terminal": {
+          // The interrupt a person would press, not a kill: the tab is the user's too.
+          if (!task.canStop || task.terminal === undefined) return { id, stopped: false };
+          const terminal = task.terminal;
+          // This run of the command only: one the user starts meanwhile is not interrupted.
+          const running = () =>
+            source
+              .tasks(chat)
+              .some((t) => t.id === id && t.status === "running" && t.startedAt === task.startedAt);
+          // As a person does when the first Ctrl+C does nothing: again. Git Bash on Windows
+          // loses the first key typed at a Windows program it runs (seen with node, D559).
+          for (let sent = 0; sent < INTERRUPT_TRIES && running(); sent++) {
+            agentTerminals.interrupted(terminal);
+            await dispatcher.execute("terminal.sendText", {
+              id: terminal,
+              text: "\u0003",
+              addNewLine: false,
+            });
+            const until = Date.now() + INTERRUPT_WAIT_MS;
+            while (running() && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+          }
+          const stopped = !running();
+          return {
+            id,
+            stopped,
+            interrupted: true,
+            ...(!stopped && {
+              note: `The interrupt was typed but the command still runs. terminal.kill { id: ${terminal} } ends the terminal.`,
+            }),
+          };
+        }
         case "subagent":
           subagentRuns.get(id)?.stop();
           return { id, stopped: true };
@@ -242,7 +281,7 @@ export function registerBackgroundTasks(
     id: "agent.stopBackgroundTasks",
     title: "Stop all background tasks",
     description:
-      "Stops every running background task of a chat that the IDE can stop (D527): subagents, worktree helpers, background commands and monitors. A watched pull request stays watched, and a task only its own agent runs (`canStop: false`) is left: `left` counts those. Finished ones stay listed (agent.clearBackgroundTasks clears them).",
+      "Stops every running background task of a chat that the IDE can stop (D527): subagents, worktree helpers, background commands and monitors. A watched pull request stays watched, a terminal tab keeps running what runs there (D559), and a task only its own agent runs (`canStop: false`) is left: `left` counts those. Finished ones stay listed (agent.clearBackgroundTasks clears them).",
     input: s.object({ session: sessionInput }),
     effects: ["exec"],
     run: async ({ session }) => {
@@ -255,7 +294,9 @@ export function registerBackgroundTasks(
           .catch(() => null)) as { stopped?: boolean } | null;
         if (r?.stopped) stopped++;
       }
-      const left = source.tasks(chat).filter((t) => t.status === "running" && t.kind !== "pr");
+      const left = source
+        .tasks(chat)
+        .filter((t) => t.status === "running" && t.kind !== "pr" && t.kind !== "terminal");
       return { session: chat, stopped, left: left.length };
     },
   });
@@ -264,7 +305,7 @@ export function registerBackgroundTasks(
     id: "agent.dismissBackgroundTask",
     title: "Dismiss a background task",
     description:
-      "Puts one of a chat's background tasks away by its id (D526; ide://agent/background lists them). A finished one leaves the list. A running one that the IDE doesn't run itself (an external agent's own command or subagent, `canStop: false`, whose end may never have been reported) is marked ended and leaves the list: the list forgets it, the agent's process is not touched. A running one the IDE can stop is refused: stop it with agent.stopBackgroundTask first.",
+      "Puts one of a chat's background tasks away by its id (D526; ide://agent/background lists them). A finished one leaves the list. A running one that the IDE doesn't run itself (an external agent's own command or subagent, `canStop: false`, whose end may never have been reported) is marked ended and leaves the list: the list forgets it, the agent's process is not touched. A running one the IDE can stop is refused: stop it with agent.stopBackgroundTask first. A terminal tab's row (D559) can be dismissed at any time: the list forgets the tab until the agent uses it again; the tab and what runs in it are not touched.",
     input: s.object({ session: sessionInput, id: s.string() }),
     effects: ["write"],
     run: ({ session, id }) => {
@@ -275,6 +316,11 @@ export function registerBackgroundTasks(
           `No background task "${id}" in this chat (ide://agent/background lists them).`,
         );
       let ended = false;
+      if (task.kind === "terminal") {
+        const terminal = Number(id.replace(/^term/, ""));
+        agentTerminals.forget(chat, terminal);
+        return { id, ended: false, dismissed: true };
+      }
       if (task.status === "running") {
         if (task.canStop || task.kind === "helper" || task.kind === "pr")
           throw new Error(
@@ -304,6 +350,7 @@ export function registerBackgroundTasks(
       next.set(chat, Date.now());
       cleared.value = next;
       subagentRuns.clearFinished(chat);
+      agentTerminals.clearFinished(chat);
       return { session: chat, cleared: finished };
     },
   });
@@ -311,7 +358,7 @@ export function registerBackgroundTasks(
   sub.add(
     state.register("ide://agent/background", {
       description:
-        "A chat's background tasks (`?session=<id>`, default the active chat; D326): what its Background tasks view lists. Running and finished (newest first), each with kind (subagent, helper, command, monitor, pr), id, title, detail, status (running, done, failed, stopped), canStop false for a running one only its agent can stop, start and end, a subagent's tool calls (steps, failed), serving for a command that's up at an address (a server, D367), blockedHosts the command sandbox refused a command or monitor (D372); the chip's two lines. Stop one with agent.stopBackgroundTask, put one away with agent.dismissBackgroundTask (also a running one only its agent runs, should its end never be reported), clear finished with agent.clearBackgroundTasks, open the view with agent.showBackgroundTasks.",
+        "A chat's background tasks (`?session=<id>`, default the active chat; D326): what its Background tasks view lists. Running and finished (newest first), each with kind (subagent, helper, command, monitor, pr, terminal), id, title, detail, status (running, done, failed, stopped), canStop false for a running one only its agent can stop, start and end, a subagent's tool calls (steps, failed), serving for a command that's up at an address (a server, D367), blockedHosts the command sandbox refused a command or monitor (D372), terminal for a terminal tab the chat's agent opened or ran a command in (D559: the terminal's id while its tab is open, for terminal.focus and terminal.readOutput; title is the line that runs or last ran there; it never keeps the chat working and Stop all leaves it); the chip's two lines. Stop one with agent.stopBackgroundTask, put one away with agent.dismissBackgroundTask (also a running one only its agent runs, should its end never be reported), clear finished with agent.clearBackgroundTasks, open the view with agent.showBackgroundTasks.",
       get: ({ params }) => {
         const chat = sessions.find(params.session);
         if (!chat) return null;
@@ -329,6 +376,7 @@ export function registerBackgroundTasks(
           ...(t.chat && { chat: t.chat }),
           ...(t.serving && { serving: true }),
           ...(t.blockedHosts && { blockedHosts: t.blockedHosts }),
+          ...(t.terminal !== undefined && { terminal: t.terminal }),
           // Running without a Stop: an external agent's own (D498, D524).
           ...(t.status === "running" && !t.canStop && { canStop: false }),
         });

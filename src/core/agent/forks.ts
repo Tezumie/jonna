@@ -80,6 +80,7 @@ export function forkedChat(
     applied: _applied,
     rejected: _rejected,
     acpResume: _acpResume,
+    acpCursors: _acpCursors,
     externalSeen: _externalSeen,
     pullRequest: _pullRequest,
     // What the original spent, and its leave to go past the budget, are the original's.
@@ -100,6 +101,7 @@ export function forkedChat(
     // and not one of a channel's conversations (deleting the channel would delete it).
     parent: _parent,
     room: _room,
+    agentSession: _agentSession,
     ...meta
   } = before;
   const out: Record<string, unknown> = {

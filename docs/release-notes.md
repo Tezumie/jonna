@@ -3,6 +3,40 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- **What you typed and didn't send is still there after a restart**: each chat's message box
+  gets its text back, and a new chat's text goes to the next new chat. Text only, not
+  attachments.
+- **Terminals the agent works in** are listed in Background tasks: a dev server or a watcher
+  it started in a terminal tab has a row with Show terminal, Copy output and Stop (which
+  presses Ctrl+C and leaves the tab open). They don't count as work in progress: Stop all
+  leaves them running.
+- **External agents (Claude Code and others) work more like the IDE's own agent**: their
+  notices are a line in the chat, their own summarizing shows as the "Summarized…" row with
+  the summary inside, and a subagent's checklist and its own words show in its run in
+  Background tasks.
+- **Edit, retry and fork without starting the agent over**: editing or restoring an earlier
+  message rewinds the agent's own session, so it keeps everything before that message, and
+  a fork's agent remembers the conversation itself. Where an agent can't, it gets a recap as
+  before.
+- **Agent sessions…** in the command palette lists the sessions an external agent saved for
+  the open folder, those started in its own terminal app too: open one as a chat and carry
+  on, rename it, or archive it.
+- **Suggest the next prompt** (Settings → Agent → Conversation, off by default): after a
+  turn the message box shows what you might ask next; Tab takes it. Works with Claude Code
+  and with the IDE's own agent, at one more short model request a turn.
+- An external agent's background command shows its output while it runs.
+- Agents show a page in the IDE's own browser tab by default, and use Chrome only when you
+  ask or the page needs your sign-in.
+- A page in the browser tab keeps running when the layout around it changes (opening
+  Settings no longer reloads it).
+- With no folder open, an HTML file the agent made in the chat's own folder previews in the
+  browser tab.
+- Pictures an external agent looked at (a screenshot it took) are small thumbnails on the
+  work line; click one for the whole picture.
+- Fixed: opening a work line before its first step drew an empty box.
+
 ## 0.1.41
 
 - **Chats the agent starts**: ask for a separate chat on a task and the agent starts one, with

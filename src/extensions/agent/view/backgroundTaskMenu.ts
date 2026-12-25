@@ -23,7 +23,9 @@ export function backgroundTaskMenu(
       action !== "chat" &&
       action !== "toChat" &&
       action !== "output" &&
-      action !== "copy";
+      action !== "copy" &&
+      action !== "terminal" &&
+      action !== "copyOutput";
     const separatorBefore = changes && !grouped && items.length > 0;
     if (changes) grouped = true;
     const base = separatorBefore ? { separatorBefore } : {};
@@ -73,6 +75,23 @@ export function backgroundTaskMenu(
             void clipboardIpc
               .writeText(task.kind === "monitor" ? (task.detail ?? task.title) : task.title)
               .catch(() => {}),
+        });
+        break;
+      // A terminal tab (D559): the tab itself, and what it shows.
+      case "terminal":
+        items.push({
+          ...base,
+          label: "Show terminal",
+          icon: "square-terminal",
+          run: () => run("terminal.focus", { id: task.terminal }),
+        });
+        break;
+      case "copyOutput":
+        items.push({
+          ...base,
+          label: "Copy output",
+          icon: "copy",
+          run: () => run("terminal.copyOutput", { id: task.terminal }),
         });
         break;
       case "stop":

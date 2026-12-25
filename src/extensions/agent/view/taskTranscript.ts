@@ -22,7 +22,7 @@ import type { SessionManager } from "../sessions";
 import { subagentRuns } from "../subagentRuns";
 import { type ItemHost, renderItem, toolLabel } from "./items";
 import { renderRow } from "./steps";
-import { layoutTurns, workActivity, workRows, workSummary } from "./turns";
+import { layoutTurns, workActivity, workHasRows, workRows, workSummary } from "./turns";
 
 /** A brief longer than this folds behind "Show more". */
 const BRIEF_FOLD_CHARS = 280;
@@ -225,6 +225,9 @@ export class TaskTranscript implements Disposable {
           ? (workActivity(seg.entries, (t) => toolLabel(t, host.relative)) ?? null)
           : null;
       const rows = open ? workRows(seg.entries) : [];
+      // Nothing to open yet (it has only started thinking): no chevron and no empty card, as in
+      // the chat; the line opens once it has a row.
+      const empty = !workHasRows(seg.entries);
       out.push(
         h(
           "div",
@@ -238,11 +241,11 @@ export class TaskTranscript implements Disposable {
             h(
               "button",
               {
-                class: "agent-work-header",
+                class: { "agent-work-header": true, "is-empty": empty },
                 type: "button",
-                "aria-expanded": String(open),
-                "data-action": "work",
-                "data-id": seg.id,
+                ...(empty
+                  ? { "aria-disabled": "true" }
+                  : { "aria-expanded": String(open), "data-action": "work", "data-id": seg.id }),
               },
               h(
                 "span",
@@ -256,7 +259,7 @@ export class TaskTranscript implements Disposable {
               ),
             ),
           ),
-          open
+          open && rows.length
             ? h(
                 "div",
                 { class: "agent-work-body" },

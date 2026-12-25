@@ -2,11 +2,12 @@
 // run a command and wait for its result, list command records; plus the per-terminal state
 // path `ide://terminals/<id>/commands`.
 
+import type { Caller } from "../../core/dispatcher/types";
 import { type CommandRecord, ptyIpc } from "../../core/ipc/process";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { s } from "../../core/schema/index";
 import type { WorkbenchServices } from "../../workbench/services";
-import type { TerminalService } from "./service";
+import type { TerminalInstance, TerminalService } from "./service";
 import { TERMINAL_COLORS, TERMINAL_ICONS, type TerminalPane, type TerminalView } from "./view";
 
 /** Output returned to callers of terminal.runCommand (the full record stays in state). */
@@ -22,6 +23,8 @@ export interface TerminalCommandHost {
   target(id: number | undefined, create: boolean): Promise<TerminalPane>;
   /** Commands run in terminals, oldest first, without repeats (Run recent command). */
   history(): readonly string[];
+  /** A chat's agent is about to run `command` in this terminal (D559, agentTabs.ts). */
+  noteAgent(caller: Caller, t: TerminalInstance, command?: string): void;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -126,6 +129,36 @@ export function registerTerminalCommands(
         const t = view.instance;
         if (!t) throw new Error("That terminal has no process yet.");
         return { id: t.id, title: t.title.peek(), ...t.renderer.readText(lines ?? 200) };
+      },
+    }),
+  );
+
+  // The same text to the clipboard, for a person (the Background tasks view's "Copy output" on a
+  // terminal's row, D559). copyLastOutput needs a finished command; a server never finishes.
+  sub.add(
+    dispatcher.register({
+      id: "terminal.copyOutput",
+      title: "Copy terminal output",
+      category: "Terminal",
+      description:
+        "Copies the text a terminal shows now to the clipboard: the last lines of its scrollback and screen (default 200, at most 2000), plain text. Works for any program, running or not. Default: the most recent terminal. To read the text instead, use terminal.readOutput.",
+      input: s.object({
+        id: idInput,
+        lines: s
+          .integer({ min: 1, max: 2000 })
+          .describe("How many lines, from the end (default 200)")
+          .optional(),
+      }),
+      effects: [],
+      agent: "hidden",
+      run: async ({ id, lines }) => {
+        const view = await host.target(id, false);
+        const t = view.instance;
+        if (!t) throw new Error("That terminal has no process yet.");
+        const { clipboardIpc } = await import("../../core/ipc/system");
+        const read = t.renderer.readText(lines ?? 200);
+        await clipboardIpc.writeText(read.text);
+        return { id: t.id, lines: read.lines };
       },
     }),
   );
@@ -419,7 +452,7 @@ export function registerTerminalCommands(
       }),
       effects: ["exec"],
       agent: "core",
-      run: async ({ command, id, timeoutMs }) => {
+      run: async ({ command, id, timeoutMs }, ctx) => {
         const view = await host.target(id, true);
         const t = await view.ready;
         // A new terminal: typed only once its shell's first prompt is up (D254). Before it, the
@@ -430,6 +463,7 @@ export function registerTerminalCommands(
           await sleep(100);
         const before = await ptyIpc.commands(t.id, 1);
         const lastId = before.commands.at(-1)?.id ?? before.running?.id ?? 0;
+        host.noteAgent(ctx.caller, t, command);
         await t.typeCommand(command);
         const deadline = Date.now() + Math.min(timeoutMs ?? 30000, MAX_WAIT_MS);
         for (let attempt = 0; Date.now() < deadline; attempt++) {

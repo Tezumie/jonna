@@ -204,7 +204,7 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
 - **No folder open** (D121): `agent.send` shows a folder card (name from
   `core/agent/projectFolder.ts`, parent from the message / `agent.projectsFolder` / `~/Projects`);
   `agent.startInFolder` creates or opens the folder and sends the message there.
-- **Chats sidebar** (`chatsView.ts`, `chatGroups.ts`, D121): the `agent.chats` sidebar view —
+- **Chats sidebar** (`chatsView.ts`, D121): the `agent.chats` sidebar view —
   search on top, then a vertical nav without backgrounds (New chat, Usage, Configure agents,
   Agent settings; More: Manage providers, MCP servers, Agent memory, Tidy up memory; D204), chats:
   pinned, "This project" (the open folder's, newest first, D227), then the rest by day, delete; `agent.showChats`, `agent.openSession`,
@@ -548,7 +548,7 @@ Agent ergonomics (D191):
   15 s (D401).
 
 ## External agents' models, MCP, worktrees, reviews (D193)
-- `acp.ts`: an external agent's model and reasoning level come from ACP's session config
+- `acpSettings.ts` (in `acp.ts` until D568): an external agent's model and reasoning level come from ACP's session config
   options (or the older `models` list); `session.agentSettings` holds them, the model picker lists
   them (`view/modelPicker.ts`, the reasoning level is the composer's effort pill), `agent.setAgentModel` sets one, `agent.externalAgentChoices` remembers it. While the agent takes a
   choice (it may start first), `session.agentSettingPending` holds it and the pill shows it with a
@@ -703,7 +703,8 @@ Usage stays a tab of its own.
   again and waits for the chat modes (`modesSettled`): `agent.inviteAgent` runs it for an
   agent's call, and the window coming to the front reloads too (nothing watches the folders).
 - Unsent text (D544): `core/agent/unsentText.ts` keeps each chat's box text by chat id (and
-  a left new chat's for the next new chat); the composer restores, records and clears it.
+  a left new chat's for the next new chat); the composer restores, records and clears it
+  (`keepUnsent()`). D558: `unsentTextStore.ts` keeps it for the next start (below).
 - `agentRuns.ts` (D537): `agent.askAgent {agent, task, title?, background?, session?}` and the
   `ask_agent` tool: one of the user's agents does a task in a chat of its own, on its own model,
   and its last message is the result (`runAgentTask`); the run is in the asking chat's
@@ -1089,7 +1090,7 @@ Claude Code's `run_in_background` / BashOutput / KillShell.
   Downloads folder — even with full access; "Allow" counts for that chat until the folder
   closes. find_files, search and list_dir leave out a Downloads folder the chat wasn't allowed
   into. Writes to other agents' config and startup files (`.codex/`, `.claude/settings.json`,
-  MCP lists, `.bashrc`…) ask every time. External agents (`acp.ts`) ask before starting in a
+  MCP lists, `.bashrc`…) ask every time. External agents (`acp.ts`, `acpRequests.ts`) ask before starting in a
   risky folder, for fs/terminal requests into Downloads, and their permission requests on those
   files lose "Always". The folder's own rules, skills, subagents and MCP servers aren't loaded in
   restricted mode or a risky folder (`projectInstructionsBlocked`; `ide://agent/rules`
@@ -1133,7 +1134,7 @@ chat's files" under "No folder".
 
 - No folder open: `acp.ts` starts the agent in the chat's private folder (`scratchIpc.dir`, Rust
   `agent/scratch.rs`); its fs requests go through `scratchIpc.read` / `write` and anything outside
-  that folder is refused (`confine`, also with a folder: only files inside it). Opening a folder
+  that folder is refused (`confine` in `acpRequests.ts`, also with a folder: only files inside it). Opening a folder
   restarts it there (`startedFor`). `acpOneShot.ts` uses a shared one-off folder the same way.
 - Usage: each turn is one record (`recordAgentUsage`, `core/agent/usageLog.ts` `makeAgentRecord`,
   provider `acp:<agent>`, model `acp:<agent>/<its model>`): the tokens from the prompt answer's
@@ -1154,13 +1155,16 @@ chat's files" under "No folder".
   tasks. An agent that reports its tasks itself (D525: Claude Code's adapter, asked through
   `ASYNC_TASKS_META`) says when each starts and ends, and stops one on Stop
   (`client.stopAsyncTask`). Without reports a row has no Stop, shows what the agent read of it
-  and ends when the agent says so, goes on by itself, or stops.
+  and ends when the agent says so, goes on by itself, or stops. D561: where the agent names
+  the file the command's output goes to, the row shows that file while the command runs
+  (below).
 - A task's menu and `agent.dismissBackgroundTask` (D526, `view/backgroundTaskMenu.ts`,
   `taskActions` in core): Stop, Mark as ended (a running one only its agent runs), Dismiss.
 - Subagents (`acpSubagents.ts`, D498): a step that launches one (`core/acp/subagents.ts`
   `subagentLaunch`) starts a run in `subagentRuns`; updates marked with that step
-  (`parentCallOf`, `childSteps` in `acp.ts`) go to the run, not the chat; a subagent's plan is
-  dropped. No Stop of its own (`stoppable: false`). Delete the file and its calls to take it out.
+  (`parentCallOf`, `childSteps` in `acp.ts`) go to the run, not the chat; a subagent's
+  checklist is a "Plan" step in its run (`plan`, D562). No Stop of its own
+  (`stoppable: false`). Delete the file and its calls to take it out.
 - Reviews (`acpReviews.ts`): Codex's Guardian review steps become `item.review` on the step they
   reviewed (`targetItemId`), or a compact `acp:review` row until it appears; rows show tags
   (`toolTags`: the shell, the review line) and readable tooltips (`toolTooltip`).
@@ -1172,7 +1176,7 @@ With them on, each message carries the IDE state (`ideState`: editor, problems, 
 
 **D223 (MCP and external agents):**
 - Agents without `mcpCapabilities.http` get the same server as a stdio one: the IDE's own executable with `--mcp-stdio-proxy <url>` and the token in `IDE_MCP_PROXY_TOKEN` (`ideMcpServer` in `core/mcp/agentAccess.ts`, Rust `mcp/stdio_proxy.rs`); `ide://agent/ideTools` says `http` or `stdio` per chat.
-- `acpChanges.ts`: a finished step's named files are compared at once and go under review on its card (`liveChanges` in `acp.ts`); the end of the turn compares them again (a later step may undo or change more). Files a step names before it runs are read then (git-ignored ones included); a file the user saves in the IDE during the turn is compared from that save on (`files.didSave`); up to 1000 dirty files / 64 MB are read at the start, 1000 compared, the rest counted in the "Changed files" step.
+- `acpChanges.ts`: a finished step's named files are compared at once and go under review on its card (`TurnChanges.liveChanges`); the end of the turn compares them again (a later step may undo or change more). Files a step names before it runs are read then (git-ignored ones included); a file the user saves in the IDE during the turn is compared from that save on (`files.didSave`); up to 1000 dirty files / 64 MB are read at the start, 1000 compared, the rest counted in the "Changed files" step.
 - Per-model usage: `_meta.quota.model_usage` (`promptModelUsage`, `core/acp/display.ts`) → one usage record per model when there are two or more; the extra ones are `part` (tokens, no request, no cost of their own).
 - The `--help` model probe quotes a program path with spaces (`helpCommandLine`; PowerShell's `& '…'`).
 - `mcp.ts`: password inputs are stored under `mcp.input.<name>::<input>@<identity hash>` (`serverIdentity`: the address without its query, or the program and its arguments without version pins), so another config's server of the same name doesn't get the key; the user's own servers (settings, user mcp.json) still use a key stored under the name alone. `pickString` inputs (VS Code's) and registry `choices` are asked as a pick. A call waiting on a step-up sign-in shows it on its row (`watchStepUp`; `ide://agent/mcp` `signingIn`). A server's stop aborts its sampling requests (the question, the model, the review).
@@ -1227,7 +1231,7 @@ With them on, each message carries the IDE state (`ideState`: editor, problems, 
   link from `github.didCreatePullRequest` (`session.pullRequest`, saved with the chat).
 - `riskyGuard.ts` `readOnlyTarget`: `agent.readOnlyPaths`, refused before any question.
 - `core/acp/modes.ts`: external agents' session modes, set at each turn from the IDE's
-  permission settings (`acp.ts` `syncMode`).
+  permission settings (`acpSettings.ts` `syncMode`).
 
 ## m7.12 (D233): protocol switches, shared helper reports, pure group routing, @docs by meaning
 - **A skill's model of the other tool protocol** takes over mid-turn (`sessionTurn.ts`
@@ -2007,3 +2011,92 @@ backend, the services a turn needs, no `document` or `window`), and
   (`core/agent/limitReset.ts`) offers Continue at that time; the command schedules it.
 - `mediaReach.ts` (D487): told when a folder opens or closes, so the chat's players ask for
   their files again; `NOT_ON_THIS_COMPUTER`.
+
+## Unsent text across restarts, terminal tasks, live output, an agent's sessions, the next prompt (D558–D567)
+
+- **Unsent text across a restart** (D558, `unsentTextStore.ts`, `registerUnsentText` in
+  `core.ts`): the texts of `core/agent/unsentText.ts` are read from the global state
+  (`agentUnsent`) when the agent starts and written back 0.8 s after the last change, on
+  `workspace.onWillClose`, and on `pagehide`. Windows share the record: `mergeUnsent` writes
+  only this window's changes (`persistence.saveGlobalChecked`). A deleted chat's text is
+  forgotten (`unsentText.forget`). State `ide://agent/unsent` (`chats`, `waiting`, `saved`);
+  hidden command `agent.rereadUnsentText` (writes, drops, reads again: what a start does, for
+  tests). Text only. Tests: `core/agent/unsentText.test.ts`,
+  `tests/scripts/agent-draft-restart-d558.jsonc`.
+- **Terminal tabs as background tasks** (D559): `backgroundTasks.ts` adds
+  `agentTerminals.tasks(session)` (`core/agent/terminalTasks.ts`, fed by the terminal
+  extension's `agentTabs.ts`) to a chat's tasks, kind `terminal`, ids `term<n>`.
+  `agent.stopBackgroundTask` types the interrupt into the tab (`terminal.sendText` with
+  Ctrl+C; answers `interrupted: true`) and never closes it; `agent.stopBackgroundTasks` leaves
+  terminals alone; `agent.dismissBackgroundTask` forgets the row at any time;
+  `agent.clearBackgroundTasks` drops closed tabs' rows. The row's menu
+  (`view/backgroundTaskMenu.ts`): Show terminal (`terminal.focus`), Copy output
+  (`terminal.copyOutput`), Stop, Dismiss; a click on the row goes to the tab. The chip
+  (`view/backgroundChip.ts`, `chipLook`) shows a terminal icon and "N running in a terminal";
+  the Chats list's dot (`chatsView.ts` `inBackground`) ignores them. `ide://agent/background`
+  rows carry `terminal`. Test: `tests/scripts/agent-terminal-tasks-d559.jsonc`.
+- **The IDE's browser by default** (D560): `ideToolsNote` (`openFolder.ts`) and the built-in
+  agent's context line (`context.ts`) say that a page to show, run or test opens with
+  `browser.open`, and when a real Chrome, Edge or Brave is right; `browser.open` is a core
+  command (listed to external agents as `browser_open`).
+- **An external agent's command output, live** (D561, `acpBackground.ts`): a command whose
+  output file is known (a report's `outputFilePath`, else `backgroundOutputPath` of the launch
+  step's answer) is followed: `acpAgentsIpc.readTaskOutput` every second while it runs (one
+  timer, at most four reads of 256 KiB each time) and once more at its end. From its first text
+  the file alone is the row's output; its end mark is kept out and, without reports, ends the
+  row. `emptyNote` (`backgroundProcesses.ts`) is the "shows here when the agent reads it"
+  line while no file is known. Tests: `acpBackground.test.ts`,
+  `tests/scripts/acp-live-output-d561.jsonc`.
+- **What an external agent says about its session** (D562, `acpSessionUpdates.ts`
+  `AgentSessionExtras`, every call from `acp.ts` through `this.extras`): a `notice` is a
+  notice item; `compaction_update` / `compaction_summary_chunk` are a `summary` item (`pending`
+  while it runs: "Summarizing the conversation…"); `plan_update` / `plan_removed` set the
+  chat's plan by id, a subagent's checklist goes to its run (`acpSubagents.ts` `plan`,
+  `planText`), a plan as a document is a message rewritten in place (not `plan-mode` ids:
+  Claude Code's approval card showed that one); `prompt_suggestions_update` sets
+  `session.suggestion`; `cursor_update` fills `MessageCursors` (`session.acpCursors`, saved
+  with the chat). To take it out: delete the file, its calls, and the capabilities in
+  `core/acp/client.ts` `initialize`.
+- **Rewind and fork** (D562): `sessionRewind.ts` `cutFrom` sets `session.externalRewind` when
+  the cut starts at a user message with a cursor; `sessionExternal.ts` then tries
+  `AcpBackend.rewindTo(cursor)` (`session/rewind`) before starting the agent over with a
+  recap. `agent.forkSession` calls `forkAt(beforeMessage)` (`session/fork`) for the chat's own
+  agent, idle, with a folder: the copy gets `acpResume` and `meta.agentSession`.
+- **The agent's saved sessions** (D562, `acpSessions.ts`, `registerAgentSessions`): commands
+  `agent.agentSessions { agent?, all?, archived? }` and `agent.openAgentSession { agent?, id,
+  cwd? }` (discoverable), `agent.renameAgentSession { agent?, id, title? }`,
+  `agent.archiveAgentSession { agent?, id, archived? }` (the UI choice
+  `agentSessionsArchived`; nothing is deleted) and `agent.browseAgentSessions` ("Agent
+  sessions…", the palette's). Each starts the agent for the one request (`withAgent`). Opening
+  sets `acpImport`, and `acp.ts` shows the `session/load` replay as the chat (`replaying`,
+  `endReplay`). A chat's meta carries `agentSession`.
+- **The suggested next prompt** (D562, D563): setting `agent.promptSuggestions.enabled` (off;
+  `SUGGEST_SETTING`). `session.suggestion` (`ide://agent/session` `suggestion`, not saved) is
+  the composer's placeholder with "(Tab)" and the class `has-suggestion`; Tab in an empty box
+  takes it. External agents send theirs (declared in `initialize`, so from the agent's next
+  start). For the IDE's own agent, `promptSuggestion.ts` (`suggestNext` at the end of a turn
+  in `sessionTurn.ts`, `clearSuggestion` in `sendNow`, `cancelSuggestion` on dispose) asks the
+  model that answered (`core/agent/promptSuggestion.ts`), fire-and-forget, dropped when the
+  chat changed; usage source `suggestion`, its cost added to the chat's total. Tests:
+  `core/acp/sessionUpdates.test.ts`, `core/agent/promptSuggestion.test.ts`,
+  `tests/scripts/acp-sessions-d562.jsonc` (the mock agent's `--d562`),
+  `tests/scripts/agent-suggest-next-d563.jsonc`.
+- **Pictures a step looked at** (D566, `view/turns.ts`): `stepLooks` (an external agent's
+  step's `media`: thumbnails on the folded work line through `chatImageShots`, whole in the
+  step's row) and `stepResults` (the built-in agent's result images, whole under the line).
+  `tests/scripts/acp-parity-d489.jsonc` covers it.
+- **An empty work line** (D567): `workHasRows` (`view/turns.ts`) → `WorkGroupState.empty`
+  (`view/work.ts`): no chevron (`.agent-work-header.is-empty`, `aria-disabled`), no toggle, no
+  card until the first row; the same in `view/taskTranscript.ts`.
+
+## The external agent's backend in parts (D568)
+
+- `acpRequests.ts`: `AgentRequests`, what an external agent may ask the IDE for over ACP:
+  permission cards, file reads and writes (kept to its folders; risky folders and protected
+  config files ask first), and its terminals. `AcpBackend` reaches it through `requests`.
+- `acpSettings.ts`: `AgentSettings`, an external agent's mode (matched to the IDE's permission
+  settings and the chat's Plan / Ask mode) and its model settings (ACP's or a launch flag's,
+  remembered per agent); `LAUNCH_SETTING`. Reached through `settings`.
+- `acpChanges.ts` also holds `TurnChanges`: it puts what a `TurnWatch` found under review in
+  the chat, step by step and at the turn's end, and leaves out files someone else changed.
+  Reached through `changes`.

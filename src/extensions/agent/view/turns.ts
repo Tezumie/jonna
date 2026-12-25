@@ -4,6 +4,7 @@
 // last text, after the last tool call) shows last. Cards the agent shows the user (display tools,
 // D171) sit in the conversation like its text. Notices stay outside. DOM-free.
 import { isRecordingStop } from "../../../core/agent/browserRecording";
+import type { ChatImage } from "../../../core/agent/chatImages";
 import type { Item } from "../../../core/agent/conversation";
 import { DISPLAY_TOOL_NAMES } from "../../../core/agent/displayCards";
 import { leadsTurn, TURN_CARD_TOOLS, TURN_HIDDEN_TOOLS } from "../../../core/agent/turnTools";
@@ -212,6 +213,21 @@ export function workRows(entries: readonly WorkEntry[]): WorkRow[] {
   return rows;
 }
 
+/**
+ * Whether an open group would show any row (`workRows` without building them, so the folded line
+ * can ask on every render). A group can exist with none: the turn has started and its first
+ * thinking text hasn't arrived, or the agent's thinking is never sent. Such a line has nothing
+ * to open, so it draws no chevron and no card.
+ */
+export function workHasRows(entries: readonly WorkEntry[]): boolean {
+  return entries.some((e) => {
+    const it = e.item;
+    if (it.type === "tool") return true;
+    if (e.kind === "thinking") return /\S/.test(it.thinking);
+    return /\S/.test(it.text) || /\S/.test(it.thinking);
+  });
+}
+
 /** A thought in one line: its last heading ("**Planning the layout**"), else its first sentence. */
 export function thoughtHeadline(thinking: string): string {
   const heads = [
@@ -225,7 +241,47 @@ export function thoughtHeadline(thinking: string): string {
   return sentence.length > 90 ? `${sentence.slice(0, 88).trimEnd()}…` : sentence;
 }
 
-const COUNTS: [test: (name: string) => boolean, one: string, many: string][] = [
+/** An external (ACP) agent's step: its kind is all its name says ("acp:read", "acp:other"). */
+const external = (tool: Tool): boolean => tool.name.startsWith("acp:");
+
+/**
+ * The pictures a step looked at for itself: thumbnails at the end of the folded work line,
+ * like the built-in agent's screenshots, and whole in the step's row once the group is open. An
+ * external agent's step returns what it saw (a screenshot it took, an image file it read); what
+ * it wants the user to see it puts in its message.
+ */
+export function stepLooks(tool: Tool): readonly ChatImage[] {
+  return external(tool) ? (tool.media ?? []) : [];
+}
+
+/**
+ * The pictures that are a step's result (D381: generate_image, a connector's image for the
+ * built-in agent): shown whole under the work line, folded or not.
+ */
+export function stepResults(tool: Tool): readonly ChatImage[] {
+  return external(tool) ? [] : (tool.media ?? []);
+}
+
+/** The IDE's commands that take a screenshot, as its MCP server names them and as they are. */
+const SCREENSHOT_COMMANDS = new Set(["workbench.screenshot", "browser.screenshot"]);
+
+/**
+ * An external agent's step that ran one of the IDE's screenshot commands, when the agent says
+ * which tool a step ran (`mcpTool` in its args): the command's own tool, or the tool that runs
+ * any command with the command in its input. Unknown for agents that don't say.
+ */
+function screenshotStep(tool: Tool): boolean {
+  if (!external(tool)) return false;
+  const args = tool.args as { mcpTool?: unknown; input?: unknown } | null | undefined;
+  if (typeof args?.mcpTool !== "string") return false;
+  const command =
+    args.mcpTool === "ide_run_command"
+      ? (args.input as { command?: unknown } | null | undefined)?.command
+      : args.mcpTool.replace(/_/g, ".");
+  return typeof command === "string" && SCREENSHOT_COMMANDS.has(command);
+}
+
+const COUNTS: [test: (name: string, tool: Tool) => boolean, one: string, many: string][] = [
   [(n) => n === "write_file", "created a file", "created # files"],
   [(n) => n === "edit_file" || n === "acp:edit", "edited a file", "edited # files"],
   [(n) => n === "read_file" || n === "acp:read", "read a file", "read # files"],
@@ -237,7 +293,7 @@ const COUNTS: [test: (name: string) => boolean, one: string, many: string][] = [
   ],
   [(n) => n === "list_dir", "listed a folder", "listed # folders"],
   [(n) => n === "explore", "explored the code", "explored the code # times"],
-  [(n) => n === "screenshot", "took a screenshot", "took # screenshots"],
+  [(n, t) => n === "screenshot" || screenshotStep(t), "took a screenshot", "took # screenshots"],
   [(n) => n.startsWith("browser_"), "used the browser", "used the browser # times"],
   [(n) => n === "process_output", "read a command's output", "read command output # times"],
   [(n) => n === "kill_process", "stopped a command", "stopped # commands"],
@@ -272,7 +328,7 @@ export function workSummary(entries: readonly WorkEntry[]): string {
     );
   }
   for (const [test, one, many] of COUNTS) {
-    const n = tools.filter((t) => !counted.has(t) && test(t.name));
+    const n = tools.filter((t) => !counted.has(t) && test(t.name, t));
     for (const t of n) counted.add(t);
     if (n.length) parts.push(n.length === 1 ? one : many.replace("#", String(n.length)));
   }

@@ -159,9 +159,21 @@ Type in the message box and press **Enter** to send; **Shift+Enter** adds a new 
   stopped and your message goes next). **Take back** returns a waiting message to the box. Set
   `agent.whileWorking` to `interrupt` to stop the turn instead.
 - **Stop:** with an empty box, the send button becomes Stop, and **Esc** stops the agent too.
+- **What you typed and didn't send stays with its chat:** go to another chat and back, or quit
+  and start the IDE again, and the text is in the box. A new chat's text goes to the next new
+  chat. Text only: attachments in the box aren't kept.
+- **A suggested next prompt:** with `agent.promptSuggestions.enabled` on (Settings → Agent →
+  Conversation, **Suggest the next prompt**; off by default), the message box shows what you
+  might ask next as its hint after each turn, ending in "(Tab)". **Tab** in the empty box takes
+  it, to send or change. It costs one more short model request a turn (listed as "Prompt
+  suggestions" on the Usage page, and counted in the chat's budget). No hint after Stop or an
+  error, while the agent waits for your answer, or in a group chat. Claude Code and other
+  external agents that can do this suggest their own; for them the setting applies from the
+  agent's next start (a new chat).
 - **What it's doing:** under your message, one line says what the agent is doing, then what it did
   ("Read 3 files, ran a command"). Click it for the steps; click a step for its output and the
-  thinking behind it.
+  thinking behind it. Until there is a step or a thought to show, the line has no arrow and
+  doesn't open.
 - **A plan:** for longer work the agent keeps a to-do list, shown as a card under its latest
   message: a dashed circle waits, a turning one is the step it's on, a check is done. If you send
   a message before it finishes, the card says it's the plan from before your last message.
@@ -617,7 +629,8 @@ in a browser tab (`agent.openServers`).
 
 Click the chip (or run **Show background tasks**) to open the Background tasks view beside the
 chat. It lists everything the chat has working on its own, running and finished: subagents,
-helpers in worktrees, background commands, monitors and a watched pull request.
+helpers in worktrees, background commands, monitors, a watched pull request and the terminal
+tabs the agent works in.
 
 - Each running task has its time and **Stop**.
 - A subagent shows how many tool calls it made (and how many failed); open them to see each
@@ -628,7 +641,16 @@ helpers in worktrees, background commands, monitors and a watched pull request.
 - A command opens to its command line and what it printed, live, with **Open output**.
 - An external agent's own background commands are listed as well. Where the agent reports them
   (Claude Code does) each ends when it does and has **Stop**; otherwise a row ends when the
-  agent reads the command's result or stops.
+  agent reads the command's result or stops. Where the agent writes the command's output to a
+  file and says which (Claude Code does), the row shows that output while the command runs.
+- **Terminal tabs:** a terminal the agent opened or ran a command in is listed once something
+  runs there (a dev server it started with a terminal you can see, a watcher), with the command
+  as its title. Its menu has **Show terminal**, **Copy output**, **Stop** and **Dismiss**. Stop
+  presses Ctrl+C in the tab and never closes it; Dismiss only takes the row away. A terminal
+  is yours as much as the agent's, so it doesn't count as work: **Stop all** leaves it running,
+  the chip shows a terminal instead of a spinner ("1 running in a terminal"), and the Chats
+  list shows no dot for it. A terminal you opened and typed in yourself is never listed. The
+  list isn't kept across a restart.
 - Right-click a task for its menu: open it, copy its command, **Stop**, **Dismiss** a finished
   one, or **Mark as ended** for one only its agent runs and never reported as finished. You can
   also ask the chat's agent to stop or clear them: it has the same commands.
@@ -983,6 +1005,7 @@ before it edits it. Its own edits are never reported back to it.
 | Agent: choose output style… | | How the agent talks while it works (`/output-style`). |
 | Agent background commands | | Lists commands the agent left running. |
 | Show background tasks | | Opens the chat's subagents, commands and monitors beside it. |
+| Agent sessions… | | Lists an external agent's own saved sessions for the open folder: open one as a chat, rename or archive it. |
 | Customize… | | Opens the agent's set-up pages. |
 
 ## Settings
@@ -997,7 +1020,7 @@ The agent's settings are under Settings → **Agent**. The ones that matter most
 | `agent.fallbackModel` | `""` | A model to go on with at a usage limit, or when the provider stays down. |
 | `agent.cloudContextLength` | `200000` | Most context to use with hosted models. |
 | `agent.autoCompactAt` | `80` | Summarize the older part of a chat when its messages fill this percent of their room (with `agent.autoCompact` on). |
-| `agent.runCommands` | `ask` | Whether the agent asks before running commands (`ask`, `auto`, `full`). |
+| `agent.runCommands` | `full` | Whether the agent asks before running commands (`ask`, `auto`, `full`). |
 | `agent.sandbox` | `off` | Run the agent's commands in the system's sandbox (`auto`, `off`). |
 | `agent.sandbox.denyRead` | secrets | What sandboxed commands can't read (paths, `${secrets}`, `${keychains}`, `${browserProfiles}`, `${envFiles}`). |
 | `agent.sandbox.allowWrite` | `[]` | Folders outside the project sandboxed commands may write, everywhere. |
@@ -1006,6 +1029,7 @@ The agent's settings are under Settings → **Agent**. The ones that matter most
 | `agent.allowedCommands` | `[]` | Command prefixes the agent may run without asking. |
 | `agent.deniedCommands` | `[]` | Commands that still ask under `auto`. |
 | `agent.whileWorking` | `queue` | What a message sent while the agent works does (`queue`, `interrupt`). |
+| `agent.promptSuggestions.enabled` | `false` | After each turn, show what you might ask next as the message box's hint (Tab takes it). One more short model request a turn. |
 | `agent.maxSteps` | `150` | Most model calls per message before the agent pauses (with Continue). |
 | `agent.verify` | `auto` | Check the agent's work with the project's tests before it's done. |
 | `agent.formatOnFinish` | `false` | Run the formatter on the files the agent changed. |

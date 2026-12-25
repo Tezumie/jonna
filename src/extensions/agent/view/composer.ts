@@ -315,6 +315,7 @@ export class Composer implements Disposable {
         changed: () => {
           this.autosize();
           this.syncSend();
+          this.keepUnsent();
         },
       }),
     );
@@ -332,6 +333,7 @@ export class Composer implements Disposable {
         changed: () => {
           this.autosize();
           this.syncSend();
+          this.keepUnsent();
         },
         submit: () => this.submit(),
       }),
@@ -470,11 +472,16 @@ export class Composer implements Disposable {
         // A group chat (D231): each agent answers in its own mode, so there's no mode to pick.
         const group = session.members.value.length > 0;
         chatMode.hidden = group;
-        this.input.placeholder = group
-          ? GROUP_PLACEHOLDER
-          : agent && work.mode === "agent"
-            ? agent.placeholder
-            : work.placeholder;
+        // The prompt the agent expects next, as the hint (D562): Tab takes it into the box.
+        const suggested = session.status.value === "idle" ? session.suggestion.value : null;
+        this.input.placeholder = suggested
+          ? `${suggested}  (Tab)`
+          : group
+            ? GROUP_PLACEHOLDER
+            : agent && work.mode === "agent"
+              ? agent.placeholder
+              : work.placeholder;
+        this.input.classList.toggle("has-suggestion", !!suggested);
         return undefined;
       }),
     );
@@ -552,14 +559,19 @@ export class Composer implements Disposable {
     const loaded = session.loaded().catch(() => false);
     void loaded.then(() => {
       this.chatRead = true;
-      if (gone || this.input.value) return;
+      if (gone) return;
+      if (this.input.value) {
+        // Typed before the chat was read: kept again, now that a new chat is known as one.
+        this.keepUnsent();
+        return;
+      }
       const unsent = unsentText.restore(session.id, !this.isNewChat());
       if (!unsent) return;
       this.input.value = unsent;
       this.autosize();
       this.syncSend();
     });
-    this.store.add(on(this.input, "input", () => unsentText.typed(session.id, this.input.value)));
+    this.store.add(on(this.input, "input", () => this.keepUnsent()));
     // A picked slash command arrives as a draft.
     this.store.add(
       effect(() => {
@@ -573,6 +585,7 @@ export class Composer implements Disposable {
         // Setting the value fires no input event: Send would stay hidden beside the text.
         // Untracked: what it reads mustn't run this again while the draft is still set.
         untracked(() => this.syncSend());
+        this.keepUnsent();
         this.input.focus();
         this.input.setSelectionRange(this.input.value.length, this.input.value.length);
         queueMicrotask(() => (session.draft.value = null));
@@ -606,7 +619,25 @@ export class Composer implements Disposable {
             this.input.value = last.text;
             this.autosize();
             this.syncSend();
+            this.keepUnsent();
           }
+        } else if (
+          e.key === "Tab" &&
+          !e.shiftKey &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          !e.metaKey &&
+          !this.input.value &&
+          session.status.peek() === "idle" &&
+          session.suggestion.peek()
+        ) {
+          // The suggested next prompt (D562): into the box, to send or change.
+          e.preventDefault();
+          this.input.value = session.suggestion.peek() ?? "";
+          session.suggestion.value = null;
+          this.autosize();
+          this.syncSend();
+          this.keepUnsent();
         } else if (
           e.key === "Tab" &&
           e.shiftKey &&
@@ -1107,6 +1138,7 @@ export class Composer implements Disposable {
     this.autosize();
     this.input.focus();
     this.syncSend();
+    this.keepUnsent();
     if (submit) this.submit();
   }
 
@@ -1128,8 +1160,18 @@ export class Composer implements Disposable {
     );
   }
 
+  /**
+   * The box's text as it is now, kept for when the chat's box comes back (D544), also after a
+   * restart (D558): typed, or set without typing (dictation, a message coming back, a picked
+   * command). An empty box says nothing before its chat is read: its text isn't put back yet.
+   */
+  private keepUnsent(): void {
+    if (!this.chatRead && !this.input.value) return;
+    unsentText.typed(this.host.session.id, this.input.value, !this.isNewChat());
+  }
+
   dispose(): void {
-    // Text set without typing (dictation, a message coming back) is kept too.
+    // The newest text once more: a new chat's goes on to the next new chat.
     const { session } = this.host;
     unsentText.left(session.id, this.input.value, !this.isNewChat());
     this.recorder?.dispose();

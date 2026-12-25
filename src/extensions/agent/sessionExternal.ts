@@ -70,15 +70,26 @@ export async function sendExternal(
   const nameOf = (n: string) => memberInfo(n).label;
   // Started in another folder: its own tools work in its cwd, so it starts over here (D161).
   // With no folder it works in the chat's private folder (D208): opening one moves it there.
-  if (session.external && !session.external.startedFor(session.services.workspace.root.peek()))
-    session.externalStale = true;
+  // A cut it can rewind to (D562): its own session forgets the dropped turns and goes on, with
+  // everything before them as it was (no restart, no recap). Any other reason to start over
+  // still does.
+  const rewind = session.externalStale ? session.externalRewind : null;
+  session.externalRewind = null;
+  const moved =
+    !!session.external && !session.external.startedFor(session.services.workspace.root.peek());
+  if (moved) session.externalStale = true;
   // Started over with another launch model (Copilot's --model): it remembers nothing (D194).
   if (session.external?.lostContext) session.externalStale = true;
-  if (session.external && session.externalStale) {
-    await session.external.stop();
+  if (rewind && !moved && !session.external?.lostContext) {
+    const agent = await externalFor(session, config);
+    if (await agent.rewindTo(rewind)) session.externalStale = false;
+  }
+  if (session.externalStale) {
+    await session.external?.stop();
     session.external = undefined;
     // Its old session remembers the dropped turns: not the one to pick up again.
     session.acpResume = null;
+    session.acpCursors = {};
     const earlier = transcript(session.items, 20_000, nameOf).trim();
     if (earlier) recap = `Earlier in this conversation (you were restarted):\n${earlier}`;
   }
@@ -117,6 +128,7 @@ export async function sendExternal(
       ...(opts.attachments?.length && { attachments: opts.attachments }),
     });
   session.status.value = "running";
+  session.suggestion.value = null;
   session.error.value = null;
   session.endedBy = null;
   session.cancelled = false;

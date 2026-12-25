@@ -4,9 +4,12 @@ import type { Item } from "../../../core/agent/conversation";
 import { textToolDraft } from "../../../core/agent/loop";
 import {
   layoutTurns,
+  stepLooks,
+  stepResults,
   thinkingActivity,
   thoughtHeadline,
   workActivity,
+  workHasRows,
   workRows,
   workSummary,
 } from "./turns";
@@ -140,6 +143,63 @@ test("summary and activity lines", () => {
   );
 });
 
+test("a step's pictures: an external agent's are what it looked at, a tool's own are its result", () => {
+  const media = [{ id: "img1", mime: "image/png", data: "AAAA" }];
+  const of = (item: Item) => {
+    assert.ok(item.type === "tool");
+    return { looks: stepLooks(item).map((m) => m.id), results: stepResults(item).map((m) => m.id) };
+  };
+  // An external agent's step (any kind): thumbnails on the work line, whole in its row.
+  assert.deepEqual(of(tool("t1", "acp:other", { media })), { looks: ["img1"], results: [] });
+  assert.deepEqual(of(tool("t2", "acp:read", { media })), { looks: ["img1"], results: [] });
+  // The built-in agent's tools that make images (D381): the result, under the line.
+  assert.deepEqual(of(tool("t3", "generate_image", { media })), { looks: [], results: ["img1"] });
+  assert.deepEqual(of(tool("t4", "mcp__mock__draw", { media })), { looks: [], results: ["img1"] });
+  // Its screenshots are `images`, not chat images: neither list.
+  assert.deepEqual(of(tool("t5", "screenshot", { images: ["PNG"] })), { looks: [], results: [] });
+  assert.deepEqual(of(tool("t6", "acp:other")), { looks: [], results: [] });
+});
+
+test("summary: an external agent's screenshots through the IDE's commands count as screenshots", () => {
+  const entries = (items: Item[]) =>
+    layoutTurns([user("u"), ...items, asst("a", "ok")]).flatMap((s) =>
+      s.kind === "work" ? s.entries : [],
+    );
+  assert.equal(
+    workSummary(
+      entries([
+        // The command's own tool, and the tool that runs any command.
+        tool("t1", "acp:other", { args: { mcpServer: "ide", mcpTool: "workbench_screenshot" } }),
+        tool("t2", "acp:other", {
+          args: {
+            mcpServer: "ide",
+            mcpTool: "ide_run_command",
+            input: { command: "browser.screenshot", input: {} },
+          },
+        }),
+        tool("t3", "screenshot"),
+        // Another command through the same tool, and a step that doesn't say what it ran.
+        tool("t4", "acp:other", {
+          args: { mcpTool: "ide_run_command", input: { command: "git.status" } },
+        }),
+        tool("t5", "acp:other", {
+          args: { title: "Take a screenshot" },
+          media: [{ id: "img1", mime: "image/png", data: "AAAA" }],
+        }),
+        tool("t6", "acp:read"),
+      ]),
+    ),
+    "Read a file, took 3 screenshots, used 2 tools",
+  );
+  // Not an external agent's step: its arguments name nothing of the kind.
+  assert.equal(
+    workSummary(
+      entries([tool("t1", "call_command", { args: { mcpTool: "workbench_screenshot" } })]),
+    ),
+    "Used a tool",
+  );
+});
+
 test("activity while streaming: tool drafts and thought headings", () => {
   const label = () => ({ verb: "", target: "" });
   const drafting = asst("a", "", {
@@ -219,6 +279,34 @@ test("work rows: a step still thinking shows its headline", () => {
     rows.map((r) => r.kind),
     ["tool", "thought"],
   );
+});
+
+test("a group has rows exactly when opening it would show some", () => {
+  const cases: Parameters<typeof workRows>[0][] = [
+    // Only started thinking: the answer's thinking entry with no text yet.
+    [{ kind: "thinking", item: asst("a", "", { streaming: true }) as never }],
+    [{ kind: "thinking", item: asst("a", "", { thinking: "  \n" }) as never }],
+    [{ kind: "thinking", item: asst("a", "", { thinking: "Reading" }) as never }],
+    [{ kind: "thinking", item: asst("a", "Said", { thinking: "", streaming: true }) as never }],
+    [{ kind: "item", item: asst("a", "", { streaming: true }) as never }],
+    [{ kind: "item", item: asst("a", "", { thinking: "Hmm." }) as never }],
+    [{ kind: "item", item: asst("a", "A note") as never }],
+    [{ kind: "item", item: tool("t", "read_file", { status: "running" }) as never }],
+    [
+      { kind: "item", item: asst("a", "", { streaming: true }) as never },
+      { kind: "item", item: tool("t", "update_plan") as never },
+    ],
+    [],
+  ];
+  for (const entries of cases)
+    assert.equal(workHasRows(entries), workRows(entries).length > 0, JSON.stringify(entries));
+  assert.equal(workHasRows(cases[0] ?? []), false);
+  assert.equal(workHasRows(cases[2] ?? []), true);
+  // The layout's own group for a turn that has only started.
+  const started = layoutTurns([user("u"), asst("a", "", { streaming: true })]);
+  const group = started.find((s) => s.kind === "work");
+  assert.ok(group?.kind === "work");
+  assert.equal(workHasRows(group.entries), false);
 });
 
 test("thought headline: heading, else first sentence, shortened", () => {

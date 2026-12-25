@@ -1,0 +1,167 @@
+// D559: a terminal tab a chat's agent works in is one of the chat's background tasks. The agent
+// starts a command in a terminal tab (terminal.start through call_command, as caller `agent`);
+// it is listed as kind "terminal" with the line it runs, the chip counts it as running in a
+// terminal without a spinner, Stop all leaves it, its row's Stop types the interrupt and the
+// row ends as stopped while the tab stays open, and Dismiss forgets the row, not the tab.
+// A terminal the user ran something in themselves is never listed.
+// Against tests/fixtures/mock-ollama.mjs (pkgGScripted, "d559 terminal task").
+{
+  "name": "agent-terminal-tasks-d559",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "settings.set", "input": { "key": "agent.autoCompact", "value": false } },
+    // `node -e` asks even in automatic mode: full access, nothing waits on the user.
+    { "run": "settings.set", "input": { "key": "agent.runCommands", "value": "full" } },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "agent.newSession", "expect": { "session": { "$exists": true } } },
+    // The user's own terminal and command (this script's caller isn't an agent): not a task.
+    {
+      "run": "terminal.runCommand",
+      "input": { "command": "echo d559-user", "timeoutMs": 20000 },
+      "expect": { "terminalId": { "$exists": true } },
+      "timeoutMs": 40000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "chip": null, "running": { "$length": 0 }, "finished": { "$length": 0 } }
+    },
+    // The agent starts a command in a terminal tab of its own.
+    {
+      "run": "agent.send",
+      "input": { "message": "d559 terminal task" },
+      "expect": { "answer": "D559 started." },
+      "timeoutMs": 60000
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "running": { "$contains": "\"kind\":\"terminal\",\"id\":\"term" } },
+      "timeoutMs": 15000,
+      "print": true,
+      "save": "bg"
+    },
+    // Its title is the line that runs there; only that one tab is listed.
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "running": [
+          { "kind": "terminal", "status": "running", "title": { "$contains": "d559-tick" } }
+        ]
+      }
+    },
+    { "state": "ide://agent/background", "expect": { "running": { "$length": 1 } } },
+    // The chip: counted as running in a terminal, with a terminal for an icon, not a spinner.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view .agent-bgchip .agent-bgchip-title", "html": 300 },
+      "expect": [{ "html": { "$contains": "1 background command" } }],
+      "timeoutMs": 5000,
+      "print": true
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view .agent-bgchip .agent-bgchip-detail", "html": 300 },
+      "expect": [{ "html": { "$contains": "1 running in a terminal" } }]
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view .agent-bgchip .agent-bgchip-icon .agent-spinner" },
+      "expect": { "$length": 0 }
+    },
+    // Stop all leaves a terminal tab alone.
+    {
+      "run": "agent.stopBackgroundTasks",
+      "expect": { "stopped": 0, "left": 0 }
+    },
+    { "wait": 1500 },
+    {
+      "state": "ide://agent/background",
+      "expect": { "running": [{ "kind": "terminal", "status": "running" }] }
+    },
+    // The view: the row, its Stop, no output chevron (the output is the terminal's).
+    { "run": "dev.click", "input": { "selector": ".agent-view .agent-bgchip" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask.is-terminal .agent-bgtask-title-text", "html": 400 },
+      "expect": [{ "html": { "$contains": "d559-tick" } }],
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask.is-terminal .agent-bgtask-chevron" },
+      "expect": { "$length": 0 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask.is-terminal .agent-bgtask-detail", "html": 300 },
+      "expect": [{ "html": { "$contains": "Terminal" } }]
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // The row's title goes to its tab.
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-bgtask.is-terminal .agent-bgtask-title" }
+    },
+    { "wait": 500 },
+    // What the terminal shows, read and copied (the row's "Copy output").
+    {
+      "run": "terminal.readOutput",
+      "input": { "id": "${bg.running.0.terminal}" },
+      "expect": { "text": { "$contains": "d559-tick" } },
+      "timeoutMs": 10000
+    },
+    {
+      "run": "terminal.copyOutput",
+      "input": { "id": "${bg.running.0.terminal}" },
+      "expect": { "lines": { "$gte": 1 } }
+    },
+    // Stop from the row types the interrupt; the shell says the command ended.
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-bgtask.is-terminal .agent-bgtask-stop" }
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "finished": [{ "kind": "terminal", "status": "stopped" }] },
+      "timeoutMs": 20000,
+      "print": true
+    },
+    { "state": "ide://agent/background", "expect": { "running": { "$length": 0 } } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view .agent-bgchip .agent-bgchip-detail", "html": 300 },
+      "expect": [{ "html": { "$contains": "1 stopped" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // The tab is still there, a shell at its prompt.
+    {
+      "run": "terminal.readOutput",
+      "input": { "id": "${bg.running.0.terminal}" },
+      "expect": { "id": { "$exists": true } }
+    },
+    // Dismiss forgets the row; the tab stays.
+    {
+      "run": "agent.dismissBackgroundTask",
+      "input": { "id": "${bg.running.0.id}" },
+      "expect": { "dismissed": true }
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": { "chip": null, "running": { "$length": 0 }, "finished": { "$length": 0 } },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "terminal.readOutput",
+      "input": { "id": "${bg.running.0.terminal}" },
+      "expect": { "id": { "$exists": true } }
+    }
+  ]
+}

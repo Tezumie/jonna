@@ -35,6 +35,11 @@ export interface BackgroundProcess {
   /** When output last arrived. */
   lastOutputAt: number;
   readonly output: OutputBuffer;
+  /**
+   * Shown in place of its output while it printed nothing: why none may come (an external
+   * agent's own command whose output the IDE can't follow, D561).
+   */
+  emptyNote?: string;
   error?: string;
   /** Tell the chat's agent when it ends on its own (run_command's notify_on_exit, D253). */
   notify?: boolean;

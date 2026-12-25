@@ -21,20 +21,29 @@
 // per folder; a file belongs to the innermost folder holding it). The first folder uses the
 // workspace's repository as before; another folder uses git when it is a repository's root, and
 // the listing otherwise.
+// `TurnChanges` (at the end) is the other half: it puts what a watch found under review in the
+// chat, on the step that named each file, and leaves out what someone else changed meanwhile
+// (D403). It was part of `AcpBackend` in `acp.ts` and is here because it is read with the watch.
+//
+// To take `TurnChanges` out: move its members back into `AcpBackend` (they reach its state
+// through `TurnChangesHost`; every call goes through `this.changes`).
 
 import {
   baselineAfterSave,
   bulkCreatedFolders,
   candidates,
+  changedByAgent,
   compareSnaps,
   type FileSnap,
   ignoredPath,
   joinPath,
   relativeTo,
+  type StepWindow,
   type TextChange,
   type TreeStat,
   treeChanges,
 } from "../../core/acp/turnChanges";
+import type { Item } from "../../core/agent/conversation";
 import { agentStoreIpc } from "../../core/ipc/agent";
 import { fsIpc } from "../../core/ipc/fs";
 import { createGitIpc, gitIpc } from "../../core/ipc/git";
@@ -42,7 +51,12 @@ import type { Disposable } from "../../core/lifecycle/index";
 import { pathKey, samePath } from "../../core/paths/index";
 import { folderOf } from "../../core/workspace/workspaceFile";
 import type { WorkbenchServices } from "../../workbench/services";
+import type { ExternalAgentConfig } from "./acpAgents";
 import { readDiskForAgent } from "./changeset";
+import { newId } from "./ids";
+import type { AgentSession } from "./session";
+
+type ToolItem = Extract<Item, { type: "tool" }>;
 
 /** Bigger files are compared by size and time, not text (and not offered for review). */
 const SNAP_MAX_BYTES = 1024 * 1024;
@@ -499,5 +513,187 @@ export class TurnWatch {
 
   dispose(): void {
     for (const w of this.watches) w.watch.dispose();
+  }
+}
+
+/** What collecting a turn's changes reads of the agent's session as it is now. */
+export interface TurnChangesHost {
+  /** The watch of the turn (or of the work between turns) under way, if any. */
+  watch(): TurnWatch | null;
+  /** The chat changed: its views draw again. */
+  bump(): void;
+}
+
+/**
+ * Collects what the agent changed and puts it under review in its chat: a step's files when the
+ * step finishes (D223), the rest when the turn ends (D208), with what each step named and when
+ * it ran (D403), which tell the agent's changes from someone else's. `AcpBackend` (`acp.ts`)
+ * fills the maps from the agent's updates and calls this through `this.changes`.
+ */
+export class TurnChanges {
+  constructor(
+    private readonly session: AgentSession,
+    private readonly config: ExternalAgentConfig,
+    /** The chat's steps, by tool call id (the session's own map). */
+    private readonly tools: ReadonlyMap<string, ToolItem>,
+    private readonly backend: TurnChangesHost,
+  ) {}
+
+  // The session's state under the names the methods below were written with.
+  private get watch(): TurnWatch | null {
+    return this.backend.watch();
+  }
+  private bump(): void {
+    this.backend.bump();
+  }
+
+  /** Each step's named files (locations, diffs), by tool call id, for its own comparison. */
+  readonly stepPaths = new Map<string, Set<string>>();
+  /** When each step of the turn ran, by tool call id (D403). */
+  readonly stepWindows = new Map<string, StepWindow>();
+  /** When the turn began (D407: a file's time from before it doesn't say who changed it). */
+  turnStartedAt = 0;
+  /** Files this turn wrote through ACP's fs/write_text_file (the changeset has them). */
+  readonly acpWrites = new Set<string>();
+
+  writtenThroughAcp(path: string): boolean {
+    return this.acpWrites.has(pathKey(path));
+  }
+
+  /**
+   * A step finished (D223): the files it named are compared now and go under review on its
+   * card, so the changes show step by step. The end of the turn compares them again.
+   */
+  async liveChanges(
+    watch: TurnWatch,
+    item: Extract<Item, { type: "tool" }>,
+    named: string[],
+  ): Promise<void> {
+    const s = this.session;
+    const turn = s.turn;
+    const found = await watch
+      .step(named.filter((p) => !this.writtenThroughAcp(p)))
+      .catch(() => null);
+    if (!found || this.watch !== watch) return;
+    for (const c of found.changes)
+      await s.changeset.adopt(c.path, c.before, c.after, turn).catch(() => {});
+    const paths = found.changes.map((c) => c.path);
+    if (paths.length && s.autoApply.peek()) await s.changeset.accept(paths).catch(() => {});
+    if (!paths.length) return;
+    item.changes = [...new Set([...(item.changes ?? []), ...paths])];
+    this.bump();
+  }
+
+  /**
+   * The files the agent wrote itself this turn (D208): compared with the folder as it was when
+   * the turn began, then under review like the IDE agent's own edits.
+   */
+  async collectChanges(
+    watch: TurnWatch,
+    earlier: ReadonlySet<Extract<Item, { type: "tool" }>>,
+    // A turn's Stop ends the comparing; work between turns has no turn to stop (D489).
+    stopped: () => boolean = () => this.session.cancelled,
+  ): Promise<void> {
+    const s = this.session;
+    const turn = s.turn;
+    // Written through ACP's fs requests: already under review. (A step's own comparison, D223,
+    // is redone: a later step may have changed the file again.)
+    // Stop ends the comparing too (D294): a big turn's files were compared one by one, the chat
+    // "working" all the while.
+    const finished = await watch.finish((path) => this.writtenThroughAcp(path), stopped);
+    // Not the agent's (D403): a file no step named that changed while none of its steps that can
+    // write was running: the person, a formatter or another agent editing the folder meanwhile.
+    const named = [...this.stepPaths.values()].flatMap((set) => [...set]);
+    const windows = [...this.stepWindows.values()];
+    const now = Date.now();
+    const foreign: string[] = [];
+    const isAgents = async (path: string) => {
+      if (named.some((p) => samePath(p, path))) return true;
+      // Saved by the person after a step of the agent's changed it: still the agent's change.
+      if (finished.savedOverAgent.some((p) => samePath(p, path))) return true;
+      const stat = await fsIpc.stat(path).catch(() => null);
+      if (changedByAgent(stat?.mtimeMs ?? null, windows, now, this.turnStartedAt)) return true;
+      foreign.push(path);
+      return false;
+    };
+    const result = { ...finished, changes: [] as typeof finished.changes, others: [] as string[] };
+    for (const c of finished.changes)
+      if (c.before === c.after || (await isAgents(c.path))) result.changes.push(c);
+    for (const p of finished.others) if (await isAgents(p)) result.others.push(p);
+    for (const c of result.changes) {
+      if (stopped()) break;
+      await s.changeset.adopt(c.path, c.before, c.after, turn).catch(() => {});
+    }
+    // A file a step changed and a later one put back is no change (adopt dropped it).
+    const paths = result.changes.filter((c) => c.before !== c.after).map((c) => c.path);
+    if (paths.length && s.autoApply.peek()) await s.changeset.accept(paths).catch(() => {});
+    // On the step that named each file, else on one "Changed files" step of the turn.
+    const rest: string[] = [];
+    const turnTools = [...this.tools.values()].filter((t) => !earlier.has(t));
+    for (const path of paths) {
+      if (turnTools.some((t) => t.changes?.some((p) => samePath(p, path)))) continue;
+      const step = turnTools.find(
+        (t) =>
+          typeof (t.args as { path?: unknown }).path === "string" &&
+          samePath((t.args as { path: string }).path, path),
+      );
+      if (step) step.changes = [...new Set([...(step.changes ?? []), path])];
+      else rest.push(path);
+    }
+    // Its own line, not on a "Changed files" step: a turn that changed nothing mustn't look
+    // like an edit because something else did.
+    if (foreign.length) {
+      // Ten names at most (D407): a formatter run over the folder meanwhile changes hundreds.
+      const names = foreign.slice(0, 10).map((p) => p.split(/[\\/]/).pop() ?? p);
+      const more = foreign.length > 10 ? ` and ${foreign.length - 10} more` : "";
+      const notice: Item = {
+        type: "notice",
+        id: newId("n"),
+        text: `Changed while none of ${this.config.name}'s steps ran, so not counted as its work: ${names.join(", ")}${more}.`,
+        tone: "info",
+      };
+      const end = s.items[s.items.length - 1];
+      if (end?.type === "assistant") s.items.splice(s.items.length - 1, 0, notice);
+      else s.items.push(notice);
+    }
+    const notes = [
+      ...result.others.map((p) => `${p.split(/[\\/]/).pop() ?? p} (not text: not shown)`),
+      ...(result.committed ? ["It made commits: see the Git log."] : []),
+      ...(result.userSaved.length
+        ? [
+            `Compared from your own save on: ${result.userSaved.map((p) => p.split(/[\\/]/).pop() ?? p).join(", ")}.`,
+          ]
+        : []),
+      ...(result.savedOverAgent.length
+        ? [
+            `Changed by the agent, then saved by you (the diff includes your save): ${result.savedOverAgent.map((p) => p.split(/[\\/]/).pop() ?? p).join(", ")}.`,
+          ]
+        : []),
+      ...result.bulk.map(
+        (b) =>
+          `${b.folder}/ (${b.files} new files) was made by a command, a clone or a download: not under review (see the Explorer).`,
+      ),
+      ...(result.skipped
+        ? [
+            `${result.skipped} more changed file(s) weren't compared (too many): see Source control.`,
+          ]
+        : []),
+    ];
+    if (!rest.length && !notes.length) return;
+    const item: Extract<Item, { type: "tool" }> = {
+      type: "tool",
+      id: newId("i"),
+      callId: newId("c"),
+      name: "acp:edit",
+      args: { title: "Changed files" },
+      status: "done",
+      summary: `${paths.length + result.others.length} file${paths.length + result.others.length === 1 ? "" : "s"}`,
+      ...(rest.length && { changes: rest }),
+      ...(notes.length && { detail: notes.join("\n") }),
+    };
+    // Before its last answer, with the turn's other steps.
+    const last = s.items[s.items.length - 1];
+    if (last?.type === "assistant") s.items.splice(s.items.length - 1, 0, item);
+    else s.items.push(item);
   }
 }

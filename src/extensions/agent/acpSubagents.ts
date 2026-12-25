@@ -9,9 +9,11 @@
 // `this.subagents`), and `stoppable` in `subagentRuns.ts`.
 
 import type { ToolCallFields } from "../../core/acp/client";
+import type { PlanEntry } from "../../core/acp/sessionUpdates";
 import { type SubagentLaunch, subagentLaunch } from "../../core/acp/subagents";
 import { subagentTitle, type TaskStatus } from "../../core/agent/backgroundTasks";
 import type { Item } from "../../core/agent/conversation";
+import { planText } from "./acpSessionUpdates";
 import { newId } from "./ids";
 import { type SubagentRun, subagentRuns } from "./subagentRuns";
 
@@ -22,6 +24,8 @@ interface Child {
   background: boolean;
   /** The message it is writing (a step ends it). */
   assistant: AssistantItem | undefined;
+  /** Its checklist's step, when it keeps one. */
+  plan?: Extract<Item, { type: "tool" }>;
 }
 
 export class AgentSubagents {
@@ -105,6 +109,26 @@ export class AgentSubagents {
     }
     if (kind === "text") child.assistant.text += chunk;
     else child.assistant.thinking += chunk;
+    subagentRuns.changed();
+  }
+
+  /** A subagent's own checklist (D562): one step in its run, rewritten as the list changes. */
+  plan(child: Child, entries: readonly PlanEntry[]): void {
+    if (!entries.length) return;
+    const { summary, detail } = planText(entries);
+    if (!child.plan || !child.run.items.includes(child.plan)) {
+      child.plan = {
+        type: "tool",
+        id: newId("i"),
+        callId: newId("plan"),
+        name: "acp:think",
+        args: { title: "Plan" },
+        status: "done",
+      };
+      this.addStep(child, child.plan);
+    }
+    child.plan.summary = summary;
+    child.plan.detail = detail;
     subagentRuns.changed();
   }
 

@@ -16,6 +16,7 @@ import { setAgentPermissionHandler } from "../../workbench/permissionPrompts";
 import type { WorkbenchServices } from "../../workbench/services";
 import { registerAgentSlashCommands, registerIdeToolsState } from "./acp";
 import { registerAcpRegistry } from "./acpRegistry";
+import { registerAgentSessions } from "./acpSessions";
 import { registerAgentConfig } from "./agentConfig";
 import { registerAgentEditor } from "./agentEditorCommands";
 import { agentHost } from "./agentHost";
@@ -113,6 +114,7 @@ import {
   SHELL_LINE_INPUT,
 } from "./unattended";
 import { registerUnread } from "./unread";
+import { registerUnsentText } from "./unsentTextStore";
 import { registerUploadCommands } from "./uploads";
 import { registerUsageState } from "./usage";
 import { registerUsageLog } from "./usageLog";
@@ -279,6 +281,9 @@ export function activateAgentCore(
     registerStatusLine(sub, services, sessions, providers);
     registerCodeBlockCommands(sub, services, sessions);
     registerChatCommands(sub, services, sessions);
+    registerAgentSessions(sub, services, sessions);
+    // What was typed and not sent, kept for the next start (D558).
+    registerUnsentText(sub, services);
     registerTurnCommands(sub, services, sessions);
     registerGroupChat(sub, services, sessions);
     registerNewChatMenu(sub, services, sessions);
@@ -889,6 +894,8 @@ export function activateAgentCore(
             questions: pendingQuestions(s),
             findings: latestFindings(s),
             plan: s.plan.peek(),
+            // The prompt the agent expects next: the message box's hint (D562).
+            suggestion: s.suggestion.peek(),
             // The latest turn's wrap-up box, the chat's chapters and proposed tasks (D301–D303).
             wrapUp: latestWrapUp(s.items)?.wrapUp ?? null,
             chapters: chaptersWith(s.items, s.pins),

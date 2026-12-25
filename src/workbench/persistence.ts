@@ -96,6 +96,11 @@ export interface GlobalState {
   teamIconsModel?: boolean;
   /** Extensions' log levels ("Set log level…"): "default" and channel ids → a level name. */
   logLevels?: Record<string, string>;
+  /**
+   * What was typed in chats' message boxes and not sent (D558), by chat, for the next start;
+   * checked where read (core/agent/unsentText.ts).
+   */
+  agentUnsent?: unknown;
 }
 
 export interface AgentHandoff {
@@ -455,6 +460,8 @@ function sanitizeGlobal(data: Record<string, unknown>): GlobalState {
     ...(typeof data.installationId === "string" &&
       /^[0-9a-f]{32}$/.test(data.installationId) && { installationId: data.installationId }),
     ...(typeof data.lastPreset === "string" && { lastPreset: data.lastPreset }),
+    ...(typeof data.agentUnsent === "object" &&
+      data.agentUnsent !== null && { agentUnsent: data.agentUnsent }),
     ...(typeof data.chatsFolded === "object" &&
       data.chatsFolded !== null &&
       !Array.isArray(data.chatsFolded) && {

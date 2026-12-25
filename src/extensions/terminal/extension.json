@@ -143,6 +143,11 @@
         "category": "Terminal"
       },
       {
+        "id": "terminal.copyOutput",
+        "title": "Copy terminal output",
+        "category": "Terminal"
+      },
+      {
         "id": "terminal.scrollToPreviousCommand",
         "title": "Scroll to previous command",
         "category": "Terminal"

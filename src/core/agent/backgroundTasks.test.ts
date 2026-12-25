@@ -5,6 +5,7 @@ import {
   blockedHostsLine,
   capItems,
   chipLines,
+  chipLook,
   commandStatus,
   splitTasks,
   stepsLabel,
@@ -77,6 +78,7 @@ test("the chip: what the rows are and how they stand", () => {
   assert.deepEqual(taskCounts(commands), {
     running: 3,
     serving: 0,
+    terminals: 0,
     done: 12,
     failed: 1,
     stopped: 0,
@@ -198,6 +200,84 @@ test("Stop all: running work the IDE can stop, not a watch or an agent's own", (
     task("pr1", { kind: "pr" }),
     task("bg2", { canStop: false }),
     task("bg3", { status: "done", endedAt: 2, canStop: false }),
+    // A terminal tab (D559): its Stop is its row's, never Stop all's.
+    task("term4", { kind: "terminal", terminal: 4 }),
   ]).map((t) => t.id);
   assert.deepEqual(ids, ["bg1", "s1"]);
+});
+
+test("a terminal tab's menu (D559): the tab, its output, Stop, and Dismiss at any time", () => {
+  const base: BackgroundTask = {
+    kind: "terminal",
+    id: "term4",
+    title: "npm run dev",
+    detail: "Terminal: pwsh · app",
+    status: "running",
+    startedAt: 1,
+    endedAt: null,
+    canStop: true,
+    transcript: false,
+    terminal: 4,
+  };
+  // A command is known to run there: the interrupt is offered, and the row can still be put away.
+  assert.deepEqual(taskActions(base, 0), ["terminal", "copyOutput", "stop", "dismiss"]);
+  // A shell that doesn't say what runs (no shell integration): no Stop, Dismiss instead.
+  assert.deepEqual(taskActions({ ...base, canStop: false }, 2), [
+    "terminal",
+    "copyOutput",
+    "dismiss",
+    "clear",
+  ]);
+  // The command ended, the tab is still open.
+  assert.deepEqual(taskActions({ ...base, status: "done", endedAt: 5, canStop: false }, 1), [
+    "terminal",
+    "copyOutput",
+    "dismiss",
+    "clear",
+  ]);
+  // The tab closed: nothing to show or copy.
+  const closed: BackgroundTask = { ...base, status: "stopped", endedAt: 5, canStop: false };
+  delete closed.terminal;
+  assert.deepEqual(taskActions(closed, 1), ["dismiss", "clear"]);
+  // Never "Mark as ended", a transcript or the background command's output.
+  for (const t of [base, closed])
+    for (const a of ["end", "open", "output", "copy", "toChat", "chat"] as const)
+      assert.ok(!taskActions(t, 1).includes(a));
+});
+
+test("a terminal tab never counts as work: counts, the chip and its icon (D559)", () => {
+  const terminal = (over: Partial<BackgroundTask>): BackgroundTask =>
+    task({ kind: "terminal", id: "term4", terminal: 4, ...over });
+  const running = terminal({});
+  assert.deepEqual(taskCounts([running, task({})]), {
+    running: 1,
+    serving: 0,
+    terminals: 1,
+    done: 0,
+    failed: 0,
+    stopped: 0,
+    total: 2,
+  });
+  // A terminal that printed a server's address is a server.
+  assert.equal(taskCounts([terminal({ serving: true })]).serving, 1);
+  assert.equal(taskCounts([terminal({ serving: true })]).terminals, 0);
+  // Commands and terminals together are still "background commands".
+  assert.deepEqual(chipLines([running, task({ status: "done", endedAt: 2 })]), {
+    title: "2 background commands",
+    detail: "1 completed, 1 running in a terminal",
+  });
+  assert.equal(
+    chipLines([running, terminal({ id: "term5", terminal: 5 })])?.detail,
+    "2 running in terminals",
+  );
+  assert.equal(chipLines([terminal({ status: "failed", endedAt: 3 })])?.detail, "1 failed");
+  // The icon: a spinner only for work.
+  assert.equal(chipLook([running]), "terminal");
+  assert.equal(chipLook([running, task({})]), "working");
+  assert.equal(chipLook([running, task({ serving: true })]), "serving");
+  assert.equal(chipLook([terminal({ serving: true })]), "serving");
+  assert.equal(chipLook([terminal({ status: "done", endedAt: 2 })]), "idle");
+  // As before: a watch alone still shows the spinner.
+  assert.equal(chipLook([task({ kind: "pr" })]), "working");
+  assert.equal(chipLook([]), "idle");
 });

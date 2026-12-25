@@ -150,6 +150,17 @@ unless noted.
 | · What the first real run of started chats showed | D555 |
 | · A chat is the exception; a subagent's task can move into one | D556 |
 | · A saved floating-window list gets the views added since | D557 |
+| · What was typed and not sent is kept across a restart | D558 |
+| · Terminal tabs an agent works in are listed as background tasks | D559 |
+| · Agents show pages in the IDE's own browser pane by default | D560 |
+| · An external agent's background command shows its output while it runs | D561 |
+| · External agents: notices, compaction, several plans, a suggested next prompt, rewind, fork, and their saved sessions | D562 |
+| · The IDE's own agent suggests the next prompt too | D563 |
+| · A browser tab's page keeps running when the layout around it changes | D564 |
+| · An HTML file in a chat's own folder previews with no folder open | D565 |
+| · Pictures an external agent looks at are thumbnails on the work line | D566 |
+| · A work line with nothing to open has no chevron and draws no card | D567 |
+| · The external agent's backend is split by what it does | D568 |
 
 ## Seeded from PLAN §19
 
@@ -19756,3 +19767,367 @@ Without a saved list nothing is written.
 eight); they take it out again.
 
 **Checked.** Unit tests (`floatingDefaults.test.ts`).
+
+## D558 — What was typed and not sent is kept across a restart
+
+**Why.** D544 kept a chat's unsent text while the window was open and no longer: "a restart
+starts clean". After a restart, an update or a crash every message box was empty.
+
+**Decided.**
+- The texts are written to the global state under `agentUnsent`
+  (`extensions/agent/unsentTextStore.ts`): read when the agent starts, written 0.8 s after the
+  last change, before the window or the folder closes (`workspace.onWillClose`, never in the
+  way of closing), and tried on `pagehide`, since a reload of the window asks nobody.
+- The global state and not the chat's own file: a transcript isn't written again for a few
+  typed words, a new chat has no file yet, and a chat with no folder open has no workspace
+  state.
+- Every window shares that record, so a window writes only its own changes into what is
+  stored (`mergeUnsent`: a chat it changed moves to the newest place, one it emptied or sent
+  goes, the other windows' chats stay).
+- `core/agent/unsentText.ts` gained `toJSON` (what is written), `parseUnsent` (what a file
+  holds, only well-formed entries), `load`, and the limits: 200 chats, five waiting texts,
+  20 000 characters a text, 200 000 in all; the oldest go first.
+- A new chat's text is saved as `fresh`. After the restart it goes back to that chat when the
+  chat comes back under its id, else to the next new chat, the newest first, as a waiting
+  text does.
+- The composer records the box through one method, `keepUnsent()`, also for text set without
+  typing (dictation, a message taken back, a picked command). A deleted chat's text is
+  forgotten.
+- State `ide://agent/unsent` (`chats`, `waiting`, and `saved`: whether all of it is written).
+  The hidden command `agent.rereadUnsentText` writes what the window holds, drops it and reads
+  the record again, as a start does.
+
+**Not done.** Text only: attachments and pasted images in the box aren't kept.
+
+**Checked.** Unit tests (`unsentText.test.ts`); `agent-draft-restart-d558` in the app (34
+steps). A script runs inside the window and can't restart the app, so it uses
+`agent.rereadUnsentText` for the restart's part: a chat's text comes back in its box, a new
+chat's goes to the next new chat, a sent text and a deleted chat's text are gone from what is
+saved.
+
+## D559 — Terminal tabs an agent works in are listed as background tasks
+
+**Why.** An agent told to keep a server or a watcher in a terminal the user can see
+(`terminal.start`) left nothing in the chat's Background tasks: the view listed its hidden
+background commands and not the tab, though the tab is where the work runs.
+
+**Decided.**
+- A new task kind, `terminal` (`core/agent/backgroundTasks.ts`). The list is
+  `core/agent/terminalTasks.ts` (`AgentTerminals`, DOM-free); the terminal extension reports
+  to it (`extensions/terminal/agentTabs.ts`).
+- A tab is followed once a chat's agent opens it or types a command into it: the IDE's own
+  agent (caller `agent`) or an external one through the IDE's tools (caller `acp`), with
+  `terminal.create`, `terminal.createInFolder`, `terminal.newWithProfile`,
+  `terminal.sendText`, `terminal.runCommand` or `terminal.start`. A terminal the user opened
+  and typed in themselves is never listed. From then on whatever runs there counts, the
+  user's commands too.
+- It is listed once something runs there: running while a command runs (shell integration's
+  marks; without them, until the tab closes), ended when the command ended or the tab closed.
+  The row's title is the command line, its second line the tab's title or folder. Its id is
+  `term<terminal id>`; `ide://agent/background` gives `terminal`.
+- Row actions: **Show terminal** (`terminal.focus`), **Copy output** (the new command
+  `terminal.copyOutput { id?, lines? }`: the text the terminal shows now, the last 200 lines
+  unless asked, at most 2000), **Stop**, **Dismiss**. Stop types the interrupt (Ctrl+C) a
+  person would press, never closes the tab, and is offered only when a command is known to
+  run there. Dismiss forgets the row, at any time; the tab and what runs there stay.
+- A terminal is the user's as much as the agent's, so it never counts as work: Stop all skips
+  it (`stoppableTasks`), the chip shows a terminal icon in place of the spinner and says "N
+  running in a terminal" (`chipLook`, `taskCounts.terminals`), and the Chats list's dot for
+  work that goes on after a turn ignores it. Nothing there wakes the agent or is stopped with
+  the chat.
+- In memory only: a restart starts empty, as the shells do. Clear finished drops the rows of
+  closed tabs; an open tab stays followed, so its next command is listed again.
+
+**Checked.** Unit tests (`terminalTasks.test.ts`, `backgroundTasks.test.ts`). `agent-terminal-tasks-d559`
+in the app (36 steps). There the first Ctrl+C typed into Git Bash never reached the `node` it
+had started and a second one did: so Stop types it again, up to three times, 1.5 s apart,
+while that same command still runs, and says whether it ended.
+
+## D560 — Agents show pages in the IDE's own browser pane by default
+
+**Seen.** Asked to make a small project and run it, Claude Code opened Chrome, which wasn't
+even running, instead of the IDE's browser tab. Two causes. `browser.open` wasn't among the
+tools listed to external agents: of the browser's commands only `browser.console` was. And
+the note they get named Chrome (how to drive a real one) but never the IDE's own browser.
+
+**Decided.**
+- `browser.open` is `agent: "core"`: listed, as `browser_open`.
+- The note to external agents (`ideToolsNote`, `extensions/agent/openFolder.ts`) says: to
+  show, run or test a page (the project's dev server, an HTML file, a site), open it in the
+  IDE's own browser pane, which the user sees beside the chat, with `browser.open { url }` or
+  `{ path }`; that is the default. A real Chrome, Edge or Brave is for when the user asks for
+  one, when `ide://browser` shows they already have one connected, or when the page needs
+  their own sign-in or something the pane can't show.
+- The MCP server's instructions (`src-tauri/src/mcp/handler.rs`) say the same in short: the
+  pane by default, a real browser when the user asks or the page needs their sign-in.
+- The built-in agent's context line (`extensions/agent/context.ts`) says a page to show, run
+  or test opens in the IDE's own browser by default, and a real one only when the user asks
+  or the page needs it.
+
+Wording and one listing: an agent may still not follow it.
+
+**Not checked.** Whether Claude Code now uses the pane by itself was not tried.
+
+## D561 — An external agent's background command shows its output while it runs
+
+**Why.** D524 and D525 list an external agent's own background commands, but the agent runs
+them inside itself and the IDE has no process to read. A row said "Its output shows here when
+the agent reads it" and showed only what the agent itself read of the command: for a server
+left running, often nothing.
+
+**Decided.**
+- Claude Code writes a background command's output to a file and names it: in its reports
+  (`outputFilePath` on `async_task_spawned` / `async_task_progress`), and in the launching
+  step's answer ("Output is being written to: …"), which `backgroundOutputPath` reads for an
+  agent whose reports don't name it (`core/acp/backgroundCommands.ts`).
+- `extensions/agent/acpBackground.ts` reads that file every second while the command runs,
+  and once more at its end, so its last lines are there before the row ends. One timer for
+  all of a chat's commands; a flood is caught up with over a few reads, and of a file far
+  ahead only the end the list would keep is read.
+- From its first text on, the file alone is the row's output: what the agent later reads of
+  the command isn't written a second time. The agent's end mark as the file's last line
+  (`[exited with code N]`, `[killed]`) is kept out of the output (`tailOutput`); it gives the
+  exit code, and for an agent that sends no reports it ends the row. A line a command prints
+  that only looks like the mark is shown as soon as more follows it.
+- The "shows here when the agent reads it" line is now the row's `emptyNote`, not a first
+  line of its output, and goes once a file is known. A file that can't be read leaves the row
+  as it was before. A reported task that is no shell command (a monitor, a workflow) has no
+  file read.
+- **A new Tauri command, `acp_task_output_read { path, offset }`**
+  (`src-tauri/src/ipc/acp_agents.rs`, wrapper `acpAgentsIpc.readTaskOutput`). This is a
+  deliberate, narrow exception to "fs access is scoped to the open workspace and app dirs":
+  the agent writes the file in the system's temp directory, outside both. The command only
+  reads, and only an absolute path named `…/tasks/<name>.output` under the system's temp
+  directory (on Unix `/tmp` too, where agents write whatever `TMPDIR` says). The name and the
+  place are checked on the path as asked for and again once links are resolved, it must be a
+  regular file, and one call returns at most 256 KiB from a byte offset, never ending inside
+  a character. A file that isn't there yet is an empty answer.
+
+Extends D525. A replayed session starts none of this.
+
+**Checked.** Unit tests (`backgroundCommands.test.ts`, `acpBackground.test.ts`), the Rust
+tests in `acp_agents.rs` (other names, other folders, a folder, a relative path, a file
+outside the roots; reads from an offset), and `acp-live-output-d561` in the app (25 steps).
+
+## D562 — External agents: notices, compaction, several plans, a suggested next prompt, rewind, fork, and their saved sessions
+
+**Why.** ACP agents can say more about a session than their answer and steps, and do more
+with it than start and load, when the client declares that it takes it. The IDE declared
+none of this, so a notice came as a bold line in the answer, editing an earlier message
+started the agent over with a recap, a fork's agent knew the conversation only from a recap,
+and sessions started in the agent's own terminal app couldn't be opened here.
+
+**Tried first** against the real Claude Code adapter (0.119.2) with a probe. Declaring
+`plan: {}`, `session: { compaction, notices, cursors, rewind, promptSuggestions }` and
+`_meta["subagent-transcript"]: true` beside the async-tasks declaration of D525 works. Then:
+- `prompt_suggestions_update` and `session_info_update._meta.promptSuggestions` both arrive,
+  after the turn's result.
+- `compaction_update` goes in_progress, then completed with the summary, then a second
+  completed with figures.
+- `cursor_update` `before:<id>` with `rewind` arrives as each prompt after the first is
+  taken.
+- `session/rewind` answers `{}` after `session_rewound`, and the agent then no longer
+  remembers the rewound turn.
+- `session/fork` returns a new session id; `session/list` lists sessions by cwd.
+- With `subagent-transcript`, a subagent's own words arrive as message chunks marked with its
+  launch step.
+
+**Decided.** `core/acp/sessionUpdates.ts` reads the updates (leniently: what doesn't parse is
+null and the old behavior stands), `core/acp/client.ts` declares them in `initialize` and has
+`rewind`, `forkSession`, `listSessions` and `setSessionTitle`, and
+`extensions/agent/acpSessionUpdates.ts` puts them in the chat the way the IDE's own agent
+shows the same things.
+
+What the chat shows:
+- **A notice** is a notice line in the chat, not a bold line in the answer. The same notice
+  twice in a row is one line; a long one is cut, with the whole text behind it.
+- **Compaction** is the row the IDE's own has: "Summarizing the conversation…" while it runs
+  (a `pending` summary item), then "Summarized N earlier messages" with the agent's summary
+  inside. One that fails is a notice; one that never ends is dropped at the end of the turn.
+- **Plans by id.** The main plan is the chat's plan card. A subagent's checklist
+  (`plan:<its launch step>`) is a "Plan" step in its own run, rewritten as it changes, and
+  never over the chat's plan (`acpSubagents.ts` `plan`). A plan written as a document is a
+  message rewritten in place. Claude Code's approved plan-mode plan isn't shown twice: its
+  approval card had it.
+- **A subagent's own words** go to its run, so its row in Background tasks has its whole
+  conversation, and "Continue in a chat" (D556) carries it.
+- **The suggested next prompt** is the message box's hint, followed by "(Tab)". Tab in an
+  empty box takes it into the box, to send or change. Only with the new setting
+  `agent.promptSuggestions.enabled`, off by default (AGENTS.md rule 8: it costs the agent one
+  more model request a turn). It is declared when the agent starts, so the setting applies
+  from the agent's next start. `suggestion` is in `ide://agent/session`; it isn't saved.
+
+Rewind, tied into the IDE's own retry, edit and restore:
+- The place the agent announces as it takes a prompt is kept by that message's id
+  (`MessageCursors`, saved with the chat as `acpCursors`, the newest 200).
+- When a cut starts at one of the user's messages the agent has a place for
+  (`sessionRewind.ts` `cutFrom`), its own session is rewound (`acp.ts` `rewindTo`) and goes on
+  with everything before intact, instead of being started over with a recap. Files are still
+  put back by the IDE's checkpoints.
+- When it can't, it starts over with a recap as before: the chat's first message, a place
+  before a compaction (its places are cleared then), an agent without rewind, one whose
+  folder changed or whose session was lost.
+
+Fork, tied into `agent.forkSession`:
+- The agent's own session is forked too, from the same message (`forkAt`, ACP
+  `session/fork`), so the fork's agent remembers the conversation itself.
+- Not when the fork goes to another agent, during a turn, or for a chat with no folder open;
+  then, and when the agent can't, the fork starts with a recap as before.
+
+The agent's saved sessions (`acpSessions.ts`; an agent with `session/list`):
+- `agent.agentSessions { agent?, all?, archived? }`: the sessions the agent saved for the
+  open folder, newest first, those started outside the IDE included, each with the chat that
+  already holds it.
+- `agent.openAgentSession { agent?, id, cwd? }`: opens one as a chat. The agent replays the
+  conversation and the replay becomes the chat (`acp.ts` `replaying`: nothing is run, watched
+  or listed as a task for it); the agent then goes on with all it remembers. A session a chat
+  already holds opens that chat.
+- `agent.renameAgentSession { agent?, id, title? }`: renames it in the agent's own list (ACP
+  `session/set_title`); the chat that holds it takes the name too.
+- `agent.archiveAgentSession { agent?, id, archived? }`: hidden from the IDE's list. Kept in
+  the IDE; nothing is deleted and the agent keeps the session.
+- `agent.browseAgentSessions`: "Agent sessions…" in the command palette, a list to pick from
+  with Open, Rename and Archive.
+- A chat's meta carries `agentSession`, the id of the agent's session it holds.
+
+An agent that sends none of this behaves as before: every piece has its fallback.
+
+**Not done, and limits.**
+- Archive is the IDE's own list; the agent isn't told.
+- A session opened from the list must belong to the open folder.
+- Subagents stay runs under their chat, not sessions with ids of their own: of the adapter's
+  two subagent forms one hides the launch step and the other needs giving up structured
+  background tasks.
+- `session/resume` isn't used: `session/load` works and is what restarts were tried with.
+
+**Checked.** Unit tests (`sessionUpdates.test.ts`, `acp.test.ts`), and the probe above
+against the real adapter. `acp-sessions-d562` in the app (75 steps), against the mock agent
+started with `--d562`; `acp-parity-d489`, `acp-m7-6`, `acp-tools-m7-6`, `acp-group-m7-11` and
+the background-task scripts still pass.
+
+## D563 — The IDE's own agent suggests the next prompt too
+
+**Why.** D562 shows the next prompt an external agent suggests. The IDE's own agent had
+nothing to show in the same place.
+
+**Decided.**
+- The same setting, `agent.promptSuggestions.enabled` (off by default), the same hint in the
+  message box and the same Tab.
+- After a turn that ended with an answer, one short request goes to the model that answered
+  (`core/agent/promptSuggestion.ts`, `extensions/agent/promptSuggestion.ts`): the last six
+  messages of the user and the agent, at most 4000 characters, and a prompt that asks for
+  the user's next message in 2 to 12 words, or the word NONE. Of the answer one line is
+  kept; several lines, NONE or more than 200 characters give no hint.
+- Nothing waits on it and nothing shows while it runs: the chat stays idle, no item is added,
+  a failure is silent. The answer is dropped when the chat is no longer as it was asked about
+  (a new turn, a new item, text in the box), and the next message ends the request.
+- It isn't asked after Stop or an error, while a question, a permission or a plan waits, in
+  a group chat, for a helper or a run nobody watches, past the chat's budget, or with text
+  already in the box.
+- Usage: its own source, "Prompt suggestions", on the Usage page. Its cost is added to the
+  chat's total, so it counts toward `agent.budget.perChat`; the context meter and the turn's
+  own cost stay the turn's.
+
+**Checked.** Unit tests (`promptSuggestion.test.ts`); `agent-suggest-next-d563` in the app
+(22 steps).
+
+## D564 — A browser tab's page keeps running when the layout around it changes
+
+**Seen.** With a localhost page in the browser tab, opening Settings (the floating window)
+made the page blink white and load again; sometimes it froze until Refresh.
+
+**Cause.** The page is an iframe inside the tab's element. When the dock's tree changed
+shape, the new tree was built apart and swapped in, so every group left the document for a
+moment, and an iframe that leaves the document loads again. Opening Settings was enough: its
+group is a new node of the tree.
+
+**Decided.**
+- `workbench/dock/moveInto.ts`: an element is moved with `moveBefore` where the engine has it
+  (Chromium 133 on, and so WebView2), which keeps what runs in it: an iframe's page, the
+  keyboard focus, a running transition. Elsewhere, and for an element that isn't in the page
+  yet, it is appended as before.
+- `render.ts`: the new splits go in beside the old ones, each group is moved into its cell
+  with `moveInto`, then what is left of the old tree is removed. `group.ts` moves a tab's
+  view the same way when it comes from another group of the window.
+- `ide://browser` and `browser.list` gain `documents`: how many documents the tab has
+  loaded. A page that loads again adds one, so a test can tell.
+
+**Still reloads.** A tab whose own group leaves the screen: its region hidden, or another
+group maximized. And everything on an engine without `moveBefore`.
+
+**Checked.** Unit tests (`moveInto.test.ts`). `browser-keeps-page-d564` in the app
+(Windows only, 23 steps).
+
+## D565 — An HTML file in a chat's own folder previews with no folder open
+
+**Why.** A chat with no folder open works in a folder of its own (D474). A page the agent
+made there couldn't be shown: the browser tab's static preview serves the workspace's folders
+only.
+
+**Decided.**
+- With no folder open, a file in a chat's own folder is previewed from that folder
+  (`extensions/browser/address.ts` `chatFolderHolding`), so the page's relative links and
+  scripts load. The tab reads and shows addresses against that folder (`shownRoots`:
+  "game/index.html"), and reloads when one of its files changes.
+- `browser.open` reads a relative `path` (or a file given as `url`) against the calling
+  chat's folder. A file anywhere else is refused with what to do: pass a path inside the
+  chat's folder, or open the file's folder first.
+- Rust: `browser_proxy` (`src-tauri/src/ipc/browser.rs`) serves a folder outside the
+  workspace only when `agent::scratch::within` says it is a chat's folder, or inside one.
+  The frontend only picks the folder to ask for; the proxy does the check.
+
+**Checked.** Unit tests (`address.test.ts`). `browser-chat-folder-d565` in the app (15
+steps).
+
+## D566 — Pictures an external agent looks at are thumbnails on the work line
+
+**Why.** A picture in an external agent's step (a screenshot it took, an image file it read)
+was drawn whole under the work line, as a picture the agent made for the user would be. The
+built-in agent's screenshots are small thumbnails at the end of the line.
+
+**Decided.**
+- `view/turns.ts`: `stepLooks` (what an external agent's step looked at) and `stepResults`
+  (a step's result for the built-in agent: generate_image, a connector's image, D381).
+  Looks are thumbnails at the end of the folded work line and whole in the step's row once
+  the group is open; a click opens the viewer with the whole image (`chatImageShots`).
+  Results show whole under the line as before.
+- A step that ran `workbench.screenshot` or `browser.screenshot` through the IDE's tools
+  counts as "took a screenshot" in the line's summary, where the agent says which tool a step
+  ran.
+- The data is unchanged, and a picture in the agent's message still shows whole.
+
+**Checked.** Unit tests (`turns.test.ts`); `acp-parity-d489` in the app (109 steps).
+
+## D567 — A work line with nothing to open has no chevron and draws no card
+
+**Seen.** Opening "Piecing it together…" before any step arrived drew an empty outlined box
+under the line.
+
+**Decided.** `workHasRows` (`view/turns.ts`) says whether an open group would show a row: a
+step, or thinking or text that isn't blank. Without one the line has no chevron (its room is
+kept, so nothing moves when the first row arrives), a click does nothing, and no card is
+drawn (`view/work.ts`, `agent-work.css` `.agent-work-header.is-empty`). The user's choice to
+open it stays, so the card appears with the first row. The same in a subagent's transcript
+(`taskTranscript.ts`).
+
+**Checked.** Unit tests (`turns.test.ts`).
+
+## D568 — The external agent's backend is split by what it does
+
+**Seen.** `acp.ts` had grown to 1844 lines, well past the soft cap. Three jobs in it are read
+by themselves: answering what the agent asks the IDE for, its mode and model settings, and
+putting a turn's changes under review.
+
+**Decided.** Pure moves: no logic, order or message text changed. `AgentRequests`
+(`acpRequests.ts`: permission cards, file reads and writes kept to its folders, its
+terminals), `AgentSettings` (`acpSettings.ts`: the mode matched to the IDE's permission
+settings and the chat's mode, the model settings, `LAUNCH_SETTING`) and `TurnChanges`
+(appended to `acpChanges.ts`, beside `TurnWatch`). Each takes a small host interface of
+closures and the maps it needs, not the backend itself; `AcpBackend` reaches them through
+`requests`, `settings` and `changes`, and what other files call on it is the same. The
+tool-call branch of `onUpdate` stays where it is: it touches nearly all of the backend's
+state and is read with the rest of `onUpdate`. `acp.ts` is 1156 lines.
+
+**Checked.** A script compared every moved block with the original (the same apart from
+dropped `private` words and one assignment that goes through the host); tsc, biome, the unit
+tests, and the external-agent scripts in the app.

@@ -15,6 +15,10 @@ export interface Shot {
   /** Base64 PNG (this session) or a data: URL (a saved, compressed preview, D156). */
   image: string;
   caption: string;
+  /** A file name for the viewer's actions, when it has one (a chat image's). */
+  name?: string;
+  /** The whole image as a data: URL, when `image` may be a reduced preview (D381). */
+  full?: () => Promise<string | null>;
 }
 
 /** An `<img>` source for a shot's image (raw base64 PNG or already a data: URL). */
@@ -155,7 +159,13 @@ function itemData(item: ViewerItem | undefined): AttachmentData | null {
 export function openShots(shots: readonly Shot[], index: number): void {
   trackPointer();
   openViewer(
-    shots.map((s) => ({ kind: "image" as const, image: s.image, caption: s.caption })),
+    shots.map((s) => ({
+      kind: "image" as const,
+      image: s.image,
+      caption: s.caption,
+      ...(s.name && { name: s.name }),
+      ...(s.full && { full: s.full }),
+    })),
     index,
   );
 }

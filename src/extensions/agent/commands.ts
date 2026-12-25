@@ -5,6 +5,7 @@
 import { customModeId, findCustomMode, modeAllows } from "../../core/agent/chatModes";
 import { conversationMarkdown } from "../../core/agent/compact";
 import { contextMentionCard } from "../../core/agent/mentions";
+import { unsentText } from "../../core/agent/unsentText";
 import { agentStoreIpc } from "../../core/ipc/agent";
 import { indexIpc } from "../../core/ipc/fs";
 import { openerIpc } from "../../core/ipc/system";
@@ -64,6 +65,9 @@ export async function deleteChat(
   for (const t of dock.tabs("diff"))
     if ((t.viewState as { agent?: string } | null)?.agent === id) await dock.closeTab(t.id, true);
   sessions.forget(id);
+  // What was typed in its box and not sent goes too (D558), once its tabs are closed: a box
+  // going away keeps its text.
+  unsentText.forget(id);
   await agentStoreIpc.delete(id);
   sessions.changed();
 }

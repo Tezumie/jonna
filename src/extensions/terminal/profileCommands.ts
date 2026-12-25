@@ -2,6 +2,8 @@
 // merged with settings (profiles.ts), the default one, the "+ ▾" menu, and the commands
 // `terminal.newWithProfile`, `terminal.selectDefaultProfile`, `terminal.profileMenu`,
 // `terminal.configureSettings`.
+
+import type { Caller } from "../../core/dispatcher/types";
 import { ptyIpc, type TerminalShells } from "../../core/ipc/process";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { s } from "../../core/schema/index";
@@ -55,6 +57,8 @@ export interface ProfileCommandHost {
   ): Promise<{ tabId: string; t: TerminalInstance }>;
   /** The ▾ menu's hidden terminals part (D217, hiddenCommands.ts); empty when none are hidden. */
   hiddenMenu(): MenuItem[];
+  /** A chat's agent opened this terminal (D559, agentTabs.ts). */
+  noteAgent(caller: Caller, t: TerminalInstance): void;
 }
 
 export function registerTerminalProfiles(
@@ -215,7 +219,7 @@ export function registerTerminalProfiles(
           .optional(),
       }),
       effects: ["exec"],
-      run: async ({ profile, cwd }) => {
+      run: async ({ profile, cwd }, ctx) => {
         const name = profile ?? (await pickProfile("Select a profile for the new terminal", true));
         if (!name) return { id: null };
         const p = await byName(name);
@@ -229,6 +233,7 @@ export function registerTerminalProfiles(
         }
         if (!p) throw new Error(`No terminal profile named "${name}". See ide://terminals.`);
         const { tabId, t } = await host.createTerminal(cwd, true, p.name);
+        host.noteAgent(ctx.caller, t);
         return { id: t.id, tabId, profile: p.name, shell: t.info.shell, cwd: t.info.cwd };
       },
     }),

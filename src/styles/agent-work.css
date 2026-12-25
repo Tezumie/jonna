@@ -151,6 +151,17 @@
     width: var(--size-icon-sm);
     height: var(--size-icon-sm);
   }
+  /* Nothing to open yet (it has only started thinking): no chevron, its room kept so the line
+     doesn't move when the first step arrives. */
+  .agent-work-header.is-empty {
+    cursor: default;
+  }
+  .agent-work-header.is-empty:hover {
+    color: var(--fg-muted);
+  }
+  .agent-work-header.is-empty .agent-work-chevron {
+    visibility: hidden;
+  }
   /* The status line changes calmly: the old phrase fades out, the new one in (work.ts). */
   .agent-work-label {
     transition:
@@ -342,7 +353,9 @@
     margin: 0;
     color: inherit;
   }
-  .agent-step > .agent-shot {
+  .agent-step > .agent-shot,
+  /* What an external agent's step looked at: whole in its row. */
+  .agent-step > .agent-images {
     margin: 0 var(--space-4) var(--space-3);
   }
   .agent-narration {

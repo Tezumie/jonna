@@ -19,7 +19,8 @@
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".menu button.menu-item", "limit": 12, "html": 3000 },
-      "expect": { "$length": 7 },
+      // Eight since Instructions joined them (D553).
+      "expect": { "$length": 8 },
       "timeoutMs": 3000
     },
     {

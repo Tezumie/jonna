@@ -81,6 +81,8 @@ export interface AsyncTaskUpdate {
   /** `state` only: how it ended, or null while it runs. */
   end?: BackgroundEnd | null;
   summary?: string;
+  /** The file its output is written to as it runs (a shell task's, D561), an absolute path. */
+  outputFilePath?: string;
 }
 
 /** Reads one of the three updates; null for every other update. */
@@ -116,5 +118,107 @@ export function asyncTaskUpdate(update: unknown): AsyncTaskUpdate | null {
               : null,
     }),
     ...(text(u.summary) && { summary: text(u.summary) }),
+    ...(text(u.outputFilePath) && { outputFilePath: text(u.outputFilePath) }),
+  };
+}
+
+/** Is `path` absolute, on Windows (a drive or a share) or POSIX? */
+const absolute = (path: string): boolean => /^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(path);
+
+/**
+ * The file a background command's output goes to (D561), out of the launch step's answer
+ * ("… Output is being written to: C:\…\tasks\b8c6.output. …"): for an agent whose reports
+ * don't name it. The path may hold spaces; it ends at its first `.output` that a full stop,
+ * white space or the text's end follows.
+ */
+export function backgroundOutputPath(output: string): string | null {
+  const found = /output is being written to:[ \t]*([^\r\n]*?\.output)(?=\.?(?:\s|$))/i.exec(output);
+  const path = found?.[1]?.trim() ?? "";
+  return absolute(path) ? path : null;
+}
+
+/** One read of the output file from `OutputTail.offset` (Rust: `acp_task_output_read`). */
+export interface OutputFileRead {
+  text: string;
+  /** Where the next read starts, in bytes. */
+  nextOffset: number;
+  /** The file's size now, in bytes (0 while there is none). */
+  size: number;
+}
+
+/** Where a command's output file has been read to. */
+export interface OutputTail {
+  /** Where the next read starts, in bytes. */
+  offset: number;
+  /**
+   * A last line kept back from the shown output: the agent's end mark (`[exited with code 0]`,
+   * `[killed]`), or the start of what may become one.
+   */
+  held: string;
+}
+
+export const newOutputTail = (): OutputTail => ({ offset: 0, held: "" });
+
+/** How the file itself says the command ended. */
+export interface OutputEndMark {
+  how: BackgroundEnd;
+  exitCode: number | null;
+}
+
+const END_MARK = /^\[(?:exited with code (-?\d+)|killed)\]\r?\n?$/;
+const END_MARK_START = /^\[exited with code -?\d*$/;
+const END_MARK_TEXTS = ["[exited with code ", "[killed]"];
+
+function endMark(line: string): OutputEndMark | null {
+  const found = END_MARK.exec(line);
+  if (!found) return null;
+  if (found[1] === undefined) return { how: "stopped", exitCode: null };
+  const exitCode = Number(found[1]);
+  return { how: exitCode === 0 ? "done" : "failed", exitCode };
+}
+
+/** Could `line` (no line break yet) still become the end mark? */
+const mayBecomeEndMark = (line: string): boolean =>
+  line.length > 0 &&
+  !line.includes("\n") &&
+  (END_MARK_TEXTS.some((t) => t.startsWith(line)) || END_MARK_START.test(line));
+
+/**
+ * Where to read from when the file is `size` bytes and `offset` of them were read: on, unless
+ * more than `limit` is waiting (the list keeps no more than that), then only its last `limit`.
+ */
+export function outputTailFrom(offset: number, size: number, limit: number): number {
+  if (size < offset) return size;
+  return size - offset > limit ? size - limit : offset;
+}
+
+export interface OutputTailStep {
+  tail: OutputTail;
+  /** What to add to the shown output. */
+  append: string;
+  /** The end mark, while it is the file's last line (it isn't shown). */
+  mark: OutputEndMark | null;
+  /** The mark stood through a read that brought nothing new: the command is over. */
+  settled: boolean;
+}
+
+/**
+ * Takes one read into the tail. The end mark the agent writes as the file's last line is kept
+ * out of the output and given as `mark`; a line a command prints that only looks like one is
+ * shown as soon as more follows it. `last`: no read comes after this one, so nothing that is
+ * not the mark stays kept back.
+ */
+export function tailOutput(tail: OutputTail, read: OutputFileRead, last = false): OutputTailStep {
+  const pending = tail.held + read.text;
+  // The last line: after the last line break that isn't the text's own end.
+  const lineStart = pending.lastIndexOf("\n", pending.length - 2) + 1;
+  const lastLine = pending.slice(lineStart);
+  const mark = endMark(lastLine);
+  const hold = mark !== null || (!last && mayBecomeEndMark(lastLine));
+  return {
+    tail: { offset: read.nextOffset, held: hold ? lastLine : "" },
+    append: hold ? pending.slice(0, lineStart) : pending,
+    mark,
+    settled: mark !== null && read.text === "",
   };
 }

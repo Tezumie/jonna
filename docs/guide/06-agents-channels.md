@@ -473,7 +473,43 @@ Other ACP agents go in `agent.externalAgents` (`{ "name": { "command": "…", "a
 - **Their slash commands** appear in the "/" list while the chat uses the agent, and a command
   the agent has is the agent's: `/compact`, `/context`, `/clear` or `/review` go to it, not to the
   IDE. **Compact session** in the details panel sends it its own `/compact`.
-- **Their plan** is the chat's Plan card, updated as they work.
+- **Their plan** is the chat's Plan card, updated as they work. A subagent's own checklist
+  doesn't replace it: it is a **Plan** step in that subagent's run in Background tasks, where
+  the subagent's own words show too. A plan an agent writes as a document shows as a message
+  that is rewritten as the plan changes.
+- **Notices** from the agent (a connector that failed, a limit) are a line in the chat, not
+  part of its answer.
+- **When the agent summarizes its own conversation** (its `/compact`, or its context getting
+  full), a row reads "Summarizing the conversation…" and then "Summarized N earlier messages";
+  open it for the agent's summary.
+- **Edit, restore and retry rewind the agent.** When you edit or restore one of your messages
+  and the agent can go back to that point (Claude Code can), its own session forgets
+  everything from that message on and carries on with all that came before, instead of being
+  started over with a recap. Your files are put back by the IDE's checkpoints as always. It
+  starts over with a recap, as before, at the chat's first message, at a point before the
+  agent summarized, and with an agent that can't rewind.
+- **A fork takes the agent's memory along.** Forking a chat forks the agent's own session
+  too, from the same message, so the fork's agent remembers the conversation itself. Where it
+  can't (the fork goes to another agent, the agent has no fork), the fork gets a recap.
+- **The agent's own saved sessions.** **Agent sessions…** in the command palette lists the
+  sessions the agent saved for the open folder, newest first, also those you started in its
+  own terminal app. Pick one to **Open as a chat** (the agent replays the conversation into a
+  chat and goes on from it with all it remembers), **Rename…** (in the agent's own list too)
+  or **Archive** (hidden from this list only; nothing is deleted, and **Archived…** at the
+  list's end shows it again). A session opens only in the folder it belongs to.
+- **A suggested next prompt.** With **Suggest the next prompt** on
+  (`agent.promptSuggestions.enabled`, off by default), an agent that can (Claude Code)
+  suggests what you might ask next; it shows as the message box's hint and **Tab** takes it.
+  The agent is told when it starts, so the setting applies from its next start.
+- **Background commands show their output while they run** where the agent writes it to a
+  file and says which (Claude Code does); see
+  [Background tasks](05-agent.md#background-tasks).
+- **Pictures the agent looked at** (a screenshot it took, an image file it read) are small
+  thumbnails at the end of the work line, and whole in the step once you open the line.
+  Pictures in its answer show whole.
+- **Pages open in the IDE's browser.** Asked to show, run or test a page, an agent opens it
+  in the IDE's browser tab. It uses a real Chrome, Edge or Brave only when you ask, when you
+  already have one connected, or when the page needs your own sign-in.
 - **Plan and Ask** put the agent in its own read-only mode when it has one (Claude Code's plan
   mode, Codex's read-only). A plan written in Plan ends with **Build**.
 - **Approval cards** show what is asked (the changed lines, the plan, the command) and the
@@ -486,8 +522,9 @@ Other ACP agents go in `agent.externalAgents` (`{ "name": { "command": "…", "a
   to the agent through the IDE's tools (`agent.mcpTools`, `agent.callMcpTool`), and so is what
   the built-in agent has for a chat: its attached files, saving one into the project, images,
   memory, skills, notifications, other chats (`agent.lentTools`, `agent.useTool`).
-- **Not there yet:** steps inside an agent's own subagents show as plain steps, and its
-  settings beyond model, effort and mode aren't shown.
+- **Its own subagents** are rows in Background tasks: a subagent's steps, words and plan show
+  in its run there, not in the chat. The IDE can't stop one that is running; the agent does.
+- **Not there yet:** its settings beyond model, effort and mode aren't shown.
 - **Guardian.** When Codex has its Guardian review a command, the command's row says so
   ("Guardian: approved · low risk"); open it for the reasoning. A command Guardian stopped shows
   as its own row.
@@ -547,6 +584,7 @@ To let other agents use the IDE's commands over MCP, see
 | Schedule a message to the agent… / Scheduled messages… | Schedules and lists messages for later. |
 | Browse agents from the ACP registry | Opens the registry's agents. |
 | Select the external agent's model… | Picks an external agent's model. |
+| Agent sessions… | Lists an external agent's own saved sessions for the open folder: open as a chat, rename, archive. |
 | Send selection to Claude Code (Ctrl+K Alt+K) | @-mentions the selection in Claude Code. |
 
 ## Settings

@@ -580,7 +580,7 @@ Settings → **Agent** groups the agent's settings in sections. [Open settings](
 | Section | What's in it |
 |---|---|
 | Models and context | The default, plan, build and backup models, effort, thinking, context lengths, prompt cache, Ollama, providers, custom modes, the codebase index. |
-| Conversation | Text size, Ctrl+Enter to send, what a message sent while it works does, wrapping code blocks, streaming, chat names, cards, notifications, the details panel, the projects folder. |
+| Conversation | Text size, Ctrl+Enter to send, what a message sent while it works does, wrapping code blocks, streaming, chat names, the suggested next prompt, cards, notifications, the details panel, the projects folder. |
 | Context and tools | The repository map, prices and budget, usage history, excluded files, subagents, group chats and channels, web fetch and search, other tools' configs, rules and skills turned off, @docs, the main agent's name and face. |
 | Memory | Project memory and its tidy-up. |
 | Execution and approvals | Commands, auto-approve, read-only paths, hooks, IDE control and the protections. |
@@ -596,6 +596,7 @@ Settings not covered on the other pages:
 | `agent.textSize` | `default` | The chat's text size (`small`, `default`, `large`). |
 | `agent.codeBlockWordWrap` | `false` | Wrap long lines in the chat's code blocks. |
 | `agent.streamText` | `true` | Show answers as they arrive. |
+| `agent.promptSuggestions.enabled` | `false` | **Suggest the next prompt**: after each turn the agent predicts what you'll ask next and shows it as the message box's hint (Tab takes it). One more short model request a turn. For an external agent that can (Claude Code), it applies from the agent's next start. |
 | `agent.cacheTtl` | `5m` | How long Anthropic keeps the cached prompt (`5m`, `1h`). |
 | `agent.thirdPartyConfigs` | `true` | Read other AI tools' rules and commands (`CLAUDE.md`, `.cursor/rules`…). |
 | `agent.ideControl` | `true` | Ask before the agent changes the IDE itself, even with full access. |

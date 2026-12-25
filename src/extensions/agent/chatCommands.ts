@@ -2,6 +2,7 @@
 // in its saved file, without touching when it was last active. Also agent.showMessage (a thread's
 // "Show it in the conversation").
 import { forkedChat, storedImageIds } from "../../core/agent/forks";
+import { unsentText } from "../../core/agent/unsentText";
 import { agentStoreIpc, chatFilesIpc } from "../../core/ipc/agent";
 import type { DisposableStore } from "../../core/lifecycle/index";
 import { s } from "../../core/schema/index";
@@ -224,6 +225,33 @@ export function registerChatCommands(
         ...(own !== null && { before: true }),
       });
       if (!copy) throw new Error(`That chat has no message ${item}.`);
+      // An external agent that can fork its own session does (D562): the fork's agent then
+      // remembers the conversation itself, up to the same message, where before it started
+      // anew with a recap. Not when the fork goes to another agent, nor mid-turn.
+      const external = loaded?.external;
+      if (
+        external &&
+        !to &&
+        !external.scratch &&
+        loaded.status.peek() === "idle" &&
+        loaded.model.peek() === `acp/${external.config.name}`
+      ) {
+        const all = Array.isArray(saved.items)
+          ? (saved.items as { id?: unknown; type?: unknown }[])
+          : [];
+        const at = item === undefined ? -1 : all.findIndex((i) => i?.id === item);
+        // What the fork leaves out starts at the next message of the user's.
+        const next =
+          item === undefined
+            ? undefined
+            : all.find((i, n) => i?.type === "user" && (own !== null ? n >= at : n > at));
+        const before = typeof next?.id === "string" ? next.id : null;
+        const ref = await external.forkAt(before).catch(() => null);
+        if (ref) {
+          copy.acpResume = ref;
+          copy.meta = { ...(copy.meta as Record<string, unknown>), agentSession: ref.id };
+        }
+      }
       const fork = newId("s");
       await agentStoreIpc.save(fork, JSON.stringify(copy));
       // Its images whole, not only their previews (D381: they're kept by chat).
@@ -300,6 +328,8 @@ export function registerChatCommands(
           if ((t.viewState as { session?: string } | null)?.session === r.id)
             await dock.closeTab(t.id, true);
         sessions.forget(r.id);
+        // After its tabs closed (D558): a box going away keeps its text.
+        unsentText.forget(r.id);
         await agentStoreIpc.delete(r.id).catch(() => {});
         deleted++;
       }

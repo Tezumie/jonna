@@ -4,7 +4,7 @@
 // Background tasks view (agent.showBackgroundTasks). It replaces the strip of background
 // commands that sat above the message box (D201, D286): the view lists them, with their output.
 
-import { chipLines } from "../../../core/agent/backgroundTasks";
+import { chipLines, chipLook } from "../../../core/agent/backgroundTasks";
 import { h, on } from "../../../core/dom/index";
 import { type Disposable, DisposableStore } from "../../../core/lifecycle/index";
 import { effect } from "../../../core/reactive/index";
@@ -48,18 +48,15 @@ export class BackgroundChip implements Disposable {
     setTooltip(dismiss, "Dismiss", "agent.clearBackgroundTasks");
     this.store.add(on(dismiss, "click", () => run("agent.clearBackgroundTasks", { session })));
     this.element = h("div", { class: "agent-bgchip-row" }, open, dismiss);
-    let shownIcon: "working" | "serving" | "idle" | null = null;
+    let shownIcon: ReturnType<typeof chipLook> | null = null;
     this.store.add(
       effect(() => {
         const tasks = backgroundTaskSource.value?.tasks(session) ?? [];
         const lines = chipLines(tasks);
         const running = tasks.some((t) => t.status === "running");
-        // A spinner only while something works; servers that are up show a server (D367).
-        const look = tasks.some((t) => t.status === "running" && !t.serving)
-          ? "working"
-          : running
-            ? "serving"
-            : "idle";
+        // A spinner only while something works; servers that are up show a server (D367), a
+        // terminal tab with something running a terminal (D559).
+        const look = chipLook(tasks);
         this.title.textContent = lines?.title ?? "";
         this.detail.textContent = lines?.detail ?? "";
         open.classList.toggle("is-running", running);
@@ -73,7 +70,13 @@ export class BackgroundChip implements Disposable {
           this.status.replaceChildren(
             look === "working"
               ? h("span", { class: "agent-spinner" })
-              : icon(look === "serving" ? "server" : "list-checks"),
+              : icon(
+                  look === "serving"
+                    ? "server"
+                    : look === "terminal"
+                      ? "square-terminal"
+                      : "list-checks",
+                ),
           );
         }
         if (this.visible !== !!lines || this.running !== running) {

@@ -5453,3 +5453,142 @@ In an installed release with a newer version out:
    and Instructions), start the IDE: the list gains Storage, Memory and Instructions, and the
    chat details' Memory opens in the floating window.
 2. Take Memory out of the list and restart: it stays out.
+
+## Unsent text across a restart (D558)
+
+1. Type in a chat that has messages, without sending. Wait a second, quit the IDE and start
+   it again. Open the chat: the text is in the box.
+2. New chat, type without sending, quit and start again: the new chat's box has the text.
+   Send it: the next new chat is empty, also after another restart.
+3. Type in a chat, then delete that chat from the Chats list. Restart: no other chat gets the
+   text.
+4. Two windows: type in a chat in each, close both, start again: both chats have their text.
+5. A file attached to the box and not sent is gone after the restart (text only).
+
+## Terminal tabs in Background tasks (D559)
+
+1. Ask the agent to "start `ping -t localhost` in a terminal I can see" (or a dev server). A
+   terminal tab opens; the chip under the conversation shows a terminal icon, not a spinner,
+   and says "1 running in a terminal".
+2. Click the chip: the row's title is the command, with the tab's name under it. Right-click
+   it: Show terminal, Copy output, Stop, Dismiss.
+3. **Show terminal** goes to the tab. **Copy output**, then paste somewhere: the text the
+   terminal shows.
+4. With a subagent or a background command also running, **Stop all** in the view's header:
+   the terminal's command keeps running.
+5. **Stop** on the row: Ctrl+C is typed in the tab, the command ends, the row reads Stopped,
+   and the tab stays open.
+6. Run another command in that tab yourself: the row is running again. **Dismiss** the row:
+   it leaves the list, the tab stays.
+7. Open a terminal yourself and run something the agent never touched: it isn't listed.
+8. In the Chats list, a chat whose only running task is a terminal has no dot for work going
+   on.
+9. Repeat 1 and 2 with Claude Code as the chat's agent.
+
+## Pages open in the IDE's browser (D560)
+
+1. With Claude Code as the agent and no browser tab open, ask it to "make a small page with
+   a button and show it to me": the page opens in the IDE's browser tab beside the chat.
+   Chrome isn't started.
+2. Ask it to "open this in my Chrome": it starts or connects to Chrome, after asking.
+3. With the IDE's own agent, ask it to run the project's dev server and show the page: the
+   browser tab opens on the server's address.
+
+## An external agent's command output, live (D561)
+
+1. With Claude Code, ask: "run `ping -n 30 localhost` in the background and tell me when it
+   is done".
+2. Open Background tasks and click the command's row: its output grows about once a second
+   while it runs. No line says the output shows when the agent reads it.
+3. When it ends, the last lines are there, the row reads done, and no `[exited with code 0]`
+   line is in the output.
+4. Ask for a background command that ends with an error (a script that prints a line and
+   exits with code 3): the row reads failed.
+5. Start a long one again and press **Stop** on its row: it ends as stopped, with what it
+   printed until then.
+
+## External agents: plans, compaction, rewind, fork, saved sessions, the next prompt (D562)
+
+Use Claude Code as the chat's agent, with a folder open.
+
+1. Ask for "a to-do list of three steps, then do them: make a.txt, b.txt and c.txt". The
+   plan card under its message lists the three steps and ticks them off.
+2. Ask it to "have a subagent count the files here, with a checklist of its own". The chat's
+   plan card doesn't change; in Background tasks the subagent's run has a **Plan** step with
+   its checklist, and its transcript has what the subagent itself said.
+3. Type `/compact`. A row reads "Summarizing the conversation…", then "Summarized N earlier
+   messages"; open it for the agent's summary.
+4. Send "remember the word apple", then "remember the word pear", then "remember the word
+   plum". Edit the last message into "what did I ask you before this?" and send. It answers
+   with apple and pear and doesn't know plum. Its session was rewound, not started over:
+   **Agent sessions…** (step 7) still lists one session for this chat, not a second.
+5. After the agent changed a file, press **Restore** on an earlier message of yours (not the
+   first): the file is put back. Send the message again: the agent knows what came before
+   it.
+6. Under an earlier answer, **Fork**. In the fork, ask "what did we talk about so far?": it
+   answers from the conversation up to that point, by itself.
+7. In a terminal outside the IDE, start Claude Code in the same folder, say something, and
+   quit it. In the IDE, command palette → **Agent sessions…**: the list has that session,
+   newest first. Pick it → **Open as a chat**: its conversation shows as a chat; ask "what
+   did I say?" and it knows.
+8. **Agent sessions…** again, pick a session → **Rename…**, type a name: the list shows it,
+   and so does the chat that holds the session.
+9. Pick a session → **Archive**: it leaves the list. **Archived (1)…** at the list's end
+   shows it again. Nothing was deleted: the agent's own app still lists it.
+10. Settings → Agent → Conversation: turn on **Suggest the next prompt**. Start a new chat
+    with Claude Code and ask something small. After the answer, the message box shows a
+    suggested prompt as its hint, ending in "(Tab)". Press Tab: it is in the box, to send or
+    change. Type instead: the hint is gone.
+11. Turn the setting off and start a new chat: no hint.
+12. Ask it to run a command in the background and watch its output (D561's steps).
+13. With an agent that has none of this (an older one from the registry): chats, plans,
+    edits and forks work as before.
+
+## The next prompt from the IDE's own agent (D563)
+
+1. With **Suggest the next prompt** on and the IDE's own agent on a model, ask it to add a
+   function to a file. After its answer, the message box shows a short suggestion (say,
+   "now add a test for it") with "(Tab)". Tab takes it.
+2. Send a message and press Stop while it answers: no hint.
+3. A turn that ends with a question to you, or a plan waiting for Build: no hint.
+4. Type a few letters before the answer ends: no hint appears over them.
+5. The Usage page lists the requests as **Prompt suggestions**.
+6. With the setting off: never a hint, and no such rows on the Usage page.
+
+## The browser's page keeps running (D564)
+
+1. Start a dev server and open its page in the browser tab. Do something in the page that a
+   reload would lose (type in a field, press a counter).
+2. Open Settings (it opens in the floating window): the page doesn't blink and its state is
+   as it was. Close the floating window: the same.
+3. Hide and show the side region next to it, and split another group: the same.
+4. Drag the browser's tab into another group: the page is still as it was.
+5. Maximize another group and restore it: the page loads again (known).
+
+## A chat's own page with no folder open (D565)
+
+1. Close the folder. In a new chat, ask the agent to "make a small page with a script in a
+   folder called game and show it". A browser tab opens beside the chat with the page; its
+   address reads `game/index.html` and the script runs.
+2. Ask it to change the page's heading: the tab reloads with the change.
+3. Type `game/index.html` in the address bar and press Enter: the page loads.
+4. Ask it to preview a file from somewhere else on the disk: no tab opens, and it is told
+   that only files in the chat's own folder can be previewed with no folder open.
+
+## Pictures an external agent looked at (D566)
+
+1. With Claude Code, ask it to "take a screenshot of the IDE and tell me what you see". The
+   folded work line ends in a small thumbnail; no large picture sits under the line.
+2. Open the work line: the screenshot's step shows the picture whole. Click the thumbnail:
+   the viewer opens with the whole image.
+3. Ask it to show you an image file in its answer: that picture shows whole in the message.
+4. With the IDE's own agent, ask for a generated image: it shows whole under the work line,
+   as before.
+
+## A work line with nothing to open (D567)
+
+1. Send a message to a slow model and look at the work line ("Piecing it together…") before
+   any step arrives: it has no chevron, and clicking it does nothing. No empty box shows.
+2. When the first step arrives, the chevron appears without the line moving; click it for
+   the steps.
+3. The same on a subagent's transcript page in Background tasks.

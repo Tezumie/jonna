@@ -7,6 +7,13 @@ import { RpcConnection, type Transport } from "../lsp/jsonrpc";
 import { ASYNC_TASK_STOP, ASYNC_TASKS_META } from "./backgroundCommands";
 import { type AgentTurnUsage, type ModelTurnUsage, promptModelUsage, promptUsage } from "./display";
 import { type AcpModes, parseModes } from "./modes";
+import {
+  type AgentSessionInfo,
+  parseSessionAbilities,
+  parseSessionList,
+  type SessionAbilities,
+  sessionCapabilities,
+} from "./sessionUpdates";
 
 /** An MCP server handed to the agent with its session (ACP `McpServer`: stdio, or HTTP when the
  * agent advertises `mcpCapabilities.http`). */
@@ -267,8 +274,24 @@ export class AcpClient {
   /** The agent reports its plan usage (`agentCapabilities.quota`, a draft of the protocol). */
   reportsQuota = false;
 
-  /** `timeoutMs`: longer for an agent a package runner fetches first (npx, D401). */
-  async initialize(clientName: string, timeoutMs = 120000): Promise<void> {
+  /** What the agent can do with its sessions (fork, list, resume, rename; D562). */
+  sessions: SessionAbilities = {
+    fork: false,
+    list: false,
+    resume: false,
+    title: false,
+    close: false,
+  };
+
+  /**
+   * `timeoutMs`: longer for an agent a package runner fetches first (npx, D401). `suggestions`:
+   * the agent may predict the user's next prompt (a model request a turn; a setting, D562).
+   */
+  async initialize(
+    clientName: string,
+    timeoutMs = 120000,
+    options: { suggestions?: boolean } = {},
+  ): Promise<void> {
     const r = await this.connection.request<{
       protocolVersion?: number;
       authMethods?: AuthMethod[];
@@ -286,8 +309,13 @@ export class AcpClient {
         clientCapabilities: {
           fs: { readTextFile: true, writeTextFile: true },
           terminal: true,
-          // An agent that reports its own background tasks does to a client that says so (D525).
-          _meta: ASYNC_TASKS_META,
+          // Several plans by id (`plan_update`), and the session updates of sessionUpdates.ts
+          // (D562). An agent that knows none of these ignores them.
+          plan: {},
+          session: sessionCapabilities({ suggestions: options.suggestions === true }),
+          // An agent that reports its own background tasks does to a client that says so (D525);
+          // a subagent's own words come with its steps (D562).
+          _meta: { ...ASYNC_TASKS_META, "subagent-transcript": true },
         },
         clientInfo: { name: clientName, version: "1" },
       },
@@ -300,6 +328,97 @@ export class AcpClient {
     const quota = r?.agentCapabilities?.quota;
     this.reportsQuota = typeof quota === "object" && quota !== null;
     this.agentName = r?.agentInfo?.title ?? r?.agentInfo?.name ?? "";
+    this.sessions = parseSessionAbilities(r?.agentCapabilities);
+  }
+
+  /**
+   * Makes the agent forget everything from a cursor on (`session/rewind`, D562). False when it
+   * can't (no such request, an old cursor, a place before its last compaction).
+   */
+  async rewind(sessionId: string, cursorId: string): Promise<boolean> {
+    try {
+      const r = await this.connection.request<{ rewound?: boolean } | null>(
+        "session/rewind",
+        { sessionId, cursorId },
+        { timeoutMs: 60000 },
+      );
+      return r?.rewound !== false;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * A copy of a session that goes its own way (`session/fork`), from a cursor when given. The
+   * new session's id; it is open on this connection, so it is closed again when the agent can.
+   */
+  async forkSession(
+    sessionId: string,
+    cwd: string,
+    cursorId: string | null,
+    mcpServers: AcpMcpServer[] = [],
+  ): Promise<string | null> {
+    if (!this.sessions.fork) return null;
+    try {
+      const r = await this.connection.request<{ sessionId?: string }>(
+        "session/fork",
+        { sessionId, cwd, mcpServers, ...(cursorId && { cursorId }) },
+        { timeoutMs: 120000 },
+      );
+      const id =
+        typeof r?.sessionId === "string" && r.sessionId && r.sessionId !== sessionId
+          ? r.sessionId
+          : null;
+      // Waited for: a close that came after the fork was opened again would close that.
+      if (id && this.sessions.close)
+        await this.connection
+          .request("session/close", { sessionId: id }, { timeoutMs: 20000 })
+          .catch(() => {});
+      return id;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The agent's saved sessions (`session/list`), newest pages first; at most `pages` pages. */
+  async listSessions(cwd: string | null, pages = 3): Promise<AgentSessionInfo[]> {
+    if (!this.sessions.list) return [];
+    const out: AgentSessionInfo[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < pages; page++) {
+      let r: unknown;
+      try {
+        r = await this.connection.request(
+          "session/list",
+          { ...(cwd && { cwd }), ...(cursor && { cursor }) },
+          { timeoutMs: 30000 },
+        );
+      } catch (err) {
+        // A later page failing leaves the ones already read.
+        if (page === 0) throw err;
+        break;
+      }
+      const { sessions, next } = parseSessionList(r);
+      for (const s of sessions) if (!out.some((x) => x.id === s.id)) out.push(s);
+      if (!next || !sessions.length) break;
+      cursor = next;
+    }
+    return out;
+  }
+
+  /** Names a session of the agent's (`session/set_title`). */
+  async setSessionTitle(sessionId: string, title: string): Promise<boolean> {
+    if (!this.sessions.title) return false;
+    try {
+      await this.connection.request(
+        "session/set_title",
+        { sessionId, title },
+        { timeoutMs: 20000 },
+      );
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** The agent's plan usage now (`quota/status`); null when it doesn't report any. */

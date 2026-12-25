@@ -141,7 +141,9 @@ class ProcessOutputView implements DockView {
       !scroller || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 24;
     const text = p.output.tail(SHOWN);
     this.pre.textContent =
-      text || (p.status === "running" ? "Nothing printed yet." : "It printed nothing.");
+      text ||
+      p.emptyNote ||
+      (p.status === "running" ? "Nothing printed yet." : "It printed nothing.");
     if (atEnd && scroller) scroller.scrollTop = scroller.scrollHeight;
   }
 

@@ -350,7 +350,7 @@ Reference machine: mid-range laptop from the last 4 years.
 | Installer size | **Windows/Linux < 20 MB; macOS universal < 35 MB** |
 | Idle memory (incl. webview) | **< 300 MB** with one project open |
 
-**Enforcement:** `npm run size` reports the bundle and binary sizes in CI; the budget is checked by hand at each milestone. Startup timings are recorded via a `dev.perfReport` command (dev builds) and checked at each milestone.
+**Enforcement:** `npm run size` reports the bundle and binary sizes in CI; the budget is checked by hand at each milestone. Startup timings are recorded in every build (`workbench.startupTimings`, `ide://perf`; D40) and checked at each milestone.
 
 ## 14. Testing and quality (decided)
 - **Type check:** `tsc --noEmit` in `npm run check` and CI. Strict mode, no `any`, `noUncheckedIndexedAccess`.

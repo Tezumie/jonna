@@ -1,0 +1,175 @@
+// D561: what an external agent's own background command prints shows while it runs. The mock
+// ACP agent (--parity) writes the command's output to a file in the system's temp directory
+// bit by bit, as Claude Code does. First with nothing but the launching step's answer naming
+// the file: its lines show, and the file's last line ends the row with its exit code. Then
+// with the agent's own reports: the first line shows in the row while the task still runs, all
+// of them at the end, without the end mark and without the agent's summary.
+{
+  "name": "acp-live-output-d561",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Parity agent": {
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/mock-acp.mjs", "--parity"]
+          }
+        }
+      }
+    },
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Parity agent" },
+      "expect": { "model": "acp/Parity agent" },
+      "timeoutMs": 20000
+    },
+
+    // ---- The file is named only in the launching step's answer; nothing is reported ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do a parity live text", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK live text started" } },
+      "timeoutMs": 40000
+    },
+    {
+      "run": "agent.listProcesses",
+      "expect": {
+        "processes": [
+          { "command": "node live-text.js", "outputTail": { "$contains": "TEXT-LINE 1" } }
+        ]
+      },
+      "timeoutMs": 5000
+    },
+    // Its last line, "[exited with code 3]", ends the row: failed, with that code.
+    {
+      "run": "agent.listProcesses",
+      "expect": {
+        "processes": [
+          {
+            "command": "node live-text.js",
+            "status": "exited",
+            "exitCode": 3,
+            "outputTail": { "$contains": "TEXT-LINE 3" }
+          }
+        ]
+      },
+      "timeoutMs": 15000,
+      "print": true
+    },
+    {
+      "run": "agent.listProcesses",
+      "expect": {
+        "processes": [{ "outputTail": { "$not": { "$contains": "exited with code" } } }]
+      }
+    },
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "running": { "$length": 0 },
+        "finished": [{ "kind": "command", "title": "node live-text.js", "status": "failed" }]
+      },
+      "timeoutMs": 5000
+    },
+    { "run": "agent.clearBackgroundTasks" },
+
+    // ---- The agent reports the task, and a report names the file ----
+    {
+      "run": "agent.send",
+      "input": { "message": "Please do a parity live output", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK live output started" } },
+      "timeoutMs": 20000
+    },
+    // Still running, and its first line is there already.
+    {
+      "run": "agent.listProcesses",
+      "expect": {
+        "processes": [
+          {},
+          {
+            "command": "node live.js",
+            "status": "running",
+            "outputTail": { "$contains": "LIVE-LINE 1" }
+          }
+        ]
+      },
+      "timeoutMs": 4000
+    },
+    // The row in the Background tasks view opens to it.
+    { "run": "agent.showBackgroundTasks" },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-bgtask.is-command.is-running .agent-bgtask-chevron" },
+      "timeoutMs": 4000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-bgtask.is-command.is-running .agent-bgtask-output",
+        "html": 2000
+      },
+      "expect": [{ "html": { "$contains": "LIVE-LINE 1" } }],
+      "timeoutMs": 3000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // The rest arrives while it runs.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask.is-command .agent-bgtask-output", "html": 2000 },
+      "expect": [{ "html": { "$contains": "LIVE-LINE 3" } }],
+      "timeoutMs": 10000
+    },
+    // The agent reports its end: done, every line there, the end mark and the agent's summary
+    // of it left out.
+    {
+      "state": "ide://agent/background",
+      "expect": {
+        "running": { "$length": 0 },
+        "finished": [{ "kind": "command", "title": "node live.js", "status": "done" }]
+      },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "agent.listProcesses",
+      "expect": {
+        "processes": [
+          {},
+          {
+            "command": "node live.js",
+            "status": "exited",
+            "exitCode": 0,
+            "outputTail": { "$contains": "LIVE-LINE 1\nLIVE-LINE 2\nLIVE-LINE 3" }
+          }
+        ]
+      },
+      "print": true
+    },
+    {
+      "run": "agent.listProcesses",
+      "expect": {
+        "processes": [{}, { "outputTail": { "$not": { "$contains": "exited with code" } } }]
+      }
+    },
+    {
+      "run": "agent.listProcesses",
+      "expect": {
+        "processes": [{}, { "outputTail": { "$not": { "$contains": "LIVE-TASK-SUMMARY" } } }]
+      }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask.is-command .agent-bgtask-output", "html": 2000 },
+      "expect": [{ "html": { "$contains": "LIVE-LINE 2" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

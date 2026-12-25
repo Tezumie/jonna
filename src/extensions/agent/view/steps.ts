@@ -10,9 +10,10 @@ import { icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
 import { codeBlockActions } from "../codeBlocks";
 import { mentionTargets } from "../groupChat";
+import { chatImageGallery, galleryKey } from "./chatImages";
 import { type ItemHost, renderReply, toolDetail, toolLabel, toolTags, toolTooltip } from "./items";
 import { imageSrc } from "./shots";
-import type { WorkRow } from "./turns";
+import { stepLooks, type WorkRow } from "./turns";
 
 /** What a row's element depends on (re-rendered only when it changes). */
 export function rowSignature(row: WorkRow, host: ItemHost, only: boolean): string {
@@ -29,7 +30,7 @@ export function rowSignature(row: WorkRow, host: ItemHost, only: boolean): strin
       const pending = (it.changes ?? [])
         .map((p) => (host.session.changeset.get(p) ? "p" : "x"))
         .join("");
-      return `x|${it.status}|${it.summary}|${open}|${(host.session.outputs.get(it.id) ?? "").length}|${pending}|${(it.images ?? it.previews)?.length ?? 0}|${row.thinking?.thinking.length ?? 0}`;
+      return `x|${it.status}|${it.summary}|${open}|${(host.session.outputs.get(it.id) ?? "").length}|${pending}|${(it.images ?? it.previews)?.length ?? 0}|${galleryKey(stepLooks(it))}|${row.thinking?.thinking.length ?? 0}`;
     }
   }
 }
@@ -255,5 +256,8 @@ function toolRow(row: Extract<WorkRow, { kind: "tool" }>, host: ItemHost): HTMLE
     on(img, "click", () => img.classList.toggle("is-expanded"));
     el.append(img);
   }
+  // What an external agent's step looked at: whole here, thumbnails on the folded line.
+  const looks = chatImageGallery(host.session.id, stepLooks(item));
+  if (looks) el.append(looks);
   return el;
 }

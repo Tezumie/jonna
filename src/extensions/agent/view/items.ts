@@ -232,7 +232,7 @@ export function signature(item: Item, host: ItemHost, options: RenderOptions = {
       return `${mode}|${item.status}|${item.summary}|${host.expanded.has(item.id)}|${(host.session.outputs.get(item.id) ?? "").length}|${pending}|${(item.images ?? item.previews)?.length ?? 0}|${galleryKey(item.media)}|${waiting(item, host)}|${cardState(item)}`;
     }
     case "summary":
-      return `${host.expanded.has(item.id)}|${item.text.length}`;
+      return `${host.expanded.has(item.id)}|${item.text.length}|${item.pending ?? false}`;
     default:
       return "static";
   }
@@ -255,7 +255,9 @@ export function renderItem(item: Item, host: ItemHost, options: RenderOptions = 
         h(
           "span",
           null,
-          `${item.auto ? "Context was getting full: summarized" : "Summarized"} ${item.count} earlier message${item.count === 1 ? "" : "s"}`,
+          item.pending
+            ? "Summarizing the conversation…"
+            : `${item.auto ? "Context was getting full: summarized" : "Summarized"} ${item.count} earlier message${item.count === 1 ? "" : "s"}`,
         ),
         icon(open ? "chevron-down" : "chevron-right"),
       );

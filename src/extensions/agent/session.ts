@@ -49,6 +49,7 @@ import type { AgentHooks } from "./hooks";
 import { newId } from "./ids";
 import { MEMORY_TOOLS, memoryFor } from "./memory";
 import { commandDenied, DEFAULT_DENIED_COMMANDS } from "./permissions";
+import { cancelSuggestion } from "./promptSuggestion";
 import type { ProviderRegistry } from "./providers";
 import { rulesFor } from "./rules";
 import { SANDBOX_TOOLS } from "./sandboxAllowTool";
@@ -212,6 +213,11 @@ export class AgentSession {
   readonly error = signal<string | null>(null);
   /** The agent's checklist (update_plan); sent with every request (D109). */
   readonly plan = signal<readonly PlanStep[]>([]);
+  /**
+   * The prompt the agent expects next, shown as the message box's hint (Tab takes it; D562).
+   * Only with agent.promptSuggestions.enabled; not saved.
+   */
+  readonly suggestion = signal<string | null>(null);
   /** Context used by the last request (tokens; estimated when the provider doesn't say). */
   readonly usage = signal<{
     tokens: number;
@@ -679,6 +685,18 @@ export class AgentSession {
   } | null = null;
   /** The external agent's own session, saved so it's picked up after a restart (D200). */
   acpResume: { agent: string; id: string; root: string } | null = null;
+  /**
+   * The chat is one of the agent's own saved sessions being opened (D562): its replay is shown
+   * as the conversation, once.
+   */
+  /** @internal */ acpImport = false;
+  /** Where the agent's own session can be rewound to, by the id of the user's message (D562). */
+  acpCursors: Record<string, string> = {};
+  /**
+   * The cut that made it stale started at a message the agent can rewind to: tried before
+   * starting it over (D562).
+   */
+  /** @internal */ externalRewind: string | null = null;
   /** The conversation was cut back (retry, edit): the external agent's memory is out of date. */
   /** @internal */ externalStale = false;
   /**
@@ -1345,6 +1363,7 @@ export class AgentSession {
     if (!this.deleted && this.items.length) void this.save();
     this.notifier.dispose();
     this.stop();
+    cancelSuggestion(this);
     void this.external?.stop();
     clearTimeout(this.saveTimer);
     clearTimeout(this.hungTimer);

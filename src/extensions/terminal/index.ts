@@ -12,6 +12,7 @@ import type { OpenPlacement } from "../../workbench/dock/service";
 import { terminalEnvVars } from "../../workbench/extensionFeatures";
 import type { WorkbenchServices } from "../../workbench/services";
 import { chooseFolder, editorFolder } from "../tasks/chooseFolder";
+import { createAgentTabs } from "./agentTabs";
 import { typedText } from "./commandLine";
 import { registerTerminalCommands } from "./commands";
 import manifest from "./extension.json";
@@ -267,6 +268,8 @@ export const terminalExtension: BuiltinExtension<WorkbenchServices> = {
      * workspace (VS Code asks; agents shouldn't be blocked: terminal.createInFolder asks), else
      * the first folder.
      */
+    // Terminals a chat's agent opens or types into are listed among its background tasks (D559).
+    const agentTabs = createAgentTabs(terminals);
     const newTerminalCwd = () =>
       (workspace.folders.peek().length > 1 ? editorFolder(services) : undefined) ??
       workspace.root.peek();
@@ -309,6 +312,7 @@ export const terminalExtension: BuiltinExtension<WorkbenchServices> = {
     const profiles = registerTerminalProfiles(sub, services, {
       createTerminal,
       hiddenMenu: () => hiddenTerminals.menu(),
+      noteAgent: (caller, t) => agentTabs.note(caller, t),
     });
     const host: TerminalViewHost = {
       tabDropTarget: (element, accepts, drop) => services.tabDropTarget(element, accepts, drop),
@@ -433,8 +437,9 @@ export const terminalExtension: BuiltinExtension<WorkbenchServices> = {
             .optional(),
         }),
         effects: ["exec"],
-        run: async ({ cwd }) => {
+        run: async ({ cwd }, ctx) => {
           const { tabId, t } = await createTerminal(cwd, true);
+          agentTabs.note(ctx.caller, t);
           return { id: t.id, tabId, shell: t.info.shell, cwd: t.info.cwd, pid: t.info.pid };
         },
       }),
@@ -451,13 +456,14 @@ export const terminalExtension: BuiltinExtension<WorkbenchServices> = {
         }),
         effects: ["exec"],
         when: "workspaceOpen",
-        run: async ({ folder }) => {
+        run: async ({ folder }, ctx) => {
           const dir = await chooseFolder(services, folder, {
             placeholder: "Select the folder to open the terminal in",
             ask: "always",
           });
           if (!dir) return { id: null };
           const { tabId, t } = await createTerminal(dir, true);
+          agentTabs.note(ctx.caller, t);
           return { id: t.id, tabId, shell: t.info.shell, cwd: t.info.cwd, pid: t.info.pid };
         },
       }),
@@ -539,13 +545,16 @@ export const terminalExtension: BuiltinExtension<WorkbenchServices> = {
           addNewLine: s.boolean().describe("Press Enter after the text (default true)").optional(),
         }),
         effects: ["exec"],
-        run: async ({ text, id, addNewLine }) => {
+        run: async ({ text, id, addNewLine }, ctx) => {
           let target = id !== undefined ? terminals.get(id) : undefined;
           if (id !== undefined && !target) throw new Error(`No terminal with id ${id}`);
           if (!target) {
             const view = recentPane();
             target = view ? await view.ready : (await createTerminal(undefined, false)).t;
           }
+          // A line with its Enter is a command run there; anything else is only typing.
+          const runs = addNewLine !== false || /[\r\n]$/.test(text);
+          agentTabs.note(ctx.caller, target, runs ? text : undefined);
           await ptyIpc.write(target.id, typedText(text, addNewLine !== false));
           return { id: target.id };
         },
@@ -600,7 +609,7 @@ export const terminalExtension: BuiltinExtension<WorkbenchServices> = {
         }),
         effects: ["exec"],
         agent: "discoverable",
-        run: async ({ command, cwd, name, waitMs, focus }) => {
+        run: async ({ command, cwd, name, waitMs, focus }, ctx) => {
           // The same command already running from an earlier start (an agent asking twice):
           // report that one instead of starting a second server on another port.
           const key = `${cwd ?? ""}\n${command.trim()}`;
@@ -694,6 +703,7 @@ export const terminalExtension: BuiltinExtension<WorkbenchServices> = {
             if (!t.promptReady.peek()) ran = true; // no integration: fall back to any finish
             await new Promise((r) => setTimeout(r, 150));
             output = "";
+            agentTabs.note(ctx.caller, t, command);
             await t.typeCommand(command);
             const start = Date.now();
             const limit = start + (waitMs ?? 10000);
@@ -825,6 +835,7 @@ export const terminalExtension: BuiltinExtension<WorkbenchServices> = {
 
     registerTerminalCommands(sub, services, {
       terminals,
+      noteAgent: (caller, t, command) => agentTabs.note(caller, t, command),
       views,
       tabs,
       history: () => history,

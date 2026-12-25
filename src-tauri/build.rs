@@ -213,6 +213,7 @@ const COMMANDS: &[&str] = &[
     "acp_agent_cancel",
     "acp_agent_remove",
     "acp_agents_on_disk",
+    "acp_task_output_read",
     "fs_start_drag",
     "fs_write",
     "encoding_encode",

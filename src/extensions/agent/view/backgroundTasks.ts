@@ -3,7 +3,8 @@
 // expand, close. "Running (N)" and "Finished (N)" (folds; "Show more" past FINISHED_SHOWN).
 // A subagent row: its title (opens its transcript), live time, Stop; under it "N tasks" opens its
 // own tool calls, each to its command and output. A command row opens to `$ command` and what it
-// printed. The transcript page (taskTranscript.ts): back, title, the brief, the model, its work.
+// printed. A terminal tab's row (D559) goes to the tab. The transcript page (taskTranscript.ts):
+// back, title, the brief, the model, its work.
 //
 // Drawn whole on each change and morphed into place (rows keep their scroll and focus); clicks
 // are handled once on the root by `data-action`, and every action that does something runs a
@@ -172,6 +173,10 @@ class BackgroundTasksView implements DockView {
       case "output":
         this.run("agent.showProcessOutput", { id });
         return;
+      // A terminal tab's row (D559): its tab.
+      case "show-terminal":
+        this.run("terminal.focus", { id: Number(id) });
+        return;
       case "toggle":
         if (this.expanded.has(id)) this.expanded.delete(id);
         else this.expanded.add(id);
@@ -318,11 +323,16 @@ class BackgroundTasksView implements DockView {
   private row(t: BackgroundTask, now: number): HTMLElement {
     const open = this.expanded.has(t.id);
     const agent = t.kind === "subagent" || t.kind === "helper";
+    // A terminal tab (D559): the row points at the tab, where its output is.
+    const terminal = t.kind === "terminal";
     const status =
       t.status === "running" && t.serving
         ? icon("server")
         : t.status === "running"
-          ? h("span", { class: "agent-spinner" })
+          ? terminal
+            ? // Up, like a server: not a spinner that would turn for as long as the tab is open.
+              icon("square-terminal")
+            : h("span", { class: "agent-spinner" })
           : icon(
               t.status === "done"
                 ? "circle-check"
@@ -338,19 +348,25 @@ class BackgroundTasksView implements DockView {
       {
         class: "agent-bgtask-title",
         type: "button",
-        "data-action": agent
-          ? (t.transcript && this.source.helperSession(t.id) !== null) || t.kind === "subagent"
-            ? "open"
-            : "chat"
-          : "toggle",
-        "data-id": t.id,
-        ...(!agent && { "aria-expanded": String(open) }),
+        "data-action": terminal
+          ? "show-terminal"
+          : agent
+            ? (t.transcript && this.source.helperSession(t.id) !== null) || t.kind === "subagent"
+              ? "open"
+              : "chat"
+            : "toggle",
+        "data-id": terminal ? String(t.terminal ?? "") : t.id,
+        // Its tab closed: nothing to go to.
+        ...(terminal && t.terminal === undefined && { disabled: "" }),
+        ...(!agent && !terminal && { "aria-expanded": String(open) }),
       },
       titleText,
     );
     setTooltip(
       title,
-      agent ? "Open its transcript" : `${t.title}${t.detail ? `\n${t.detail}` : ""}`,
+      agent
+        ? "Open its transcript"
+        : `${t.title}${t.detail ? `\n${t.detail}` : ""}${terminal && t.terminal !== undefined ? "\nShow the terminal" : ""}`,
     );
     const stop = t.canStop ? button("square", "Stop", "stop", t.id, "agent-bgtask-stop") : null;
     const chat = t.chat
@@ -372,7 +388,7 @@ class BackgroundTasksView implements DockView {
       autoMerge,
       chat,
       stop,
-      agent ? null : chevronButton(open, t.id),
+      agent || terminal ? null : chevronButton(open, t.id),
     );
     const sub = agent
       ? h(
@@ -419,7 +435,7 @@ class BackgroundTasksView implements DockView {
       },
       top,
       sub,
-      open ? (agent ? this.stepsOf(t) : this.outputOf(t)) : null,
+      open && !terminal ? (agent ? this.stepsOf(t) : this.outputOf(t)) : null,
     );
   }
 
@@ -496,7 +512,7 @@ class BackgroundTasksView implements DockView {
       h(
         "pre",
         { class: "agent-bgtask-output" },
-        `$ ${p?.command ?? t.title}\n\n${text || (t.status === "running" ? "Nothing printed yet." : "It printed nothing.")}`,
+        `$ ${p?.command ?? t.title}\n\n${text || p?.emptyNote || (t.status === "running" ? "Nothing printed yet." : "It printed nothing.")}`,
       ),
       p
         ? h(

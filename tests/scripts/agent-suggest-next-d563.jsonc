@@ -1,0 +1,117 @@
+// D563: the suggested next prompt for the IDE's own agent. With
+// agent.promptSuggestions.enabled off (the default) a turn asks nothing more and leaves no hint.
+// With it on, one short request after the turn (the mock answers it, in quotes) becomes the
+// chat's `suggestion` and the message box's hint; Tab in the empty box takes it; the next turn
+// gets its own; a message sent clears it, and an answer of NONE leaves none.
+{
+  "name": "agent-suggest-next-d563",
+  "testTimeout": 240,
+  "startLayout": "agent",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    // Off: nothing is asked after the turn.
+    { "run": "agent.send", "input": { "message": "d563 hello", "wait": true }, "timeoutMs": 30000 },
+    { "wait": 1500 },
+    {
+      "name": "off: a turn leaves no suggestion",
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "suggestion": null }
+    },
+    // On: the turn's end asks the chat's model for the next message.
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.promptSuggestions.enabled", "value": true }
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "d563 hello once more", "wait": true },
+      "timeoutMs": 30000
+    },
+    {
+      "name": "on: the mock's suggestion, unquoted, with the chat idle",
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "suggestion": "Say hello again d563" },
+      "timeoutMs": 15000
+    },
+    {
+      "name": "the message box shows it as its hint",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "html": 2000 },
+      "expect": [
+        {
+          "value": "",
+          "html": { "$contains": "Say hello again d563" },
+          "className": { "$contains": "has-suggestion" }
+        }
+      ],
+      "timeoutMs": 5000
+    },
+    // Tab in the empty box takes it.
+    {
+      "run": "dev.type",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "key": "Tab" }
+    },
+    {
+      "name": "Tab puts it in the box",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "Say hello again d563" }],
+      "timeoutMs": 5000
+    },
+    {
+      "name": "taken: no longer suggested",
+      "state": "ide://agent/session",
+      "expect": { "suggestion": null }
+    },
+    // Sent as it is: that turn ends with a suggestion of its own.
+    {
+      "run": "dev.type",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "key": "Enter" }
+    },
+    {
+      "name": "the next turn gets its own suggestion",
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "suggestion": "Say hello again d563" },
+      "timeoutMs": 30000
+    },
+    // A message sent clears the hint; the model answers NONE for this one, so none comes back.
+    {
+      "run": "agent.send",
+      "input": { "message": "d563 nothing next", "wait": true },
+      "timeoutMs": 30000
+    },
+    { "wait": 1500 },
+    {
+      "name": "sending cleared it, and NONE leaves no hint",
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "suggestion": null }
+    },
+    {
+      "name": "the box's hint is the usual one again",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "html": 2000 },
+      "expect": [{ "value": "", "html": { "$not": { "$contains": "Say hello again d563" } } }],
+      "timeoutMs": 5000
+    },
+    // Turned off again: the next turn asks nothing.
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.promptSuggestions.enabled", "value": false }
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "d563 hello to end with", "wait": true },
+      "timeoutMs": 30000
+    },
+    { "wait": 1500 },
+    {
+      "name": "off again: no suggestion",
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "suggestion": null }
+    }
+  ]
+}

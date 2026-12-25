@@ -10,7 +10,13 @@ import { h, on } from "../../../core/dom/index";
 import { type IconName, icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
 import { chatImageBytes } from "../chatImageTools";
-import { type AttachmentData, attachmentActions, openViewer, type ViewerItem } from "./shots";
+import {
+  type AttachmentData,
+  attachmentActions,
+  openViewer,
+  type Shot,
+  type ViewerItem,
+} from "./shots";
 
 /** An image being made: the size it was asked for ("1536x1024"), when given. */
 export interface PendingImage {
@@ -135,6 +141,30 @@ export function chatImageGallery(
     }),
     ...pending.map(pendingCard),
   );
+}
+
+/**
+ * Chat images as shots for a work line's strip of thumbnails: the pictures an external agent's
+ * step looked at. `caption` says what took them; the viewer gets the whole image.
+ */
+export function chatImageShots(
+  chat: string,
+  images: readonly ChatImage[],
+  caption: string,
+): Shot[] {
+  return images.flatMap((img) => {
+    const src = shownSrc(img);
+    return src
+      ? [
+          {
+            image: src,
+            caption: `${img.id} · ${caption}`,
+            name: imageFileName(img),
+            full: () => fullSrc(chat, img),
+          },
+        ]
+      : [];
+  });
 }
 
 /** A running generate_image call's placeholder (none for anything else). */

@@ -17,6 +17,11 @@ export interface WorkGroupState {
   label: string;
   working: boolean;
   open: boolean;
+  /**
+   * Nothing to open yet (`workHasRows` is false: it has only started thinking): no chevron, and
+   * the line doesn't toggle. An open group draws its card once it has a row.
+   */
+  empty: boolean;
   /** "12s" once finished (when known). */
   duration: string | null;
   steps: readonly HTMLElement[];
@@ -42,6 +47,8 @@ export class WorkGroup implements Disposable {
   private readonly chevron: HTMLElement;
   private readonly body: HTMLElement;
   private chevronOpen: boolean | null = null;
+  /** Nothing to open yet: a click on the line does nothing. */
+  private empty = true;
   private readonly shotsEl: HTMLElement;
   /** Which shots the strip shows (rebuilt only when one is added). */
   private shotsKey = "";
@@ -74,7 +81,11 @@ export class WorkGroup implements Disposable {
       h("div", { class: "agent-work-top" }, this.header, this.shotsEl),
       this.body,
     );
-    this.store.add(on(this.header, "click", toggle));
+    this.store.add(
+      on(this.header, "click", () => {
+        if (!this.empty) toggle();
+      }),
+    );
     this.store.add(
       toDisposable(() => {
         clearTimeout(this.timer);
@@ -89,7 +100,17 @@ export class WorkGroup implements Disposable {
     this.setLabel(state.working ? `${this.phraseFor(state.label)}…` : state.label, state.working);
     this.durationEl.textContent = state.duration ?? "";
     this.durationEl.hidden = !state.duration;
-    this.header.setAttribute("aria-expanded", String(state.open));
+    // With nothing to open, the line is as a step's row that has no details: no chevron (its
+    // room is kept, so nothing moves when the first row arrives) and no expanded state.
+    this.empty = state.empty;
+    this.header.classList.toggle("is-empty", state.empty);
+    if (state.empty) {
+      this.header.removeAttribute("aria-expanded");
+      this.header.setAttribute("aria-disabled", "true");
+    } else {
+      this.header.removeAttribute("aria-disabled");
+      this.header.setAttribute("aria-expanded", String(state.open));
+    }
     if (this.chevronOpen !== state.open) {
       this.chevronOpen = state.open;
       this.chevron.replaceChildren(icon(state.open ? "chevron-down" : "chevron-right"));
@@ -101,7 +122,9 @@ export class WorkGroup implements Disposable {
       const strip = shotStrip(shots);
       this.shotsEl.replaceChildren(...(strip ? [strip] : []));
     }
-    this.body.hidden = !state.open;
+    // The card has a border and padding of its own: with no rows it would be an empty outline.
+    // The user's choice stays (`open`), so the card appears with the first row.
+    this.body.hidden = !state.open || state.steps.length === 0;
     const current = Array.from(this.body.children);
     if (current.length !== state.steps.length || state.steps.some((s, i) => current[i] !== s))
       this.body.replaceChildren(...state.steps);

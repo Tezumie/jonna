@@ -21,6 +21,8 @@
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-view.is-fresh .agent-empty-title", "limit": 1 },
       "expect": [{ "box": [{ "$gte": 0 }, { "$gte": 200, "$lte": 420 }] }],
+      // Until the models are listed the "Set up a provider" prompt stands here for a moment.
+      "timeoutMs": 5000,
       "print": true
     },
     {

@@ -454,11 +454,32 @@
       "expect": { "items": { "$contains": "\"images\":[{\"id\":\"img1\"" } }
     },
     { "state": "ide://agent/session", "expect": { "items": { "$contains": "\"line\":3" } } },
+    // What a step looked at is a thumbnail on the folded work line, like the built-in agent's
+    // screenshots, not a picture in the chat; opening the group shows it whole in its row.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-work-shots .agent-shots-thumb", "limit": 5 },
+      "expect": { "$length": 1 },
+      "timeoutMs": 10000
+    },
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-images .agent-image-open", "limit": 5 },
+      "expect": { "$length": 0 }
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-work-top:has(.agent-shots-thumb) .agent-work-header" }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-step > .agent-images .agent-image-open", "limit": 5 },
       "expect": { "$length": 1 },
       "timeoutMs": 10000
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-work-top:has(.agent-shots-thumb) .agent-work-header" }
     },
 
     // ---- Work between turns goes under review ----

@@ -224,6 +224,19 @@ recent terminal and run. With no selection, the current line is sent.
 `terminal.persistentSessionScrollback` sets how many lines come back (100), and
 `terminal.enablePersistentSessions` turns both off.
 
+## Terminals the agent works in
+
+A terminal tab that a chat's agent opened, or ran a command in, is listed in that chat's
+Background tasks view once something runs there: a dev server it started, a watcher. The row
+has **Show terminal**, **Copy output** (the text the terminal shows now), **Stop** and
+**Dismiss**. Stop presses Ctrl+C in the tab and never closes it; it is there when the shell
+marks its commands ([shell integration](#shell-integration)). Dismiss only takes the row out
+of the list.
+
+The tab stays yours: nothing there is stopped with the chat or by **Stop all**, and commands
+you run in it yourself afterwards are listed too. A terminal you opened and typed in yourself
+is never listed. See [Background tasks](05-agent.md#background-tasks).
+
 ## Terminal settings
 
 **Configure terminal settings** (in the **▾** menu) opens the terminal's settings.
@@ -276,6 +289,7 @@ recent terminal and run. With no selection, the current line is sent.
 | Run recent command… | Ctrl+Alt+R | Runs a command from your history |
 | Show suggestions | Ctrl+Space | Shows the suggestion list |
 | Clear terminal | | Clears the output |
+| Copy terminal output | | Copies the text the terminal shows now (its last 200 lines) |
 | Rename terminal… | | Names the terminal |
 | Change terminal color… / icon… | | The tab's color or icon |
 | Kill terminal | | Ends the terminal |

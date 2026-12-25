@@ -33,6 +33,29 @@ agent runs here (`chooseRun`, `packageLaunch`, `pathProgram`), its menu name
 (`sanitizeInstalledMap`). Tested (`registry.test.ts`, with the bundled snapshot). The IPC wrapper
 is `ipc/acpAgents.ts`.
 
+D561: `backgroundCommands.ts` also finds the file a background command's output goes to
+(`outputFilePath` in a task's report; `backgroundOutputPath` reads it from the launch step's
+answer) and follows it: `newOutputTail`, `outputTailFrom` (only the end of a file far ahead),
+`tailOutput` (one read into the shown output; the agent's end mark, `[exited with code N]` or
+`[killed]`, kept out and returned as `mark`). `acpAgentsIpc.readTaskOutput(path, offset)`
+reads a piece (Rust `acp_task_output_read`).
+
+D562: `sessionUpdates.ts` (tested) — the session updates a client gets when it says it takes
+them: `sessionCapabilities` (what `initialize` declares under `session`: compaction, notices,
+cursors, rewind, and promptSuggestions when asked), `parseNotice` / `noticeLine`,
+`parseCompaction` (`compaction_update`, `compaction_summary_chunk`), `planEntries`,
+`parsePlanChange` (`plan_update`, `plan_removed`) and `planOwner` (a subagent's plan is
+`plan:<its launch step>`), `parseSuggestion` (`prompt_suggestions_update`, or
+`session_info_update._meta.promptSuggestions`), `parseCursor` and `MessageCursors` (the place
+a session can be rewound to, kept by the user's message), `parseSessionList` and
+`parseSessionAbilities` (`agentCapabilities.sessionCapabilities`: fork, list, resume, title,
+close). What doesn't parse is null. `AcpClient.initialize` declares `plan: {}`, that
+`session` object and `_meta["subagent-transcript"]`, takes `{ suggestions }`, and fills
+`client.sessions`; new requests: `rewind(sessionId, cursorId)` (`session/rewind`),
+`forkSession(sessionId, cwd, cursorId, mcpServers)` (`session/fork`; the copy is closed
+again on this connection), `listSessions(cwd, pages)` (`session/list`) and
+`setSessionTitle` (`session/set_title`). Each answers false, null or [] when the agent can't.
+
 ## agent/
 
 DOM-free agent machinery, tested with fakes (`agent.test.ts`, `loop.test.ts`):
@@ -83,6 +106,23 @@ DOM-free agent machinery, tested with fakes (`agent.test.ts`, `loop.test.ts`):
   `computerUse.ts` (D353): the computer tool's app tiers (`classifyApp`), what an action needs and
   `accessDecision`, the desktop screenshot's coordinate frame (`desktopFrame`, `toScreen`,
   `zoomCapture`), key chords as virtual-key codes, `looksLikeCardNumber`.
+- `unsentText.ts` (D544, D558; tested): `UnsentText`, what was typed in each chat's message box
+  and not sent (`typed`, `left`, `restore`, `sent`, `forget`, `peek`, `onChange`), and its
+  saved form: `toJSON` / `SavedUnsent`, `parseUnsent` (only well-formed entries), `load`,
+  `mergeUnsent` (one window's changes into what the windows share), within `MAX_SAVED_TEXT`
+  and `MAX_SAVED_TOTAL`. A new chat's text is `fresh`.
+- `backgroundTasks.ts` (D326; tested): the Background tasks rows. D559 adds the kind
+  `terminal` (`BackgroundTask.terminal`), which never counts as work: `stoppableTasks` leaves
+  it out, `taskCounts.terminals`, `chipLook` (working | serving | terminal | idle), and its
+  actions in `taskActions` (terminal, copyOutput, stop, dismiss).
+- `terminalTasks.ts` (D559; tested): `AgentTerminals` / `agentTerminals`, the terminal tabs
+  an agent works in, by chat: `touch`, `commandStarted`, `commandLine`, `commandFinished`,
+  `describe`, `interrupted`, `closed`, `forget`, `clearFinished`, `terminalOf`, and
+  `tasks(session)` as background tasks (ids `term<n>`, `terminalTaskId`). In memory only.
+- `promptSuggestion.ts` (D563; tested): `suggestionRequest` (the last `SUGGESTION_MESSAGES`
+  messages within `SUGGESTION_CHARS`, and what is asked) and `cleanSuggestion` (one line of
+  at most `SUGGESTION_MAX` characters, or null). `usageLog.ts` has the source `suggestion`
+  ("Prompt suggestions").
 
 ## cache/
 
@@ -593,6 +633,8 @@ DOM-free color helpers and the VS Code theme importer (DESIGN.md §19).
 - `webviewVars.ts` — VS Code's `--vscode-*` CSS variables for VS Code extensions' pages, each the
   IDE token that plays its part (`vscodeWebviewVars`), the body class for a theme kind, and the
   slot the IDE fills with the current theme when it serves a page (D260).
+- `claudeDark.ts`, `bloodDark.ts` — the built-in color themes Claude Dark (D268) and Blood Dark
+  (D546: Claude Dark with its palette swapped), in VS Code's format.
 
 ## workspace/
 `workspaceFile.ts` (D251, tested): the `.code-workspace` file (folders relative to it, `file:`

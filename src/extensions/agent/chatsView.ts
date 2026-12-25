@@ -299,8 +299,8 @@ export class ChatsView implements ViewInstance {
   /** Something of this chat still runs though its turn ended: a subagent, a command. */
   private inBackground(session: string): boolean {
     const tasks = backgroundTaskSource.peek()?.tasks(session) ?? [];
-    // A watched pull request is waiting, not work.
-    return tasks.some((t) => t.status === "running" && t.kind !== "pr");
+    // A watched pull request is waiting, not work; nor is a terminal tab left running (D559).
+    return tasks.some((t) => t.status === "running" && t.kind !== "pr" && t.kind !== "terminal");
   }
 
   /**

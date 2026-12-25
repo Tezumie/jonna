@@ -68,6 +68,7 @@ import { activeOutputStyle } from "./outputStyles";
 import { participantFor, sendToParticipant } from "./participants";
 import { savePlanDoc } from "./planDocs";
 import { detectCheck } from "./projectCheck";
+import { clearSuggestion, suggestNext } from "./promptSuggestion";
 import type { ModelChoice } from "./providers";
 import { RepetitionWatch } from "./repetition";
 import { conversationRoom, isRoomContext, roomContext } from "./roomState";
@@ -248,6 +249,8 @@ export async function sendNow(
 ): Promise<void> {
   if (session.status.peek() !== "idle")
     throw new Error("The agent is still working; stop it first.");
+  // The suggested next prompt was for the chat before this message (D563).
+  clearSuggestion(session);
   // "@name" of an extension's chat participant (D255): it answers instead of the model.
   const participant = opts.resume ? null : participantFor(session, text);
   if (participant) return sendToParticipant(session, text, participant);
@@ -1439,6 +1442,9 @@ ${stop.reason}`);
     void memoryFor(session.services)
       .maybeSuggest()
       .catch(() => {});
+    // What the user is likely to send next, as the message box's hint (D563): one short request
+    // nothing waits on, and only with agent.promptSuggestions.enabled.
+    if (!failed && !heldBack) suggestNext(session, choice);
   }
 }
 

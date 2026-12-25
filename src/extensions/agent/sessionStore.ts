@@ -74,6 +74,8 @@ export function sessionJSON(session: AgentSession): unknown {
       ...(session.room && { room: session.room }),
       ...(session.parent && { parent: session.parent }),
       ...(session.forkOf && { forkOf: session.forkOf }),
+      // Which of an external agent's own sessions it is (D562: the agent's session list).
+      ...(session.acpResume && { agentSession: session.acpResume.id }),
       ...threadPreview(session.items),
       workspace: session.workspaceRoot,
       model: session.model.peek(),
@@ -117,6 +119,9 @@ export function sessionJSON(session: AgentSession): unknown {
     ...(session.cost.peek() !== null && { cost: session.cost.peek() }),
     ...(session.budgetAllowed && { budgetAllowed: true }),
     ...(session.acpResume && { acpResume: session.acpResume }),
+    // The places the agent's own session can be rewound to, by message (D562).
+    ...(session.acpResume &&
+      Object.keys(session.acpCursors).length && { acpCursors: session.acpCursors }),
     // What the external agent last saw, so a restart doesn't lose what it missed (D244).
     ...(session.externalSeen && { externalSeen: session.externalSeen.id }),
   };
@@ -451,6 +456,15 @@ export async function loadSaved(session: AgentSession): Promise<boolean> {
       typeof resume.root === "string"
         ? { agent: resume.agent, id: resume.id, root: resume.root }
         : null;
+    const cursors = (data as { acpCursors?: unknown }).acpCursors;
+    session.acpCursors =
+      session.acpResume && cursors && typeof cursors === "object" && !Array.isArray(cursors)
+        ? Object.fromEntries(
+            Object.entries(cursors as Record<string, unknown>).filter(
+              (e): e is [string, string] => typeof e[1] === "string",
+            ),
+          )
+        : {};
     const seenId = (data as { externalSeen?: unknown }).externalSeen;
     session.externalSeen =
       typeof seenId === "string" ? (session.items.find((it) => it.id === seenId) ?? null) : null;
@@ -529,8 +543,13 @@ function validItem(raw: unknown): Item[] {
       ];
     case "tool":
       return typeof it.name === "string" && typeof it.status === "string" ? [raw as Item] : [];
+    case "summary": {
+      if (typeof it.text !== "string") return [];
+      // Saved while it was being written (the IDE closed): what there is of it stands.
+      const { pending: _pending, ...rest } = raw as Item & { pending?: boolean };
+      return it.text ? [rest as Item] : [];
+    }
     case "notice":
-    case "summary":
       return typeof it.text === "string" ? [raw as Item] : [];
     default:
       return [];

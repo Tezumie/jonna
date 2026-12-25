@@ -680,6 +680,14 @@
         "section": "Conversation",
         "title": "Name chats"
       },
+      "agent.promptSuggestions.enabled": {
+        "type": "boolean",
+        "default": false,
+        "description": "After each turn, let the agent predict what you'll ask next and show it as the message box's hint (Tab takes it). Costs one more short model request a turn. For an external agent that can (Claude Code), it applies from the agent's next start.",
+        "order": 16,
+        "section": "Conversation",
+        "title": "Suggest the next prompt"
+      },
       "agent.richBlocks": {
         "type": "boolean",
         "default": true,

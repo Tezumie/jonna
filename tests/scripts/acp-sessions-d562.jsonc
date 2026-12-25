@@ -1,0 +1,598 @@
+// D562: what an external agent says about its session besides its answer, and what the IDE asks
+// of its sessions, against the mock ACP agent started with --d562 (it keeps its sessions across
+// its processes). Editing a message rewinds the agent's own session (no restart, no recap); a
+// fork of the chat forks the agent's session, whole or up to a message; the agent's saved
+// sessions are listed, renamed, archived and opened as a chat (its replay becomes the chat); a
+// notice is a line in the chat; its compaction is the "Summarized…" row; its plans by id are the
+// chat's plan, a subagent's checklist (a step in that subagent's run) and a document (a message
+// rewritten in place); the prompt it suggests next is the message box's hint, only with the
+// setting on (declared when the agent starts).
+{
+  "name": "acp-sessions-d562",
+  "testTimeout": 480,
+  "startLayout": "agent",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Sessions agent": {
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/mock-acp.mjs", "--d562"]
+          }
+        }
+      }
+    },
+    { "run": "agent.newSession", "save": "main" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Sessions agent" },
+      "expect": { "model": "acp/Sessions agent" },
+      "timeoutMs": 30000
+    },
+
+    // ---- 1. Three turns; the agent remembers them itself ----
+    // A send is never retried here (no timeoutMs on it): each one is a turn the agent remembers.
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "alpha", "wait": true },
+      "expect": { "answer": "MOCK heard: alpha" }
+    },
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "beta", "wait": true },
+      "expect": { "answer": "MOCK heard: beta" }
+    },
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "gamma", "wait": true },
+      "expect": { "answer": "MOCK heard: gamma" }
+    },
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "d562 recall", "wait": true },
+      "expect": { "answer": "MOCK remembers: alpha | beta | gamma (recap: no)" }
+    },
+    {
+      "name": "the chat: three messages, each answered, then the recall",
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${main.session}",
+        "status": "idle",
+        "items": [
+          { "type": "user", "text": "alpha" },
+          { "type": "assistant", "text": "MOCK heard: alpha" },
+          { "type": "user", "text": "beta" },
+          { "type": "assistant", "text": "MOCK heard: beta" },
+          { "type": "user", "text": "gamma", "id": { "$exists": true } },
+          { "type": "assistant", "text": "MOCK heard: gamma" },
+          { "type": "user", "text": "d562 recall" },
+          { "type": "assistant" },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 5000,
+      "save": "before"
+    },
+
+    // ---- 2. Editing a message rewinds the agent's session: no restart, no recap ----
+    {
+      "run": "agent.editMessage",
+      "input": {
+        "session": "${main.session}",
+        "item": "${before.items.4.id}",
+        "text": "delta",
+        "files": "keep"
+      },
+      "expect": { "session": "${main.session}" }
+    },
+    {
+      "name": "the chat is cut at the edited message and answered again",
+      "state": "ide://agent/session",
+      "expect": {
+        "status": "idle",
+        "items": [
+          { "type": "user", "text": "alpha" },
+          { "type": "assistant" },
+          { "type": "user", "text": "beta" },
+          { "type": "assistant" },
+          { "type": "user", "text": "delta", "id": { "$exists": true } },
+          { "type": "assistant", "text": "MOCK heard: delta" },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 10000,
+      "save": "edited"
+    },
+    {
+      "name": "the agent forgot gamma and was not handed a recap",
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "d562 recall", "wait": true },
+      "expect": { "answer": "MOCK remembers: alpha | beta | delta (recap: no)" }
+    },
+
+    // ---- 3. A fork of the chat forks the agent's own session ----
+    {
+      "run": "agent.forkSession",
+      "input": { "session": "${main.session}" },
+      "expect": { "session": { "$exists": true }, "forkOf": "${main.session}" },
+      "save": "forkA"
+    },
+    {
+      "name": "the whole fork's agent remembers the conversation itself",
+      "run": "agent.send",
+      "input": { "session": "${forkA.session}", "message": "d562 recall", "wait": true },
+      "expect": { "answer": "MOCK remembers: alpha | beta | delta | d562 recall (recap: no)" }
+    },
+    // From one of the user's messages: the conversation before it.
+    {
+      "run": "agent.forkSession",
+      "input": { "session": "${main.session}", "item": "${edited.items.4.id}" },
+      "expect": { "session": { "$exists": true }, "forkOf": "${main.session}" },
+      "save": "forkB"
+    },
+    {
+      "name": "the fork from a message: its agent's session ends before that message",
+      "run": "agent.send",
+      "input": { "session": "${forkB.session}", "message": "d562 recall", "wait": true },
+      "expect": { "answer": "MOCK remembers: alpha | beta (recap: no)" }
+    },
+    {
+      "name": "the fork's chat has the conversation before the message, and its question",
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${forkB.session}",
+        "items": [
+          { "type": "user", "text": "alpha" },
+          { "type": "assistant" },
+          { "type": "user", "text": "beta" },
+          { "type": "assistant" },
+          { "type": "user", "text": "d562 recall" },
+          { "type": "assistant" },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 5000
+    },
+
+    // ---- 4. The agent's saved sessions: listed, renamed, archived ----
+    // Three and no more: a restart in place of the rewind would have left a fourth (with gamma).
+    {
+      "name": "the agent's sessions, newest first, each with its chat",
+      "run": "agent.agentSessions",
+      "input": { "agent": "Sessions agent" },
+      "expect": {
+        "agent": "Sessions agent",
+        "sessions": [
+          { "id": { "$exists": true }, "chat": "${forkB.session}", "title": "alpha (fork)" },
+          { "id": { "$exists": true }, "chat": "${forkA.session}", "title": "alpha (fork)" },
+          { "id": { "$exists": true }, "chat": "${main.session}", "title": "alpha" },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 20000,
+      "save": "list"
+    },
+    {
+      "run": "agent.renameAgentSession",
+      "input": {
+        "agent": "Sessions agent",
+        "id": "${list.sessions.1.id}",
+        "title": "Renamed fork"
+      },
+      "expect": { "renamed": true, "title": "Renamed fork" }
+    },
+    {
+      "name": "the agent's own list has the new name",
+      "run": "agent.agentSessions",
+      "input": { "agent": "Sessions agent" },
+      "expect": {
+        "sessions": [
+          { "title": "alpha (fork)" },
+          { "id": "${list.sessions.1.id}", "title": "Renamed fork", "archived": false },
+          { "title": "alpha" }
+        ]
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.archiveAgentSession",
+      "input": { "agent": "Sessions agent", "id": "${list.sessions.1.id}" },
+      "expect": { "archived": true }
+    },
+    {
+      "name": "an archived session is left out of the list",
+      "run": "agent.agentSessions",
+      "input": { "agent": "Sessions agent" },
+      "expect": {
+        "sessions": [
+          { "id": "${list.sessions.0.id}" },
+          { "id": "${list.sessions.2.id}" },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "name": "and shown when asked for",
+      "run": "agent.agentSessions",
+      "input": { "agent": "Sessions agent", "archived": true },
+      "expect": {
+        "sessions": [
+          { "id": "${list.sessions.0.id}", "archived": false },
+          { "id": "${list.sessions.1.id}", "archived": true },
+          { "id": "${list.sessions.2.id}", "archived": false },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "run": "agent.archiveAgentSession",
+      "input": { "agent": "Sessions agent", "id": "${list.sessions.1.id}", "archived": false },
+      "expect": { "archived": false }
+    },
+    {
+      "name": "back in the list",
+      "run": "agent.agentSessions",
+      "input": { "agent": "Sessions agent" },
+      "expect": {
+        "sessions": [
+          {},
+          { "id": "${list.sessions.1.id}", "archived": false },
+          {},
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 20000
+    },
+
+    // ---- 5. A saved session no chat holds opens as a new chat: its replay is the chat ----
+    { "run": "agent.deleteSession", "input": { "session": "${forkB.session}" } },
+    {
+      "name": "its session is still the agent's, with no chat",
+      "run": "agent.agentSessions",
+      "input": { "agent": "Sessions agent" },
+      "expect": { "sessions": [{ "id": "${list.sessions.0.id}", "chat": null }] },
+      "timeoutMs": 20000
+    },
+    // Not retried: a second call would open the chat the first one made.
+    {
+      "run": "agent.openAgentSession",
+      "input": {
+        "agent": "Sessions agent",
+        "id": "${list.sessions.0.id}",
+        "cwd": "${list.sessions.0.cwd}"
+      },
+      "expect": { "session": { "$exists": true }, "opened": "new" },
+      "save": "opened"
+    },
+    {
+      "name": "the new chat is the agent's conversation",
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${opened.session}",
+        "status": "idle",
+        "model": "acp/Sessions agent",
+        "items": [
+          { "type": "user", "text": "alpha" },
+          { "type": "assistant", "text": "MOCK heard: alpha" },
+          { "type": "user", "text": "beta" },
+          { "type": "assistant", "text": "MOCK heard: beta" },
+          { "type": "user", "text": "d562 recall" },
+          { "type": "assistant", "text": "MOCK remembers: alpha | beta (recap: no)" },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "name": "and the agent goes on from it with what it remembers",
+      "run": "agent.send",
+      "input": { "session": "${opened.session}", "message": "d562 recall", "wait": true },
+      "expect": { "answer": "MOCK remembers: alpha | beta | d562 recall (recap: no)" }
+    },
+    {
+      "name": "the session's chat is the new one",
+      "run": "agent.agentSessions",
+      "input": { "agent": "Sessions agent" },
+      "expect": {
+        "sessions": [{ "id": "${list.sessions.0.id}", "chat": "${opened.session}" }]
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "name": "opening it again shows that chat",
+      "run": "agent.openAgentSession",
+      "input": { "agent": "Sessions agent", "id": "${list.sessions.0.id}" },
+      "expect": { "session": "${opened.session}", "opened": "chat" }
+    },
+
+    // ---- 6. A notice is a line in the chat, not a quote in the answer ----
+    { "run": "agent.openThread", "input": { "session": "${main.session}" } },
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "d562 notice", "wait": true },
+      "expect": { "answer": "MOCK noticed." }
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${main.session}",
+        "items": {
+          "$contains": "\"text\":\"Connector failed: demo: connection closed\",\"tone\":\"info\"",
+          "$not": { "$contains": "**Connector failed" }
+        }
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the notice's line shows in the chat",
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".dock-body > :not([hidden]) .agent-notice-text",
+        "limit": 20,
+        "html": 400
+      },
+      "expect": { "$contains": "Connector failed: demo: connection closed" },
+      "timeoutMs": 5000
+    },
+
+    // ---- 7. The agent's own compaction is the chat's "Summarized…" row ----
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "/compact", "wait": true }
+    },
+    {
+      "name": "a summary item with the chunks' text, no longer pending",
+      "state": "ide://agent/session",
+      "expect": {
+        "status": "idle",
+        "items": {
+          "$contains": "\"type\":\"summary\"",
+          "$not": { "$contains": "\"pending\":true" }
+        }
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "items": { "$contains": "\"text\":\"Summary part one. Part two.\"" }
+      }
+    },
+    {
+      "name": "the row reads as a finished summary the user asked for",
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".dock-body > :not([hidden]) .agent-summary-row",
+        "limit": 5,
+        "html": 600
+      },
+      "expect": [
+        { "html": { "$contains": "Summarized ", "$not": { "$contains": "Summarizing" } } },
+        { "$exists": false }
+      ],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // ---- 8. Plans by id: the chat's, a subagent's, a document ----
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "d562 plans", "wait": true },
+      "expect": { "answer": "MOCK planned." }
+    },
+    {
+      "name": "the chat's plan is the agent's main one",
+      "state": "ide://agent/session",
+      "expect": {
+        "plan": [
+          { "text": "Read", "status": "done" },
+          { "text": "Change", "status": "in_progress" },
+          { "text": "Test", "status": "pending" },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the subagent's checklist and words stay out of the chat",
+      "state": "ide://agent/session",
+      "expect": {
+        "plan": { "$not": { "$contains": "Find files" } },
+        "items": { "$not": { "$contains": "Child says hi." } }
+      }
+    },
+    {
+      "name": "the plan document is one message, as last sent",
+      "state": "ide://agent/session",
+      "expect": {
+        "items": {
+          "$contains": "\"text\":\"# Plan doc\\n\\nStep one\\n\\nStep two\"",
+          "$not": { "$contains": "Step one\"" }
+        }
+      }
+    },
+    {
+      "name": "the plan a plan-mode card shows is not shown again",
+      "state": "ide://agent/session",
+      "expect": { "items": { "$not": { "$contains": "HIDDEN PLAN" } } }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-plan li", "limit": 5 },
+      "expect": { "$length": 3 },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the subagent's run: one step, its checklist",
+      "state": "ide://agent/background",
+      "expect": {
+        "session": "${main.session}",
+        "finished": [
+          {
+            "kind": "subagent",
+            "id": { "$exists": true },
+            "title": "Look around",
+            "detail": "Explore",
+            "status": "done",
+            "steps": 1
+          }
+        ]
+      },
+      "timeoutMs": 5000,
+      "save": "bg"
+    },
+    { "run": "agent.showBackgroundTasks", "input": { "session": "${main.session}" } },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-bgtask.is-subagent .agent-bgtask-steps" },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "its Plan step says how far it is",
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-bgtask.is-subagent .agent-bgtask-step",
+        "limit": 3,
+        "html": 800
+      },
+      "expect": [{ "html": { "$contains": "0 of 2 done" } }, { "$exists": false }],
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.click",
+      "input": { "selector": ".agent-bgtask.is-subagent .agent-bgtask-step-row" }
+    },
+    {
+      "name": "and opens to the checklist",
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-bgtask.is-subagent .agent-bgtask-step .agent-bgtask-output",
+        "html": 800
+      },
+      "expect": [{ "html": { "$contains": "Find files" } }],
+      "timeoutMs": 5000
+    },
+    // Its transcript has what it said.
+    {
+      "run": "agent.showBackgroundTasks",
+      "input": { "session": "${main.session}", "task": "${bg.finished.0.id}" }
+    },
+    {
+      "name": "the subagent's own words are in its run",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask-transcript", "html": 20000 },
+      "expect": [{ "html": { "$contains": "Child says hi." } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "d562 remove plan", "wait": true },
+      "expect": { "answer": "MOCK removed." }
+    },
+    {
+      "name": "a removed plan leaves the chat",
+      "state": "ide://agent/session",
+      "expect": { "plan": { "$length": 0 } },
+      "timeoutMs": 5000
+    },
+
+    // ---- 9. The suggested next prompt: only with the setting on, from the agent's start ----
+    {
+      "name": "off: the agent isn't told the client takes suggestions",
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "d562 caps", "wait": true },
+      "expect": {
+        "answer": "MOCK caps: plan notices compaction cursors rewind subagent-transcript"
+      }
+    },
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "d562 suggest", "wait": true },
+      "expect": { "answer": "MOCK suggests." }
+    },
+    { "wait": 800 },
+    {
+      "name": "off: no suggestion",
+      "state": "ide://agent/session",
+      "expect": { "id": "${main.session}", "status": "idle", "suggestion": null }
+    },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.promptSuggestions.enabled", "value": true }
+    },
+    // A new chat: what the client takes is said when the agent starts.
+    { "run": "agent.newSession", "save": "hinted" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Sessions agent" },
+      "expect": { "model": "acp/Sessions agent" },
+      "timeoutMs": 30000
+    },
+    {
+      "name": "on: the agent is told",
+      "run": "agent.send",
+      "input": { "session": "${hinted.session}", "message": "d562 caps", "wait": true },
+      "expect": {
+        "answer": "MOCK caps: plan notices compaction cursors rewind promptSuggestions subagent-transcript"
+      }
+    },
+    {
+      "run": "agent.send",
+      "input": { "session": "${hinted.session}", "message": "d562 suggest", "wait": true },
+      "expect": { "answer": "MOCK suggests." }
+    },
+    {
+      "name": "on: the agent's suggestion is the chat's",
+      "state": "ide://agent/session",
+      "expect": { "id": "${hinted.session}", "status": "idle", "suggestion": "run the tests" },
+      "timeoutMs": 10000
+    },
+    {
+      "name": "the message box shows it as its hint",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "html": 2000 },
+      "expect": [
+        {
+          "value": "",
+          "html": { "$contains": "run the tests" },
+          "className": { "$contains": "has-suggestion" }
+        }
+      ],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    {
+      "run": "agent.send",
+      "input": { "session": "${hinted.session}", "message": "thanks", "wait": true },
+      "expect": { "answer": "MOCK heard: thanks" }
+    },
+    {
+      "name": "the next message clears it",
+      "state": "ide://agent/session",
+      "expect": { "status": "idle", "suggestion": null },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "html": 2000 },
+      "expect": [
+        {
+          "html": { "$not": { "$contains": "run the tests" } },
+          "className": { "$not": { "$contains": "has-suggestion" } }
+        }
+      ],
+      "timeoutMs": 5000
+    }
+  ]
+}

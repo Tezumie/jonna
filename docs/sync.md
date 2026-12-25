@@ -207,7 +207,7 @@ lists; the name can be changed (`sync.project.rename`) without renaming any fold
 
 ## Snapshots
 
-Rust: `src-tauri/src/sync/snapshot.rs`. A snapshot is the project's files as they are; git is
+Rust: `src-tauri/src/sync/snapshot/`. A snapshot is the project's files as they are; git is
 asked, and nothing is written inside `.git` to make one.
 
 - **A git project:** the commit checked out and its branch; the commits no remote has, as git

@@ -141,6 +141,14 @@ reader), .tar.gz, .tar.bz2 (`tar`, `flate2`, `bzip2`) or a raw binary; zip slip,
 names, Windows device names and links out of the folder are refused, nothing is written through a
 link, only the executable bit of modes is kept, sizes are capped.
 
+D561: `acp_task_output_read { path, offset }` (`ipc/acp_agents.rs`) reads what an external
+agent's own background command printed: up to 256 KiB of its output file from a byte offset
+(`text`, `nextOffset`, `size`), never ending inside a character. The agent writes that file in
+the system's temp directory, so this is the one read outside the workspace and the app's
+folders, kept narrow: read-only, an absolute `…/tasks/<name>.output` under the temp directory
+(on Unix `/tmp` too), checked as asked for and again once links are resolved
+(`task_output_file`), a regular file. No such file yet is an empty answer. Tested there.
+
 ## agent/
 
 Agent session transcripts (`<appData>/agent/sessions/<id>.json`) and checkpoints — the contents of
@@ -304,7 +312,9 @@ Windows and macOS), labelled like site windows; site webviews never load the IDE
 own UI suppressed; elsewhere Tauri's start and end). Because a window can now hold several
 webviews, code looks "main" up with `get_window` / `get_webview`, drops are also read from
 webview events, and `capabilities/default.json` grants by webview (`main`), not by window.
-Commands in `ipc/browser.rs`.
+Commands in `ipc/browser.rs`. D565: `browser_proxy` also serves a chat's own folder, or a
+folder inside one, with no folder open (`agent::scratch::within`); nothing else outside the
+workspace.
 
 ## extensions/
 

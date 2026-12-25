@@ -37,7 +37,7 @@ import { helperRootOf } from "../toolRoots";
 import { BackgroundChip } from "./backgroundChip";
 import { changesSignature, renderChanges } from "./changes";
 import { LoopStrip } from "./chatFlowCards";
-import { chatImageGallery, galleryKey, pendingImages } from "./chatImages";
+import { chatImageGallery, chatImageShots, galleryKey, pendingImages } from "./chatImages";
 import type { CodeColors } from "./codeColors";
 import { Composer } from "./composer";
 import { ChatDetails } from "./details";
@@ -52,9 +52,12 @@ import {
   draftActivity,
   layoutTurns,
   type Segment,
+  stepLooks,
+  stepResults,
   type WorkEntry,
   type WorkRow,
   workActivity,
+  workHasRows,
   workRows,
   workSummary,
 } from "./turns";
@@ -960,6 +963,7 @@ export class AgentView implements DockView, FindableView {
         label: activity ?? workSummary(seg.entries),
         working: activity !== null,
         open,
+        empty: !workHasRows(seg.entries),
         // "Thought for 4s" already says how long.
         duration:
           !activity && time?.end !== undefined && seg.entries.some((e) => e.item.type === "tool")
@@ -967,12 +971,19 @@ export class AgentView implements DockView, FindableView {
             : null,
         steps: rows.map((r) => rowElement(r, rows.length === 1)),
         shots: seg.entries.flatMap((e) => {
-          // A tool's own images show in the gallery instead (D381).
-          if (e.kind !== "item" || e.item.type !== "tool" || e.item.media?.length) return [];
+          if (e.kind !== "item" || e.item.type !== "tool") return [];
           const tool = e.item;
+          // What an external agent's step looked at: thumbnails, like a screenshot.
+          const looks = stepLooks(tool);
+          // A tool's own images show in the gallery instead (D381).
+          if (tool.media?.length && !looks.length) return [];
+          const seen = tool.images ?? tool.previews ?? [];
+          if (!looks.length && !seen.length) return [];
           const { verb, target } = toolLabel(tool, this.host.relative);
           const caption = target ? `${verb} · ${target}` : verb;
-          return (tool.images ?? tool.previews ?? []).map((image) => ({ image, caption }));
+          return looks.length
+            ? chatImageShots(this.session.id, looks, caption)
+            : seen.map((image) => ({ image, caption }));
         }),
       });
       nodes.push(group.el);
@@ -1297,7 +1308,8 @@ export class AgentView implements DockView, FindableView {
     const tools = entries.flatMap((e) =>
       e.kind === "item" && e.item.type === "tool" ? [e.item] : [],
     );
-    const media = tools.flatMap((t) => t.media ?? []);
+    // Not what an external agent's step looked at: those are thumbnails on the line.
+    const media = tools.flatMap(stepResults);
     const pending = tools.flatMap(pendingImages);
     const key = galleryKey(media, pending);
     const cached = this.galleries.get(id);

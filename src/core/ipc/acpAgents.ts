@@ -26,6 +26,15 @@ export interface AgentInstalled {
   bytes: number;
 }
 
+/** A piece of a background task's output file. */
+export interface TaskOutputSlice {
+  text: string;
+  /** Where the next read starts, in bytes. */
+  nextOffset: number;
+  /** The file's size now, in bytes (0 while there is none). */
+  size: number;
+}
+
 export const acpAgentsIpc = {
   /** This machine in the registry's terms (`windows-x86_64`…); null on others. */
   platform: (): Promise<string | null> => call<string | null>("acp_registry_platform"),
@@ -47,4 +56,11 @@ export const acpAgentsIpc = {
   remove: (id: string): Promise<boolean> => call<boolean>("acp_agent_remove", { id }),
   onDisk: (): Promise<{ id: string; versions: string[] }[]> =>
     call<{ id: string; versions: string[] }[]>("acp_agents_on_disk"),
+  /**
+   * What an agent's own background command printed (D561): up to 256 KiB of its output file
+   * from byte `offset`. Rust reads only `…/tasks/<name>.output` under the system's temp
+   * directory; a file that isn't there yet is an empty answer.
+   */
+  readTaskOutput: (path: string, offset: number): Promise<TaskOutputSlice> =>
+    call<TaskOutputSlice>("acp_task_output_read", { path, offset }),
 };

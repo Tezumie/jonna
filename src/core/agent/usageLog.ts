@@ -10,6 +10,8 @@ export type UsageSource =
   | "chat"
   | "subagent"
   | "summary"
+  /** The next prompt, predicted after a turn of the IDE's own agent (D563). */
+  | "suggestion"
   | "edit"
   | "completion"
   | "nextEdit"
@@ -22,6 +24,7 @@ export const SOURCE_LABELS: Readonly<Record<UsageSource, string>> = {
   chat: "Chat",
   subagent: "Subagents",
   summary: "Summaries",
+  suggestion: "Prompt suggestions",
   edit: "Edit with AI",
   completion: "Suggestions",
   nextEdit: "Next-edit suggestions",

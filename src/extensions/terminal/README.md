@@ -28,6 +28,18 @@ through `typeCommand`, which first cancels an Escape bash still holds, `typing.t
 `terminal.multiLinePasteWarning`, `terminal.scrollbarSize`, `terminal.sendKeybindingsToShell`.
 **State:** `ide://terminals`, `ide://terminals/<id>/commands`.
 
+**Terminals an agent works in** (D559, `agentTabs.ts`): when a chat's agent (caller `agent`,
+or `acp` for an external one) opens a terminal or types a command into one
+(`terminal.create`, `createInFolder`, `newWithProfile`, `sendText`, `runCommand`, `start`),
+`createAgentTabs(terminals).note(caller, t, command?)` reports the tab to
+`core/agent/terminalTasks.ts` (`agentTerminals`), and from then on its command starts and
+ends, title, folder, server and closing. The agent extension lists it among the chat's
+background tasks (kind `terminal`). A terminal only the user typed in is never reported.
+`terminal.copyOutput { id?, lines? }` (new, hidden from agents: `terminal.readOutput` is
+theirs) copies the text a terminal shows now, the last 200 lines unless asked (at most 2000),
+whether or not a command finished; the task row's Copy output runs it. Tests:
+`core/agent/terminalTasks.test.ts`, `tests/scripts/agent-terminal-tasks-d559.jsonc`.
+
 **Links, clipboard, commands** (D94, `features.ts`, tested): web addresses and file paths are
 Ctrl/Cmd+click links with a tooltip (`~/…`, and `~\…` on Windows, is the home folder:
 `expandHomePath`); Ctrl/Cmd+C copies a selection (else interrupts), Ctrl/Cmd+V

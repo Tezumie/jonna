@@ -227,7 +227,366 @@ async function readTerminal(mcpRequest) {
   return out.includes("TERMINAL-MARKER-42") ? "saw the marker" : `no marker: ${out.slice(0, 200)}`;
 }
 
+// ---- D562 (acp-sessions-d562.jsonc), with --d562: an agent that keeps its sessions ----
+// Its sessions outlive the process (a file in the system's temp folder, named after the folder
+// it runs in: a file in the project would show as a change of the agent's), so another process
+// lists, loads, forks and renames them. Each prompt but a session's first announces a place to
+// rewind to or fork from ("before:<turn>"). "d562 …" messages send what the client said it
+// takes: a notice, a compaction, several plans (its own, a subagent's, a document), a suggested
+// next prompt. "d562 recall" answers with the messages it remembers, and whether it was handed a
+// recap. Everything here is behind the flag: without it nothing below runs.
+const d562 = process.argv.includes("--d562");
+const d562Node = d562
+  ? {
+      fs: await import("node:fs"),
+      os: await import("node:os"),
+      crypto: await import("node:crypto"),
+    }
+  : null;
+/** What the client said it takes (`initialize`), by short name. */
+const d562Declared = new Set();
+let d562Made = 0;
+const d562File = () => {
+  const folder = process.cwd().replace(/\\/g, "/").toLowerCase();
+  const hash = d562Node.crypto.createHash("sha1").update(folder).digest("hex").slice(0, 16);
+  return `${d562Node.os.tmpdir()}/ide-mock-acp-d562-${hash}.json`;
+};
+/** The store as it is on disk now: other processes of the mock write it too. */
+const d562Load = () => {
+  try {
+    const store = JSON.parse(d562Node.fs.readFileSync(d562File(), "utf8"));
+    return store && typeof store === "object" ? store : {};
+  } catch {
+    return {};
+  }
+};
+const d562Save = (store) => {
+  const file = d562File();
+  const temp = `${file}.${process.pid}.tmp`;
+  try {
+    d562Node.fs.writeFileSync(temp, JSON.stringify(store));
+    d562Node.fs.renameSync(temp, file);
+  } catch {
+    // Another process holds the file (Windows): written in place.
+    d562Node.fs.writeFileSync(file, JSON.stringify(store));
+  }
+};
+/** Now, and later than every session's last change (the list's order never ties). */
+const d562Now = (store) =>
+  Math.max(Date.now(), ...Object.values(store).map((s) => (s.updatedAt ?? 0) + 1));
+const d562NewId = () => `d562-${Date.now().toString(36)}-${process.pid}-${++d562Made}`;
+const d562SameFolder = (a, b) => {
+  const flat = (p) =>
+    String(p ?? "")
+      .replace(/\\/g, "/")
+      .replace(/\/+$/, "")
+      .toLowerCase();
+  return flat(a) === flat(b);
+};
+const d562Wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** A request about sessions. True: answered here. */
+function d562Request(msg) {
+  const p = msg.params ?? {};
+  const ok = (result) => {
+    send({ id: msg.id, result });
+    return true;
+  };
+  const fail = (message, code = -32602) => {
+    send({ id: msg.id, error: { code, message } });
+    return true;
+  };
+  if (msg.method === "initialize") {
+    const caps = p.clientCapabilities ?? {};
+    const session = caps.session ?? {};
+    const has = (v) => typeof v === "object" && v !== null;
+    d562Declared.clear();
+    if (has(caps.plan)) d562Declared.add("plan");
+    for (const name of ["notices", "compaction", "cursors", "rewind", "promptSuggestions"])
+      if (has(session[name])) d562Declared.add(name);
+    if (caps._meta?.["subagent-transcript"] === true) d562Declared.add("subagent-transcript");
+    return ok({
+      protocolVersion: 1,
+      agentCapabilities: {
+        loadSession: true,
+        mcpCapabilities: stdioOnly ? {} : { http: true },
+        quota: {},
+        sessionCapabilities: { fork: {}, list: {}, title: {}, close: {}, resume: {} },
+      },
+      authMethods: [],
+      agentInfo: { name: "mock-acp" },
+    });
+  }
+  if (msg.method === "session/new") {
+    mcpServers = p.mcpServers ?? [];
+    const store = d562Load();
+    const sessionId = d562NewId();
+    store[sessionId] = {
+      title: "",
+      cwd: p.cwd ?? process.cwd(),
+      updatedAt: d562Now(store),
+      turns: [],
+    };
+    d562Save(store);
+    setTimeout(() => commands(sessionId), 20);
+    return ok({ sessionId, configOptions: configOptions(), modes: modes() });
+  }
+  if (msg.method === "session/load" || msg.method === "session/resume") {
+    mcpServers = p.mcpServers ?? [];
+    const session = d562Load()[p.sessionId];
+    if (!session) return fail(`no session ${p.sessionId}`);
+    loadedFrom = p.sessionId;
+    // Loading replays the conversation before the answer; resuming doesn't.
+    if (msg.method === "session/load")
+      for (const turn of session.turns) {
+        update(p.sessionId, {
+          sessionUpdate: "user_message_chunk",
+          content: { type: "text", text: turn.user },
+        });
+        if (turn.answer)
+          update(p.sessionId, {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: turn.answer },
+          });
+      }
+    commands(p.sessionId);
+    return ok({ configOptions: configOptions(), modes: modes() });
+  }
+  if (msg.method === "session/rewind") {
+    const store = d562Load();
+    const session = store[p.sessionId];
+    const at = /^before:(\d+)$/.exec(String(p.cursorId ?? ""));
+    if (!session) return fail(`no session ${p.sessionId}`);
+    if (!at || Number(at[1]) > session.turns.length) return fail(`no cursor ${p.cursorId}`);
+    session.turns.length = Number(at[1]);
+    session.updatedAt = d562Now(store);
+    d562Save(store);
+    update(p.sessionId, { sessionUpdate: "session_rewound", cursorId: p.cursorId });
+    return ok({});
+  }
+  if (msg.method === "session/fork") {
+    const store = d562Load();
+    const from = store[p.sessionId];
+    if (!from) return fail(`no session ${p.sessionId}`);
+    let keep = from.turns.length;
+    if (p.cursorId !== undefined && p.cursorId !== null) {
+      const at = /^before:(\d+)$/.exec(String(p.cursorId));
+      if (!at || Number(at[1]) > from.turns.length) return fail(`no cursor ${p.cursorId}`);
+      keep = Number(at[1]);
+    }
+    const sessionId = d562NewId();
+    store[sessionId] = {
+      title: `${from.title} (fork)`,
+      cwd: p.cwd ?? from.cwd,
+      updatedAt: d562Now(store),
+      turns: from.turns.slice(0, keep).map((t) => ({ ...t })),
+    };
+    d562Save(store);
+    return ok({ sessionId, configOptions: configOptions(), modes: modes() });
+  }
+  if (msg.method === "session/list") {
+    // Sessions nothing was said in aren't saved ones (a chat that only started the agent).
+    const sessions = Object.entries(d562Load())
+      .filter(([, s]) => s.turns.length > 0 && (!p.cwd || d562SameFolder(s.cwd, p.cwd)))
+      .sort(([, a], [, b]) => b.updatedAt - a.updatedAt)
+      .map(([sessionId, s]) => ({
+        sessionId,
+        cwd: s.cwd,
+        title: s.title,
+        updatedAt: new Date(s.updatedAt).toISOString(),
+      }));
+    return ok({ sessions });
+  }
+  if (msg.method === "session/set_title") {
+    const store = d562Load();
+    const session = store[p.sessionId];
+    if (!session) return fail(`no session ${p.sessionId}`);
+    session.title = String(p.title ?? "");
+    d562Save(store);
+    return ok({});
+  }
+  if (msg.method === "session/close") return ok({});
+  return false;
+}
+
+/** A prompt of a --d562 session: always answered here (true). */
+async function d562Prompt(id, sessionId, blocks) {
+  const say = (text) =>
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+  // The user's own text is the last text block: what the client adds comes before it.
+  const texts = (blocks ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "");
+  const text = (texts[texts.length - 1] ?? "").trim();
+  const recap = texts.slice(0, -1).some((t) => t.startsWith("Earlier in this conversation"));
+  const earlier = d562Load()[sessionId]?.turns ?? [];
+  const index = earlier.length;
+  let answer = "";
+  const answerWith = (said) => {
+    answer += said;
+    say(said);
+  };
+  /** The turn joins what the session remembers, whatever other processes wrote meanwhile. */
+  const remember = () => {
+    const store = d562Load();
+    const session = store[sessionId] ?? { title: "", cwd: process.cwd(), turns: [] };
+    store[sessionId] = session;
+    session.turns.push({ user: text, answer });
+    if (index === 0) session.title = text.slice(0, 30);
+    session.updatedAt = d562Now(store);
+    d562Save(store);
+  };
+  const done = () => {
+    remember();
+    send({ id, result: { stopReason: "end_turn" } });
+    return true;
+  };
+  if (index > 0 && d562Declared.has("cursors"))
+    update(sessionId, {
+      sessionUpdate: "cursor_update",
+      cursorId: `before:${index}`,
+      capabilities: { fork: {}, rewind: {} },
+      anchor: { type: "user_message", index },
+    });
+  if (index === 0)
+    update(sessionId, { sessionUpdate: "session_info_update", title: text.slice(0, 30) });
+  const is = (start) => text.toLowerCase().startsWith(start);
+  if (is("d562 caps")) {
+    const order = [
+      "plan",
+      "notices",
+      "compaction",
+      "cursors",
+      "rewind",
+      "promptSuggestions",
+      "subagent-transcript",
+    ];
+    answerWith(`MOCK caps: ${order.filter((name) => d562Declared.has(name)).join(" ")}`);
+    return done();
+  }
+  if (is("d562 recall")) {
+    answerWith(
+      `MOCK remembers: ${earlier.map((t) => t.user).join(" | ")} (recap: ${recap ? "yes" : "no"})`,
+    );
+    return done();
+  }
+  if (is("d562 notice")) {
+    if (d562Declared.has("notices"))
+      update(sessionId, {
+        sessionUpdate: "notice",
+        severity: "warning",
+        title: "Connector failed",
+        description: "demo: connection closed",
+      });
+    // What an agent writes into its answer for a client that takes no notices.
+    else answerWith("\n\n> **Connector failed:** demo: connection closed\n\n");
+    answerWith("MOCK noticed.");
+    return done();
+  }
+  if (is("/compact") || is("d562 compact")) {
+    if (!d562Declared.has("compaction")) {
+      answerWith("MOCK compacted its own context.");
+      return done();
+    }
+    const compactionId = `compaction-${index}`;
+    update(sessionId, { sessionUpdate: "compaction_update", compactionId, status: "in_progress" });
+    await d562Wait(300);
+    for (const part of ["Summary part one. ", "Part two."])
+      update(sessionId, {
+        sessionUpdate: "compaction_summary_chunk",
+        compactionId,
+        content: { type: "text", text: part },
+      });
+    // The end carries no summary (the chunks were it); a second one adds what started it.
+    update(sessionId, { sessionUpdate: "compaction_update", compactionId, status: "completed" });
+    update(sessionId, {
+      sessionUpdate: "compaction_update",
+      compactionId,
+      status: "completed",
+      _meta: { jetbrains: { air: { contextCompaction: { trigger: "manual" } } } },
+    });
+    return done();
+  }
+  if (is("d562 plans")) {
+    const items = (planId, entries) =>
+      update(sessionId, {
+        sessionUpdate: "plan_update",
+        plan: {
+          type: "items",
+          planId,
+          entries: entries.map(([content, status]) => ({ content, status, priority: "medium" })),
+        },
+      });
+    const markdown = (planId, content) =>
+      update(sessionId, {
+        sessionUpdate: "plan_update",
+        plan: { type: "markdown", planId, content },
+      });
+    items("plan", [
+      ["Read", "completed"],
+      ["Change", "in_progress"],
+      ["Test", "pending"],
+    ]);
+    // A subagent with a checklist of its own, named after the step that launched it.
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "sub1",
+      title: "Look around",
+      kind: "think",
+      status: "in_progress",
+      rawInput: {
+        subagent_type: "Explore",
+        description: "Look around",
+        prompt: "Look around the code",
+      },
+    });
+    items("plan:sub1", [
+      ["Find files", "in_progress"],
+      ["Report", "pending"],
+    ]);
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Child says hi." },
+      _meta: { claudeCode: { parentToolUseId: "sub1" } },
+    });
+    update(sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "sub1",
+      status: "completed",
+    });
+    // A plan as a document, sent again whole as it grows; and one the client shows elsewhere.
+    markdown("doc-1", "# Plan doc\n\nStep one");
+    markdown("doc-1", "# Plan doc\n\nStep one\n\nStep two");
+    markdown("plan-mode:x", "HIDDEN PLAN");
+    answerWith("MOCK planned.");
+    return done();
+  }
+  if (is("d562 remove plan")) {
+    update(sessionId, { sessionUpdate: "plan_removed", planId: "plan" });
+    answerWith("MOCK removed.");
+    return done();
+  }
+  if (is("d562 suggest")) {
+    answerWith("MOCK suggests.");
+    done();
+    // After the turn, in both forms an agent may use.
+    if (d562Declared.has("promptSuggestions"))
+      setTimeout(() => {
+        update(sessionId, {
+          sessionUpdate: "prompt_suggestions_update",
+          suggestions: [{ prompt: [{ type: "text", text: "run the tests" }] }],
+        });
+        update(sessionId, {
+          sessionUpdate: "session_info_update",
+          _meta: { promptSuggestions: { suggestions: [{ text: "run the tests" }] } },
+        });
+      }, 80);
+    return true;
+  }
+  answerWith(`MOCK heard: ${text.split("\n")[0]}`);
+  return done();
+}
+
 async function prompt(id, { sessionId, prompt: blocks }) {
+  if (d562 && (await d562Prompt(id, sessionId, blocks))) return;
   // "just answer": no edit, no permission prompt (the model-choice test, D193).
   const said = (word) => (blocks ?? []).some((b) => b.type === "text" && b.text.includes(word));
   const say = (text) =>
@@ -511,6 +870,78 @@ async function prompt(id, { sessionId, prompt: blocks }) {
         summary: "SHORT-TASK-SUMMARY exit code 0",
       });
       say("MOCK reported ended.");
+      return done();
+    }
+    // D561 (acp-live-output-d561.jsonc): a background command whose output goes to a file in
+    // the system's temp directory as it runs, `<tmp>/ide-mock-acp/tasks/<id>.output`, as
+    // Claude Code's does. "parity live text": only the launching step's answer names the file,
+    // nothing is reported, and the file's last line says how it ended (code 3). "parity live
+    // output": the agent reports the task, a report names the file, and a report ends it.
+    if (said("parity live text") || said("parity live output")) {
+      const { tmpdir } = await import("node:os");
+      const { join } = await import("node:path");
+      const reported = said("parity live output");
+      const task = reported ? "live-reported" : "live-text";
+      const call = reported ? "lv1" : "lv2";
+      const command = reported ? "node live.js" : "node live-text.js";
+      const dir = join(tmpdir(), "ide-mock-acp", "tasks");
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, `${task}.output`);
+      const tag = reported ? "LIVE-LINE" : "TEXT-LINE";
+      writeFileSync(file, `${tag} 1\n`);
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: call,
+        title: command,
+        kind: "execute",
+        status: "completed",
+        rawInput: { command, run_in_background: true },
+        content: [
+          {
+            type: "content",
+            content: {
+              type: "text",
+              text: reported
+                ? `Command running in background with ID: ${task}.`
+                : `Command running in background with ID: ${task}. Output is being written to: ${file}. You will be told when it ends.`,
+            },
+          },
+        ],
+      });
+      if (reported) {
+        update(sessionId, {
+          sessionUpdate: "async_task_spawned",
+          asyncTaskId: task,
+          name: "Live output",
+          taskType: "shell",
+          description: command,
+          showInTranscript: false,
+          canStop: true,
+          toolCallId: call,
+        });
+        update(sessionId, {
+          sessionUpdate: "async_task_progress",
+          asyncTaskId: task,
+          outputFilePath: file,
+        });
+      }
+      // The rest of what it prints, then its end.
+      setTimeout(() => appendFileSync(file, `${tag} 2\n`), reported ? 2000 : 700);
+      setTimeout(() => appendFileSync(file, `${tag} 3\n`), reported ? 4000 : 1400);
+      setTimeout(
+        () => {
+          appendFileSync(file, reported ? "[exited with code 0]\n" : "[exited with code 3]\n");
+          if (reported)
+            update(sessionId, {
+              sessionUpdate: "async_task_state_update",
+              asyncTaskId: task,
+              state: "completed",
+              summary: "LIVE-TASK-SUMMARY exit code 0",
+            });
+        },
+        reported ? 8000 : 2100,
+      );
+      say(`MOCK live ${reported ? "output" : "text"} started.`);
       return done();
     }
     if (said("parity picture")) {
@@ -1146,6 +1577,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     pending.delete(msg.id);
     return;
   }
+  if (d562 && d562Request(msg)) return;
   if (msg.method === "initialize")
     asyncTasksAsked =
       msg.params?.clientCapabilities?._meta?.jetbrains?.air?.capabilities?.includes(

@@ -200,6 +200,8 @@ export type Item =
       count: number;
       /** Made automatically (near the context limit) or with /compact. */
       auto: boolean;
+      /** Being written now (an external agent summarizing its own context, D562). */
+      pending?: boolean;
     }
   | {
       type: "notice";

@@ -1,0 +1,152 @@
+// D558: what was typed in a chat's message box and not sent is kept for the next start. A
+// script can't restart the app (it runs inside the window), so the restart is the part of it
+// that matters here: agent.rereadUnsentText drops what the window holds and reads the texts
+// from disk as a start does. A chat's text comes back in its box, a new chat's text goes to the
+// next new chat, a sent text and a deleted chat's text are gone from what is saved.
+{
+  "name": "agent-draft-restart-d558",
+  "testTimeout": 300,
+  "startLayout": "agent",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    // Two chats with messages, each with a text typed and not sent.
+    { "run": "agent.send", "input": { "message": "first", "wait": true }, "timeoutMs": 30000 },
+    { "state": "ide://agent/session", "save": "b" },
+    {
+      "run": "dev.setValue",
+      "input": {
+        "selector": ".dock-body > :not([hidden]) .agent-input",
+        "value": "goes with its chat"
+      }
+    },
+    { "run": "agent.newSession" },
+    { "run": "agent.send", "input": { "message": "hello", "wait": true }, "timeoutMs": 30000 },
+    { "state": "ide://agent/session", "save": "a" },
+    {
+      "run": "dev.setValue",
+      "input": {
+        "selector": ".dock-body > :not([hidden]) .agent-input",
+        "value": "kept across a restart"
+      }
+    },
+    // Written a moment after the typing stops.
+    {
+      "name": "both texts are saved",
+      "state": "ide://agent/unsent",
+      "expect": {
+        "saved": true,
+        "chats": [
+          { "id": "${b.id}", "text": "goes with its chat" },
+          { "id": "${a.id}", "text": "kept across a restart" }
+        ]
+      },
+      "timeoutMs": 5000
+    },
+    // The chat's box goes away, and the window forgets everything but what is on disk.
+    { "run": "agent.newSession" },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "" }],
+      "timeoutMs": 5000
+    },
+    {
+      "name": "read from disk: two chats' texts",
+      "run": "agent.rereadUnsentText",
+      "expect": { "chats": 2, "waiting": 0 }
+    },
+    { "run": "agent.openSession", "input": { "session": "${a.id}" } },
+    {
+      "name": "the chat's box has its text again",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "kept across a restart" }],
+      "timeoutMs": 5000
+    },
+    // A new chat's text: saved as a new chat's while it is open.
+    { "run": "agent.newSession" },
+    {
+      "run": "dev.setValue",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "value": "for a new chat" }
+    },
+    {
+      "name": "a new chat's text is saved as such",
+      "state": "ide://agent/unsent",
+      "expect": {
+        "saved": true,
+        "chats": [{}, {}, { "text": "for a new chat", "fresh": true }]
+      },
+      "timeoutMs": 5000
+    },
+    // Left: it waits for the next new chat, on disk too.
+    { "run": "agent.openSession", "input": { "session": "${a.id}" } },
+    {
+      "name": "a left new chat's text waits, saved",
+      "state": "ide://agent/unsent",
+      "expect": { "saved": true, "chats": { "$length": 2 }, "waiting": ["for a new chat"] },
+      "timeoutMs": 5000
+    },
+    { "run": "agent.rereadUnsentText", "expect": { "chats": 2, "waiting": 1 } },
+    { "run": "agent.newSession" },
+    {
+      "name": "the next new chat takes it after the restart",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "for a new chat" }],
+      "timeoutMs": 5000
+    },
+    // Sent: gone from what is saved.
+    { "run": "agent.openSession", "input": { "session": "${a.id}" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "kept across a restart" }],
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.type",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "key": "Enter" }
+    },
+    {
+      "name": "a sent text is no longer saved",
+      "state": "ide://agent/unsent",
+      "expect": {
+        "saved": true,
+        "chats": { "$length": 1, "$not": { "$contains": "kept across a restart" } }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "name": "the chat answered what was sent",
+      "state": "ide://agent/session",
+      "expect": { "id": "${a.id}", "status": "idle" },
+      "timeoutMs": 30000
+    },
+    // A deleted chat's text goes with it (its open tab's box doesn't put it back).
+    { "run": "agent.openSession", "input": { "session": "${b.id}" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
+      "expect": [{ "value": "goes with its chat" }],
+      "timeoutMs": 5000
+    },
+    { "run": "agent.deleteSessions", "input": { "sessions": ["${b.id}"] } },
+    {
+      "name": "a deleted chat's text is gone",
+      "state": "ide://agent/unsent",
+      "expect": { "saved": true, "chats": { "$not": { "$contains": "goes with its chat" } } },
+      "timeoutMs": 5000
+    },
+    // (A new chat that took the closed tab's place may have taken the waiting text.)
+    { "run": "agent.rereadUnsentText" },
+    {
+      "name": "and stays gone after the restart",
+      "state": "ide://agent/unsent",
+      "expect": { "saved": true, "chats": { "$not": { "$contains": "goes with its chat" } } }
+    }
+  ]
+}
