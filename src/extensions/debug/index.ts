@@ -84,6 +84,8 @@ export const debugExtension: BuiltinExtension<WorkbenchServices> = {
         context.setMany({
           inDebugMode: debug.sessions.value.length > 0,
           debugState: st,
+          // The focused session's debugger ("node", "debugpy"), as extensions' menus test it.
+          debugType: debug.focused.value?.config.type ?? "",
           stepIntoTargetsSupported: caps?.stepInTargets === true,
           restartFrameSupported: caps?.restartFrame === true,
         });

@@ -413,10 +413,10 @@ test("messages, documents from the IDE's events, the context's state, unsupporte
   assert.deepEqual(h.storage.get("global:vscode.globalState"), { count: 3 });
   assert.equal(context.asAbsolutePath("media/x.svg"), "/ext/media/x.svg");
 
-  assert.equal((h.vscode.window as Record<string, unknown>).registerSomethingNew, undefined);
-  assert.equal((h.vscode.window as Record<string, unknown>).registerSomethingNew, undefined);
-  assert.equal(h.logs.filter((l) => l.includes("window.registerSomethingNew")).length, 1);
-  assert.deepEqual(h.shim.unsupportedCalls(), [["window.registerSomethingNew", 2]]);
+  assert.equal((h.vscode.window as Record<string, unknown>).somethingNew, undefined);
+  assert.equal((h.vscode.window as Record<string, unknown>).somethingNew, undefined);
+  assert.equal(h.logs.filter((l) => l.includes("window.somethingNew")).length, 1);
+  assert.deepEqual(h.shim.unsupportedCalls(), [["window.somethingNew", 2]]);
 });
 
 test("D257: webview views and custom editors write their pages through setHtml", async () => {
@@ -1584,4 +1584,133 @@ test("audit: vscode.git's state catches a change that comes while it's being rea
   for (let i = 0; i < 30; i++) await tick();
   assert.equal(changeWhileReading, undefined);
   assert.equal(api.repositories[0]?.state.indexChanges.length, 2);
+});
+
+test("getDiagnostics and onDidChangeDiagnostics include everyone else's problems", async () => {
+  const h = harness();
+  await h.shim.ready();
+  const v = h.vscode as unknown as {
+    languages: {
+      getDiagnostics(): [{ fsPath: string }, { message: string; source?: string }[]][];
+      getDiagnostics(uri: unknown): {
+        message: string;
+        severity: number;
+        range: { start: { line: number; character: number } };
+        tags?: number[];
+      }[];
+      onDidChangeDiagnostics(l: (e: { uris: { fsPath: string }[] }) => void): unknown;
+      createDiagnosticCollection(name: string): { set(uri: unknown, d: unknown[]): void };
+    };
+    Diagnostic: new (range: unknown, message: string) => unknown;
+    Range: new (a: number, b: number, c: number, d: number) => unknown;
+    Uri: { file(p: string): unknown };
+    DiagnosticSeverity: { Warning: number };
+    DiagnosticTag: { Unnecessary: number };
+  };
+  // Nobody asked yet: the IDE isn't asked to send anything.
+  assert.equal(h.requests("languages.watchDiagnostics").length, 0);
+  const changed: string[][] = [];
+  v.languages.onDidChangeDiagnostics((e) => changed.push(e.uris.map((u) => u.fsPath)));
+  await tick();
+  assert.equal(h.requests("languages.watchDiagnostics").length, 1);
+  const uri = v.Uri.file("/ws/a.ts");
+  v.languages
+    .createDiagnosticCollection("own")
+    .set(uri, [new v.Diagnostic(new v.Range(0, 0, 0, 1), "mine")]);
+  await h.call("provider", "diagnostics.didChange", {
+    changes: [
+      {
+        path: "/ws/a.ts",
+        items: [
+          {
+            line: 3,
+            column: 5,
+            endLine: 3,
+            endColumn: 9,
+            message: "Type 'string' is not assignable to type 'number'.",
+            severity: "warning",
+            source: "ts",
+            code: "2322",
+            tags: ["unnecessary"],
+          },
+        ],
+      },
+      {
+        path: "/ws/b.ts",
+        items: [{ line: 1, column: 1, endLine: 1, endColumn: 2, message: "b", severity: "error" }],
+      },
+    ],
+  });
+  await tick();
+  assert.ok(changed.some((paths) => paths.includes("/ws/a.ts") && paths.includes("/ws/b.ts")));
+  const forFile = v.languages.getDiagnostics(uri);
+  assert.deepEqual(
+    forFile.map((d) => d.message),
+    ["mine", "Type 'string' is not assignable to type 'number'."],
+  );
+  assert.equal(forFile[1]?.severity, v.DiagnosticSeverity.Warning);
+  assert.equal(forFile[1]?.range.start.line, 2);
+  assert.equal(forFile[1]?.range.start.character, 4);
+  assert.deepEqual(forFile[1]?.tags, [v.DiagnosticTag.Unnecessary]);
+  const all = v.languages.getDiagnostics();
+  assert.deepEqual(
+    all.map(([u, list]) => [u.fsPath, list.length]),
+    [
+      ["/ws/a.ts", 2],
+      ["/ws/b.ts", 1],
+    ],
+  );
+  // Its own collections still send only its own problems to the IDE.
+  const sentOwn = h.requests("languages.setDiagnostics").pop()?.params as { items: unknown[] };
+  assert.equal(sentOwn.items.length, 1);
+  // A file fixed elsewhere leaves the mirror.
+  await h.call("provider", "diagnostics.didChange", { changes: [{ path: "/ws/b.ts", items: [] }] });
+  assert.equal(v.languages.getDiagnostics().length, 1);
+});
+
+test("getCommands lists the other extensions' and the IDE's commands too", async () => {
+  const h = harness({
+    "commands.execute": (p) =>
+      p.id === "vscode:list" ? ["editor.save", "gitlens.showGraph", "_internal.thing"] : null,
+  });
+  await h.shim.ready();
+  const commands = h.vscode.commands as unknown as {
+    registerCommand(id: string, run: () => void): unknown;
+    getCommands(filterInternal?: boolean): Promise<string[]>;
+  };
+  commands.registerCommand("markdown-tools.toc", () => {});
+  const all = await commands.getCommands();
+  for (const id of ["editor.save", "gitlens.showGraph", "_internal.thing", "markdown-tools.toc"])
+    assert.ok(all.includes(id), id);
+  // VS Code's own ids the shim runs as the IDE's are there to be found.
+  assert.ok(all.includes("workbench.action.closeActiveEditor"));
+  const visible = await commands.getCommands(true);
+  assert.ok(!visible.some((id) => id.startsWith("_")));
+  assert.ok(visible.includes("gitlens.showGraph"));
+});
+
+test("an untitled document made with a language opens in the IDE with that language", async () => {
+  const h = harness({
+    "commands.execute": (p) =>
+      p.id === "workspace.newUntitledFile" ? { path: "untitled:Untitled-2" } : null,
+    "editor.text": () => "SELECT 1;",
+  });
+  const v = h.vscode as unknown as {
+    workspace: { openTextDocument(o: { content: string; language: string }): Promise<unknown> };
+    window: { showTextDocument(d: unknown): Promise<{ document: { languageId: string } }> };
+  };
+  const editor = await v.window.showTextDocument(
+    await v.workspace.openTextDocument({ content: "SELECT 1;", language: "sql" }),
+  );
+  const set = h
+    .requests("commands.execute")
+    .map((r) => r.params as { id: string; input?: { path?: string; language?: string } })
+    .find((r) => r.id === "editor.setLanguage");
+  assert.deepEqual(set?.input, { path: "untitled:Untitled-2", language: "sql" });
+  assert.equal(editor.document.languageId, "sql");
+  // The IDE is asked to open the untitled editor itself, not a file of that name.
+  assert.equal(
+    (h.requests("editor.open").pop()?.params as { path: string } | undefined)?.path,
+    "untitled:Untitled-2",
+  );
 });

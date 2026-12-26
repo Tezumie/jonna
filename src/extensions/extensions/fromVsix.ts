@@ -77,9 +77,7 @@ export function registerFromVsix(
         folder = unpacked.folder;
         const rel = vsixExtensionFolder(unpacked.extensions);
         if (rel === undefined)
-          throw new Error(
-            'This .vsix holds no extension (no package.json with "engines.vscode" and "contributes").',
-          );
+          throw new Error('This .vsix holds no extension (no package.json with "engines.vscode").');
         // Along with an extension the user allowed (only the user's, or a test's, call can say
         // so: the command is hidden from agents and extensions).
         const along_ =

@@ -297,7 +297,19 @@ Hosts third-party extensions (D102; author guide: `docs/extensions.md`).
   `semanticTokenScopes` / `semanticTokenTypes`, snippets, problem matchers and patterns (named, for tasks' `"$name"`,
   D229), file and product icon themes (fonts as data: URLs, D267) → `services.contributions`.
 - `nodeRuntime.ts` — which Node runs extensions' code: PATH's, the downloaded pinned one, or
-  (asked) a download now (D267); `extensions.downloadNode`.
+  (asked) a download now (D267); `extensions.downloadNode`. A Node.js older than 18 on PATH
+  (asked with `--version`, `workerHost.ts` `nodeVersionOutput`) isn't used: the pinned one, the
+  download, or a message naming the version found.
+- The shared Node host (`src/workers/extension.node.ts`) keeps one extension from ending the
+  others (`node/processGuard.ts`: `process.exit`, `abort`, `kill` of itself are logged against
+  the caller and do nothing) and answers `import "vscode"` in ES-module extensions
+  (`node/esmVscode.ts`: module hooks, Node 22.15 or newer; such an extension restarts the host
+  when it is unloaded). Both tested in `src/workers/node/hostGuards.test.ts`.
+- For VS Code packages the runtime also: sends everyone else's problems when asked
+  (`runtimeApi.ts` `watchDiagnostics`, from `services.problems`), starts a sign-in provider's
+  extension before `getSession` gives up (`manager.ts` `activateByEvent`), lists every command
+  for `getCommands` (`crossExtension.ts` `allCommandIds`), and keeps lists and objects given to
+  `setContext`.
 - `treeView.ts`, `webview.ts` — tree views (rows' `view/item/context` menus and inline buttons
   from `core/extensions/treeMenus.ts`: `when` on `view` / `viewItem` = the item's `contextValue`;
   the command runs with `{ item }`) and webview pages (frames on the extension's own

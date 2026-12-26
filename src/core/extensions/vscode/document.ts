@@ -287,9 +287,11 @@ export class Documents {
           return opened;
         }
         const change = doc.setText(text);
+        // Also when the text is already here (a provider's request brought it before the
+        // editor's change event did): the document is dirty all the same.
+        if (options.dirty !== undefined) doc.isDirty = options.dirty;
         if (change) {
           doc.version++;
-          if (options.dirty !== undefined) doc.isDirty = options.dirty;
           this.onDidChange.fire({ document: doc, contentChanges: [change], reason: undefined });
         }
         return doc;

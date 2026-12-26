@@ -15,6 +15,7 @@ import { effect } from "../../core/reactive/index";
 import { showDialog } from "../../ui/Dialog";
 import type { WorkbenchServices } from "../../workbench/services";
 import { UNHANDLED } from "./runtimeApi";
+import { contextData } from "./workbenchChecks";
 import type { ExtensionWorker } from "./workerHost";
 
 const MAX_CONTEXT_KEYS = 100;
@@ -184,7 +185,15 @@ export class ExtensionExtrasHost implements Disposable {
     else if (typeof raw === "string") value = raw.slice(0, 500);
     else if (typeof raw === "boolean" || (typeof raw === "number" && Number.isFinite(raw)))
       value = raw;
-    else throw new Error("A context key's value is a string, number, boolean or null.");
+    else {
+      // A list or an object, for `x in ext.listKey` (VS Code's): kept as plain data.
+      const data = contextData(raw);
+      if (data === undefined)
+        throw new Error(
+          "A context key's value is a string, number, boolean, null, or a list or object of those.",
+        );
+      value = data;
+    }
     if (
       value !== undefined &&
       !this.contextKeys.has(key) &&

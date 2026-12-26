@@ -69,6 +69,45 @@ function nodeHostScript(): Promise<string> {
 }
 
 /**
+ * What `<program> --version` prints ("v20.11.0"), started the way the host itself is (the same
+ * PATH, the host script's folder); null when it can't be started, fails or says nothing in 10 s.
+ */
+export async function nodeVersionOutput(program: string): Promise<string | null> {
+  const script = await nodeHostScript().catch(() => null);
+  if (!script) return null;
+  const id = `ext-node-version:${Date.now()}`;
+  return new Promise<string | null>((resolve) => {
+    let output = "";
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => {
+      void lspIpc.stop(id).catch(() => {});
+      finish(null);
+    }, 10_000);
+    lspIpc
+      .start(
+        id,
+        {
+          command: program,
+          args: ["--version"],
+          cwd: script.replace(/[\\/][^\\/]*$/, ""),
+          framing: "ndjson",
+        },
+        (event) => {
+          if (event.kind === "message") output += `${event.body}\n`;
+          else if (event.kind === "exit") finish(event.code === 0 && output.trim() ? output : null);
+        },
+      )
+      .catch(() => finish(null));
+  });
+}
+
+/**
  * A Node process for one extension (D255): `node <host script>` in the extension's folder, one
  * JSON message per line. Its stderr goes to the log; its end is a crash unless it was stopped.
  * Rejects when Node can't start (not installed).

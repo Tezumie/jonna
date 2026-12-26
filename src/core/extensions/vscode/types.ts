@@ -92,9 +92,11 @@ export class CancellationTokenSource {
         return self.cancelled;
       },
       onCancellationRequested: (listener, thisArgs, disposables) => {
+        // Already cancelled: called on the next turn, as VS Code does (called at once, the
+        // usual `const d = token.onCancellationRequested(() => d.dispose())` read `d` too early).
         if (self.cancelled) {
-          listener.call(thisArgs, undefined);
-          return new Disposable(() => {});
+          const timer = setTimeout(() => listener.call(thisArgs, undefined), 0);
+          return new Disposable(() => clearTimeout(timer));
         }
         return self.emitter.event(listener, thisArgs, disposables);
       },

@@ -11,6 +11,7 @@
 // steps whatever debugger then runs the session (debug/resolution.ts has VS Code's order).
 
 import { Emitter } from "../../core/events/index";
+import { debugActivationEvents } from "../../core/extensions/activation";
 import type { ThirdPartyManifest } from "../../core/extensions/thirdParty";
 import { debugSocketIpc, startStdioProcess } from "../../core/ipc/process";
 import { type Disposable, DisposableStore } from "../../core/lifecycle/index";
@@ -287,7 +288,8 @@ export class ExtensionDebugHost implements Disposable {
   private async activate(event: string): Promise<void> {
     const { manifest } = this.deps;
     if (this.disposed || !manifest.main || this.deps.running?.()) return;
-    if (!manifest.activation.includes(event)) return;
+    // A tracker's event comes with the resolve one (activation.ts).
+    if (!debugActivationEvents(event).some((e) => manifest.activation.includes(e))) return;
     await Promise.race([
       this.deps.worker().then(
         () => undefined,

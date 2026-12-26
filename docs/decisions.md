@@ -171,6 +171,8 @@ unless noted.
 | · Before the first users: an audit of both kinds of agent (17 fixes), the remote server in release installers, the guide's first page | D576 |
 | · Providers against their current documentation: DeepSeek's reasoning and Gemini's signatures sent back, short requests on models that always think, retired default models, current prices | D577 |
 | · Read aloud has no built-in speech model: a service's model and voice are named by the person | D578 |
+| · The changes card starts open with four files and Show more; the viewer pages through all of a chat's pictures, on a darker backdrop | D579 |
+| · VS Code packages, second audit: an API that never throws for a missing member, and the host-side gaps (process.exit, packs, ES modules, other sources' problems, binary webview messages) | D580 |
 
 ## Seeded from PLAN §19
 
@@ -20533,3 +20535,92 @@ Someone who had chosen their OpenAI provider and left both empty is asked to set
 next time something is read; until the 6th the old names still work when typed in.
 
 **Checked.** The route's unit test; tsc and biome.
+
+## D579 — The changes card starts open; the viewer pages through the whole chat
+
+Three things the owner asked for while testing.
+
+**The changes card** under a turn was closed unless at most three files waited for review,
+so after an ordinary turn it was one line and a chevron. It starts open now and lists its
+first four files; a longer list ends in "Show N more". Closing it and showing all are
+remembered per card for as long as the chat's view lives.
+
+**The viewer's arrows stopped at the group the picture was in**: one step's screenshots,
+one message's attachments, one gallery of generated images. Each of those now marks its
+element with what it shows (`viewerSource`), and a viewer opened from the chat's log
+collects every marked element in the log, in the order they appear, and starts on the one
+clicked. Pasted texts are part of it, as they were within a message. The message box's
+own attachments are outside the log and still page among themselves. What a long chat
+hasn't drawn isn't in the list.
+
+**The backdrop is darker**: 0.8 over the whole window (its own token), 0.72 beside the
+chat (was 0.62 and 0.55), so the picture stands clear of the editor behind it.
+
+**Checked.** `agent-m6-52` and `changes-undo-d500` (the card), the viewer's scripts
+(`agent-m6-53`, `agent-m6-55`, `agent-images-m7-110`, `attachments-m7-6`, `m6-97`,
+`acp-parity-d489`) in the test app.
+
+## D580 — VS Code packages, second audit
+
+Before the first outside users, two readings of the shim against VS Code's API
+declaration (1.150), with one rule from the owner: it need not behave like VS Code
+everywhere (the IDE has no fixed panels, for one), but a package must never fail on
+something missing.
+
+**The API itself.**
+- A member the shim doesn't have is answered by its kind, where the name tells it: an
+  unknown `register...` returns a disposable, an unknown `onDid...` / `onWill...` is an
+  event that never fires, an unknown class is an empty class and an unknown namespace an
+  empty one with the same rules. Anything else stays `undefined`, as in a VS Code older
+  than the member. Each is noted once in the extension's log and its list of unsupported
+  calls. `apiSurface.test.ts` holds the declaration's namespaces, classes
+  and enums against the shim, so a member added upstream shows as a failing test.
+- `executeCommand` for one of VS Code's own commands the IDE has no counterpart for
+  resolves to `undefined` with a note, as it did for some; for any other unknown id it
+  still rejects, as VS Code does.
+- `getCommands` lists the package's own commands, other packages', the IDE's and the
+  built-in ids. Untitled documents open (`openTextDocument({ content, language })` then
+  `showTextDocument`), with their language.
+- `getDiagnostics` and `onDidChangeDiagnostics` saw only the package's own problems. The
+  host now mirrors the editor's and every other owner's (on first use; 150 ms debounce,
+  changed files only, at most 2000 files and 500 problems a file), so packages that draw
+  problems of their own (Error Lens) have something to draw.
+- `contributes.colors` are read: a decoration naming the package's own color id gets the
+  manifest's default for the theme.
+
+**The host.**
+- `process.exit`, `abort` and `kill` of the host itself from one package ended every
+  package's host. They do nothing now but a warning in that package's log.
+- A package without `contributes` (an extension pack, a pure API provider) installs.
+- A package whose activation events are all ones the IDE never fires
+  (`onChatParticipant`, `onRenderer`, `onWalkthrough`) starts two seconds after the IDE
+  settles, like `onStartupFinished`. Newly fired: bare `onLanguage`,
+  `onDebugAdapterProtocolTracker`, `onAuthenticationRequest:<id>`;
+  `authentication.getSession` starts the provider's package and waits up to 10 s.
+- Node older than 18 first on PATH: the pinned Node is used or offered, with the version
+  found named. A package with only a `browser` entry says so in its details.
+- ES-module packages (`"type": "module"`, `import "vscode"`) load, on Node 22.15 or
+  newer; older Node gets a message. Unloading one restarts the shared host.
+- Typed arrays and `ArrayBuffer`s in webview messages arrive as such, both ways.
+- Context keys under VS Code's names (`isWorkspaceTrusted`, `textInputFocus`,
+  `sideBarVisible`, `resourceScheme`, `resourceDirname`, `debugType`, `isWeb` and
+  others); `setContext` keeps lists and objects; a `when` clause that can't be read is
+  false, never a throw.
+
+**Left, by how likely a package meets it.** A package mixing fired and unfired activation
+events waits for the fired ones. An ES module's named import of a member the shim lacks
+fails when linked. Contributed colors aren't applied to the status bar or file
+decorations, and `before` / `after` colors keep the theme they were made in. No global
+`resource*` keys for text editors, `isInDiffEditor`, `scmProvider`. Notebook cells'
+problems aren't mirrored. File watchers don't hear changes made outside the IDE;
+`inspect()` gives the effective value as the default; `contributes.icons`,
+`viewsWelcome`, `walkthroughs` and `submenus` are unread. `docs/extensions.md` has the
+table.
+
+**Worries.** None of the host changes ran in the app against the packages they are for;
+the manual test list has the steps. The settled start adds starts two seconds after load.
+`vscode/languages.ts`, `rpc.ts`, `manager.ts` and `thirdParty.ts` are past the soft cap.
+
+**Checked.** Unit tests for each (the API surface, `hostCompat`, `hostGuards`, the shim's
+own), a Rust test for the pack, tsc, biome, clippy; the extension UI scripts in the test
+app with the full suite.

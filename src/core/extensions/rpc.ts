@@ -5,6 +5,7 @@
 // `createWorkerApi` builds the `ide` global from a transport; it is DOM-free and unit-tested with
 // a fake host.
 
+import { decodeBinary, encodeBinary } from "./binaryMessage";
 import type { LogLevelsMessage } from "./logLevels";
 import {
   type AuthenticationApi,
@@ -472,7 +473,17 @@ export interface WorkerApi {
   events: { on(type: string, listener: (payload: unknown) => void): Disposable };
   /** Context keys for `when` clauses: only keys starting with "<extension id>.". */
   context: {
-    set(key: string, value: string | number | boolean | null | undefined): Promise<void>;
+    set(
+      key: string,
+      value:
+        | string
+        | number
+        | boolean
+        | null
+        | undefined
+        | readonly unknown[]
+        | Readonly<Record<string, unknown>>,
+    ): Promise<void>;
   };
   /** Programs the extension runs ("shell" and a trusted folder). */
   process: { spawn(options: SpawnOptions): Promise<ProcessHandle> };
@@ -843,9 +854,12 @@ export function createWorkerApi(
             if (!provider) return [];
             return provider.getChildren((m.args as { parent?: TreeItem } | undefined)?.parent);
           }
-          case "webview":
-            for (const l of webviewListeners.get(m.target) ?? []) l(m.args);
+          case "webview": {
+            // Its binary data as it left the page (binaryMessage.ts).
+            const message = decodeBinary(m.args);
+            for (const l of webviewListeners.get(m.target) ?? []) l(message);
             return undefined;
+          }
           case "event":
             eventListeners.get(m.target)?.(m.args);
             return undefined;
@@ -1246,7 +1260,7 @@ export function createWorkerApi(
           postMessage: (message, instance) =>
             request("webview.post", {
               viewId,
-              message,
+              message: encodeBinary(message),
               ...(instance !== undefined && { instance }),
             }),
           setHtml: (html, instance) =>

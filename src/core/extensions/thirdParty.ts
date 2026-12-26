@@ -665,6 +665,12 @@ export function parseManifest(value: unknown, file: string): ThirdPartyManifest 
           warnings,
         )
       : undefined;
+  // A package written only for VS Code in the browser (`browser`, no `main`): none of its code
+  // runs here, which its log and details say, instead of an extension that silently does nothing.
+  if (vscode && !code && relPath(m.browser))
+    warnings.push(
+      `This extension only has code for VS Code in the browser ("browser": ${JSON.stringify(m.browser)}, no "main"): its code doesn't run in the IDE. Its themes, languages, snippets and settings still work.`,
+    );
   // Its publisher's namespaces are its context keys' too (ms-toolsai's "jupyter:showTagsExplorer").
   if (code)
     for (const [ns, owner] of Object.entries(VSCODE_OWNERS))

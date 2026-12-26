@@ -103,8 +103,9 @@ impl ExtensionStore {
 }
 
 /// The extension folders in a download, relative ("" for the top): folders with an
-/// extension.json, or a VS Code extension's package.json; three levels deep at most (a catalog
-/// repository keeps one per folder, maybe under `extensions/`).
+/// extension.json, or a VS Code extension's package.json (one naming `engines.vscode`: an
+/// extension pack or an extension that only has code declares no `contributes`); three levels
+/// deep at most (a catalog repository keeps one per folder, maybe under `extensions/`).
 pub fn find_manifests(root: &Path) -> Vec<String> {
     fn walk(root: &Path, dir: &Path, depth: usize, seen: &mut usize, out: &mut Vec<String>) {
         *seen += 1;
@@ -123,7 +124,7 @@ pub fn find_manifests(root: &Path) -> Vec<String> {
         let vscode = fs::read_to_string(dir.join("package.json"))
             .ok()
             .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-            .is_some_and(|v| v["engines"]["vscode"].is_string() && v["contributes"].is_object());
+            .is_some_and(|v| v["engines"]["vscode"].is_string());
         if vscode {
             out.push(rel());
             return;
@@ -272,6 +273,23 @@ mod tests {
             .is_err());
         assert!(store.download_git(&url, Some("--evil")).is_err());
         assert!(store.download_git(&url, Some("no-such-branch")).is_err());
+    }
+
+    #[test]
+    fn finds_a_package_without_contributes() {
+        // An extension pack, or an extension with only code: no "contributes" at all.
+        let root = temp("pack");
+        fs::create_dir_all(root.join("extension")).unwrap();
+        fs::create_dir_all(root.join("other")).unwrap();
+        fs::write(
+            root.join("extension/package.json"),
+            r#"{"name":"pack","publisher":"p","engines":{"vscode":"^1.80.0"},"extensionPack":["a.b"]}"#,
+        )
+        .unwrap();
+        // Any other package.json (an npm package) still isn't one.
+        fs::write(root.join("other/package.json"), r#"{"name":"lib"}"#).unwrap();
+        assert_eq!(find_manifests(&root), ["extension"]);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

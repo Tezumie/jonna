@@ -6,8 +6,8 @@
 // DOM-free and unit-tested.
 
 import type { WorkerApi } from "../rpc";
-import { builtinCommand } from "./builtinCommands";
-import { ANNOUNCE_VSCODE_COMMAND, RUN_VSCODE_COMMAND } from "./commandIds";
+import { builtinCommand, isVscodeOwnCommand } from "./builtinCommands";
+import { ANNOUNCE_VSCODE_COMMAND, LIST_VSCODE_COMMANDS, RUN_VSCODE_COMMAND } from "./commandIds";
 import { type CommandRef, pathOf, reviveArgument } from "./convert";
 import { isExecuteCommand, runExecuteCommand } from "./executeCommands";
 
@@ -142,6 +142,24 @@ const BUILTIN: Record<string, [string, (args: unknown[]) => Record<string, unkno
   };
 })();
 
+/**
+ * `setContext`'s value as the IDE keeps it: plain values as they are, a list or a plain object
+ * as plain data (what `x in key` tests), anything else true (VS Code keeps the object; a
+ * `when` clause can only ask whether it's set).
+ */
+export function contextKeyValue(
+  value: unknown,
+): string | number | boolean | null | undefined | unknown[] | Record<string, unknown> {
+  if (value === undefined || value === null) return value;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
+    return value;
+  const plain = (v: unknown) => v === null || ["string", "number", "boolean"].includes(typeof v);
+  if (Array.isArray(value)) return value.filter(plain);
+  if (isPlainObject(value))
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plain(v) ? v : true]));
+  return Boolean(value);
+}
+
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   !!v &&
   typeof v === "object" &&
@@ -204,16 +222,33 @@ export class ShimCommands {
     const fn = thisArg ? callback.bind(thisArg) : callback;
     this.handlers.set(id, fn);
     const declared = this.byVscodeId.get(id);
+    // VS Code's `type` override (Vim keymaps): what is typed goes to its handler as `{ text }`,
+    // through the IDE's own override (asked of the user there, and one extension at a time).
     const registration = declared
       ? this.ide.commands.register(declared.id, (input) => fn(...this.argumentsOf(input)))
-      : undefined;
+      : id === "type"
+        ? this.registerTypeOverride(fn)
+        : undefined;
     // Not in its manifest: other extensions can still run it by its id (VS Code's one registry).
-    if (!declared && !id.startsWith("_"))
+    if (!declared && !id.startsWith("_") && id !== "type")
       void this.ide.commands.execute(`${ANNOUNCE_VSCODE_COMMAND}${id}`, {}).catch(() => {});
     return new Disposable(() => {
       if (this.handlers.get(id) === fn) this.handlers.delete(id);
       registration?.dispose();
     });
+  }
+
+  /** The IDE's typing override for a VS Code `type` handler; refused (a setting, another extension's): logged. */
+  private registerTypeOverride(fn: (...args: unknown[]) => unknown): Disposable | undefined {
+    try {
+      const d = this.ide.commands.register("type", (input) => fn(input));
+      return new Disposable(() => d.dispose());
+    } catch (err) {
+      this.unsupported(
+        `commands.registerCommand("type") (${err instanceof Error ? err.message : String(err)})`,
+      );
+      return undefined;
+    }
   }
 
   /** What a command run by the IDE gets: VS Code's arguments from the IDE's input. */
@@ -258,14 +293,37 @@ export class ShimCommands {
     if (declared)
       return this.ide.commands.execute<T>(declared.id, { arguments: args.map(serializeArgument) });
     // Another extension's command, or the IDE's: resolved by the host (as this extension).
-    return this.ide.commands.execute<T>(`${RUN_VSCODE_COMMAND}${id}`, {
-      arguments: args.map(serializeArgument),
-    });
+    try {
+      return await this.ide.commands.execute<T>(`${RUN_VSCODE_COMMAND}${id}`, {
+        arguments: args.map(serializeArgument),
+      });
+    } catch (err) {
+      // One of VS Code's own commands the IDE has nothing for ("workbench.action.focusPanel"):
+      // in VS Code it exists and resolves, and extensions await it without a catch (a rejection
+      // in `activate` failed the whole extension). Nothing happens, and it is logged. Another
+      // extension's missing command still rejects, as in VS Code.
+      const notFound = err instanceof Error && /command '.*' not found/.test(err.message);
+      if (!notFound || !isVscodeOwnCommand(id)) throw err;
+      this.unsupported(`commands.executeCommand("${id}")`);
+      return undefined as T;
+    }
   }
 
-  getCommands(filterInternal = false): Promise<string[]> {
-    const ids = [...new Set([...this.handlers.keys(), ...this.byVscodeId.keys()])];
-    return Promise.resolve(filterInternal ? ids.filter((id) => !id.startsWith("_")) : ids);
+  /**
+   * Every command there is, as VS Code lists them: this extension's, the other extensions', the
+   * IDE's own, and VS Code's own ids the shim runs as the IDE's. An extension looks here for a
+   * command (`vscode.openWith`, another extension's) before using it.
+   */
+  async getCommands(filterInternal = false): Promise<string[]> {
+    const others = await this.ide.commands
+      .execute<unknown>(LIST_VSCODE_COMMANDS, {})
+      .then((list) => (Array.isArray(list) ? list : []))
+      .catch(() => []);
+    const ids = new Set<string>([...this.handlers.keys(), ...this.byVscodeId.keys()]);
+    for (const id of others) if (typeof id === "string") ids.add(id);
+    for (const id of Object.keys(BUILTIN)) ids.add(id);
+    const all = [...ids];
+    return filterInternal ? all.filter((id) => !id.startsWith("_")) : all;
   }
 
   /**
@@ -333,10 +391,9 @@ export class ShimCommands {
       return { handled: true };
     switch (id) {
       case "setContext": {
-        const value =
-          b === undefined || b === null || ["string", "number", "boolean"].includes(typeof b)
-            ? (b as string | number | boolean | null | undefined)
-            : Boolean(b);
+        // A list or an object stays one (`x in ext.listKey`); anything else that isn't plain
+        // data (a function, a class instance's methods) can only be true.
+        const value = contextKeyValue(b);
         await ide.context.set(String(a), value).catch((err: unknown) => {
           this.unsupported(
             `setContext ${String(a)} (${err instanceof Error ? err.message : String(err)})`,
@@ -458,6 +515,9 @@ export class ShimCommands {
         };
       }
       // The editor's own cursor and scroll commands, with VS Code's arguments, on the active one.
+      // What the editor would have typed without the extension's `type` override.
+      case "default:type":
+        return { handled: true, value: await ide.commands.execute("default:type", a ?? {}) };
       case "cursorMove":
         return { handled: true, value: await this.editorCommand(id, a) };
       case "editorScroll":

@@ -3,16 +3,15 @@
 // DOM-free.
 
 import type {
-  Location,
   MarkdownString,
   Position,
-  Range,
   SnippetString,
   TextEdit,
   ThemeIcon,
   Uri,
   WorkspaceEdit,
 } from "./types";
+import { Location, Range } from "./types";
 
 export interface Command {
   title: string;
@@ -193,13 +192,20 @@ export class SymbolInformation {
   constructor(
     public name: string,
     public kind: SymbolKind,
-    containerNameOrLocation: string | Location,
-    location?: Location,
+    containerNameOrLocation: string | Location | Range | undefined,
+    location?: Location | Uri,
+    containerName?: string,
   ) {
-    if (typeof containerNameOrLocation === "string") {
-      this.containerName = containerNameOrLocation;
+    // VS Code's older form: (name, kind, range, uri, containerName).
+    if (containerNameOrLocation instanceof Range) {
+      this.location = new Location(location as Uri, containerNameOrLocation);
+      this.containerName = containerName ?? "";
+    } else if (containerNameOrLocation instanceof Location) this.location = containerNameOrLocation;
+    else {
+      // A container name, or none (undefined, with the location after it).
+      this.containerName = containerNameOrLocation ?? "";
       this.location = location as Location;
-    } else this.location = containerNameOrLocation;
+    }
   }
 }
 

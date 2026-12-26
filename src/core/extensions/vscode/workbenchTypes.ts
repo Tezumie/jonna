@@ -554,6 +554,7 @@ export class ChatRequestTurn {
     readonly command: string | undefined,
     readonly references: readonly unknown[],
     readonly participant: string,
+    readonly toolReferences: readonly unknown[] = [],
   ) {}
 }
 

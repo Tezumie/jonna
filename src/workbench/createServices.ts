@@ -3,7 +3,11 @@
 // and nothing else differs: the logic services (dispatcher, state, settings, workspace, events,
 // trust, the registries) are built here, the same way for both; what a screen draws or asks is
 // passed in. DOM-free.
-import { ContextKeyService, type ContextValue } from "../core/context/index";
+import {
+  ContextKeyService,
+  type ContextValue,
+  VSCODE_CONTEXT_ALIASES,
+} from "../core/context/index";
 import { type AuditEntry, Dispatcher } from "../core/dispatcher/index";
 import { EventBus } from "../core/events/index";
 import { OperationHistory } from "../core/history/index";
@@ -109,7 +113,16 @@ export function createServices(impl: ServiceImplementations): WorkbenchServices 
     isWindows: impl.screenPlatform === "windows",
     isLinux: impl.screenPlatform === "linux",
     isDev: __DEV__,
+    // What VS Code's extensions test in their `when` clauses: a desktop app, where programs
+    // and shells can be run, on real folders.
+    isWeb: false,
+    shellExecutionSupported: true,
+    processExecutionSupported: true,
+    virtualWorkspace: "",
   });
+  // VS Code's names for keys the IDE calls something else: an extension's menu item or key
+  // testing one would otherwise never apply.
+  for (const [name, key] of Object.entries(VSCODE_CONTEXT_ALIASES)) context.alias(name, key);
   const events = new EventBus<IdeEvents>();
   const state = new StateTree();
   const layout = new LayoutModel();

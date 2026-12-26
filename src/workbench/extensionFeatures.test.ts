@@ -81,6 +81,8 @@ test("extension features: decorations replaced per key, menus filtered by when (
     resourceExtname: ".ts",
     resourceLangId: "typescript",
     resourcePath: "/w/a.TS",
+    resourceDirname: "/w",
+    resourceScheme: "file",
   });
 });
 

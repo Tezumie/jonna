@@ -384,6 +384,33 @@ export function checkSession(raw: unknown): AuthSession | null {
 }
 
 /**
+ * A context key's list or object value as an extension gave it (`setContext` with an array, or
+ * an object whose keys are tested with `key in obj`): plain strings, numbers and booleans only,
+ * at most 500 entries, frozen. Undefined for anything else.
+ */
+export function contextData(
+  raw: unknown,
+): readonly unknown[] | Readonly<Record<string, unknown>> | undefined {
+  const MAX = 500;
+  const plain = (v: unknown) =>
+    v === null ||
+    typeof v === "boolean" ||
+    (typeof v === "number" && Number.isFinite(v)) ||
+    (typeof v === "string" && v.length <= 2000);
+  if (Array.isArray(raw)) return Object.freeze(raw.slice(0, MAX).filter(plain));
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw).slice(0, MAX))
+    if (key.length <= 2000) out[key] = plain(value) ? value : true;
+  return Object.freeze(out);
+}
+
+/** VS Code's error for a session of a provider no extension registered. */
+export function noAuthProviderMessage(providerId: string): string {
+  return `No authentication provider '${providerId}' is currently registered.`;
+}
+
+/**
  * What getSession does for a requester: hand over a session, ask the user about one, sign in
  * (asking first when it's another extension's provider), or answer nothing.
  */

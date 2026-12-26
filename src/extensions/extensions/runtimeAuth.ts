@@ -22,7 +22,7 @@ import {
 } from "../../workbench/extensionRegistries";
 import type { WorkbenchServices } from "../../workbench/services";
 import { UNHANDLED } from "./runtimeApi";
-import { checkSession, sessionDecision } from "./workbenchChecks";
+import { checkSession, noAuthProviderMessage, sessionDecision } from "./workbenchChecks";
 import type { ExtensionWorker } from "./workerHost";
 
 const MAX_PROVIDERS = 5;
@@ -34,6 +34,8 @@ export interface AuthHostDeps {
   worker(): Promise<ExtensionWorker>;
   /** Whether that worker is running now (change listeners don't start one). */
   running(): ExtensionWorker | null;
+  /** Starts the extensions that activate on `event` and waits for them (the manager's). */
+  activateByEvent?(event: string): Promise<void>;
 }
 
 interface Provider {
@@ -200,8 +202,15 @@ export class ExtensionAuthHost implements Disposable {
   private async getSession(p: Record<string, unknown>): Promise<AuthSession | null> {
     const { services, manifest } = this.deps;
     const providerId = String(p.providerId ?? "");
-    const provider = services.extensionFeatures.authentication.get(providerId);
-    if (!provider) throw new Error(`No authentication provider "${providerId}" is available.`);
+    const registry = services.extensionFeatures.authentication;
+    let provider = registry.get(providerId);
+    if (!provider) {
+      // VS Code's onAuthenticationRequest: the extension that provides it starts first.
+      await this.deps.activateByEvent?.(`onAuthenticationRequest:${providerId}`).catch(() => {});
+      provider = registry.get(providerId);
+    }
+    // VS Code's own words for a provider nobody has.
+    if (!provider) throw new Error(noAuthProviderMessage(providerId));
     const scopes = (Array.isArray(p.scopes) ? p.scopes : [])
       .filter((s): s is string => typeof s === "string")
       .slice(0, 50);

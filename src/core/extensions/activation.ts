@@ -28,6 +28,9 @@ export class ActivationMemory {
       // "onNotebook:*" / "onLanguage:*" stand for any of their kind.
       const star = /^(onNotebook|onLanguage|onDebugResolve|onFileSystem):\*$/.exec(event);
       if (star && [...this.fired].some((f) => f.startsWith(`${star[1]}:`))) return true;
+      // "onLanguage" alone is any document.
+      if (event === "onLanguage" && [...this.fired].some((f) => f.startsWith("onLanguage:")))
+        return true;
       // Any debug session's start is "onDebug".
       if (event === "onDebug" && [...this.fired].some((f) => f.startsWith("onDebug"))) return true;
     }
@@ -38,6 +41,42 @@ export class ActivationMemory {
   list(): string[] {
     return [...this.fired];
   }
+}
+
+/**
+ * The activation events the IDE fires (or stands in for: a command, view, task type, custom
+ * editor or terminal profile the manifest declares starts the code when it's used). Anything
+ * else ("onChatParticipant:…", "onTerminalShellIntegration", "onRenderer:…", "onWalkthrough:…",
+ * "onOpenExternalUri", an event of a newer VS Code) never happens here.
+ */
+const FIRED_EVENT =
+  /^(\*|onStartup|onStartupFinished|onUri|onLanguage|onDebug|onDebugResolve|onDebugInitialConfigurations|onDebugDynamicConfigurations|onDebugAdapterProtocolTracker|onCommand)$|^(onCommand|onView|onLanguage|onNotebook|onFileSystem|workspaceContains|onDebugResolve|onDebugDynamicConfigurations|onDebugAdapterProtocolTracker|onWebviewPanel|onTerminalProfile|onCustomEditor|onTaskType|onAuthenticationRequest|onLanguageModelTool):/;
+
+/** Whether the IDE ever fires `event` (see FIRED_EVENT). */
+export function isFiredActivationEvent(event: string): boolean {
+  return FIRED_EVENT.test(event);
+}
+
+/**
+ * Whether an extension's code starts once the IDE has settled (VS Code's onStartupFinished): it
+ * asks for that, or every event it lists is one the IDE never fires, so nothing else would
+ * ever start it. Starting it then is always allowed (an extension can't tell why it was
+ * activated) and beats an installed extension that silently does nothing.
+ */
+export function startsWhenSettled(activation: readonly string[]): boolean {
+  if (activation.includes("onStartupFinished")) return true;
+  return activation.length > 0 && !activation.some(isFiredActivationEvent);
+}
+
+/**
+ * The debug events an extension may list for VS Code's activateDebuggers(`event`): the event
+ * itself, and for a configuration being resolved ("onDebugResolve", "onDebugResolve:<type>") the
+ * tracker's event of the same shape, which VS Code fires together with it as a session starts.
+ */
+export function debugActivationEvents(event: string): string[] {
+  return event.startsWith("onDebugResolve")
+    ? [event, event.replace("onDebugResolve", "onDebugAdapterProtocolTracker")]
+    : [event];
 }
 
 /** VS Code's "extension host restarts after a crash": at most `max` in `windowMs`. */

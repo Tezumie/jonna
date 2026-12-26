@@ -3,6 +3,8 @@
 // other provider is a "provider" call to its id (its second calls, rename's prepare, a code
 // action's resolve, a color's presentations, to `<id>.<part>`). The host checks every answer
 // (workbench/extensionProviders.ts). DOM-free, unit-tested through createWorkerApi.
+
+import type { DiagnosticsChange } from "./diagnosticsMirror";
 import type { ProviderQuery, ProviderQueryAnswers, ProviderQueryKind } from "./providerQuery";
 import type { Disposable, TextRange } from "./rpc";
 import type { OnCall, Request } from "./rpcTerminals";
@@ -415,6 +417,13 @@ export interface LanguagesApi {
   /** Replaces the extension's problems for `path` (they show in Problems and as squiggles). */
   setDiagnostics(path: string, items: Diagnostic[]): Promise<void>;
   clearDiagnostics(path?: string): Promise<void>;
+  /**
+   * Everyone else's problems ("fs.read"): the editor's language services', language servers',
+   * other extensions' and tasks', not this extension's own. `listener` gets the files whose
+   * problems changed, each with all it has now (none: no more); the first call brings every
+   * file that has any. VS Code's languages.getDiagnostics / onDidChangeDiagnostics.
+   */
+  watchDiagnostics(listener: (changes: DiagnosticsChange[]) => void): Disposable;
   /** Every language the editor knows (its own and extensions'), by id. */
   getLanguages(): Promise<string[]>;
   /**
@@ -777,10 +786,34 @@ export function createLanguagesApi(
     };
   };
 
+  const diagnosticsListeners = new Set<(changes: DiagnosticsChange[]) => void>();
+  let offDiagnostics: (() => void) | undefined;
   const api: LanguagesApi = {
     setDiagnostics: (path, items) => request("languages.setDiagnostics", { path, items }),
     clearDiagnostics: (path) =>
       request("languages.clearDiagnostics", path === undefined ? {} : { path }),
+    watchDiagnostics(listener) {
+      diagnosticsListeners.add(listener);
+      // Each first listener asks anew: the IDE then sends every file again.
+      if (diagnosticsListeners.size === 1) {
+        offDiagnostics = onCall("diagnostics.didChange", (args: { changes?: unknown }) => {
+          const changes = (Array.isArray(args?.changes) ? args.changes : []) as DiagnosticsChange[];
+          for (const l of [...diagnosticsListeners]) l(changes);
+          return null;
+        });
+        void request("languages.watchDiagnostics", {}).catch((err: unknown) => {
+          console.error(err instanceof Error ? err.message : String(err));
+        });
+      }
+      return {
+        dispose: () => {
+          if (!diagnosticsListeners.delete(listener) || diagnosticsListeners.size) return;
+          offDiagnostics?.();
+          offDiagnostics = undefined;
+          void request("languages.unwatchDiagnostics", {}).catch(() => {});
+        },
+      };
+    },
     getLanguages: () => request<string[]>("languages.list"),
     execute: (query) => request("languages.execute", query),
     setLanguageConfiguration(languageId, configuration) {

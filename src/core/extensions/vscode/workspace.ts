@@ -508,6 +508,8 @@ export function createWorkspace(
 
     fs: workspaceFs,
     findFiles: async (include: GlobPattern, exclude?: GlobPattern | null, maxResults?: number) => {
+      // No folder open: no files, as in VS Code (the IDE's own call refuses).
+      if (!ide.workspace.workspaceFolders?.length) return [];
       const paths = await ide.workspace.findFiles(
         toIdeGlob(include),
         typeof exclude === "string" ? exclude : undefined,

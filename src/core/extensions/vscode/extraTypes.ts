@@ -339,6 +339,22 @@ export class NotebookRendererScript {
     public provides: string | readonly string[] = [],
   ) {}
 }
+/** notebookKernelSource (Jupyter). */
+export class NotebookKernelSourceAction {
+  description?: string;
+  detail?: string;
+  command?: unknown;
+  documentation?: Uri;
+  constructor(public label: string) {}
+}
+/** notebookCellExecution (Jupyter). */
+export class CellErrorStackFrame {
+  constructor(
+    public label: string,
+    public uri?: Uri,
+    public position?: unknown,
+  ) {}
+}
 /** testObserver (Python). */
 export enum TestResultState {
   Queued = 1,

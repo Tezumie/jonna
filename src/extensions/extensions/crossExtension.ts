@@ -44,6 +44,11 @@ export class CodeCommandOwners {
     return this.owners.get(id);
   }
 
+  /** Every command registered in code only. */
+  ids(): string[] {
+    return [...this.owners.keys()];
+  }
+
   /** `owner` stopped: its commands go. */
   forget(owner: string): void {
     for (const [command, o] of this.owners) if (o === owner) this.owners.delete(command);
@@ -72,6 +77,32 @@ export function routeVscodeCommand(
   const owner = owners.ownerOf(id);
   const runtime = owner && owner !== caller ? loaded.get(owner) : undefined;
   return runtime ? { run: () => runtime.runCodeCommand(id, args) } : undefined;
+}
+
+/**
+ * Every command an extension can run (VS Code's `commands.getCommands()`, one list for all):
+ * the IDE's own, every loaded VS Code package's by its VS Code id (declared, or registered in
+ * code only), without the hidden commands the IDE adds for itself. Extensions look in it for
+ * another extension's command before offering what needs it.
+ */
+export function allCommandIds(
+  loaded: ReadonlyMap<string, LoadedExtension>,
+  owners: CodeCommandOwners,
+  ideCommands: readonly string[],
+): string[] {
+  const hidden = new Set<string>();
+  const ids = new Set<string>();
+  for (const runtime of loaded.values()) {
+    if (runtime.manifest.format !== "vscode") continue;
+    for (const c of runtime.manifest.contributes.commands) {
+      // The IDE's own ids for a package's commands, its tools and its way into its code.
+      hidden.add(c.id);
+      if (!c.vscodeTool && !c.id.endsWith(".runVscodeCommand")) ids.add(c.vscodeId ?? c.id);
+    }
+  }
+  for (const id of owners.ids()) ids.add(id);
+  for (const id of ideCommands) if (!hidden.has(id)) ids.add(id);
+  return [...ids];
 }
 
 /**

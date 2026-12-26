@@ -236,7 +236,13 @@ Where there is no document at all (a screenless session), `h()` throws a `NeedsS
 Host for built-in extensions (tier 3). A built-in = `extension.json` manifest + `activate(ctx)`.
 `ExtensionHost.activateAll()` validates manifests, activates in order, isolates failures, checks that
 contributed commands were registered; `keybindings()` collects contributed keybindings.
-Activation events: the built-ins all use `["*"]`. Third-party extensions (D102): `thirdParty.ts`
+Activation events: the built-ins all use `["*"]`; `activation.ts` also knows which of VS Code's
+events the IDE fires (`isFiredActivationEvent`), and starts an extension that lists none of them
+once the IDE has settled (`startsWhenSettled`). Beside it, for VS Code packages (tested in
+`hostCompat.test.ts`): `binaryMessage.ts` (typed arrays in webview messages across JSON),
+`diagnosticsMirror.ts` (everyone else's problems for `languages.getDiagnostics`: what changed,
+sent and kept), `nodeVersion.ts` (which Node.js is too old), `vscode/contributedColors.ts` (an
+extension's own `contributes.colors` in its decorations). Third-party extensions (D102): `thirdParty.ts`
 parses their manifests (ours, or a VS Code `package.json`: `vscodePackage.ts` turns one with code
 into the IDE's commands, settings, keys, views and menus, D256; as VS Code reads them: keys for
 commands it doesn't declare keep VS Code's id and `resolveVscodeKeybindings` maps them when it
@@ -286,7 +292,7 @@ VS Code's command ids and arguments, `languages.ts` providers and diagnostic col
 settings, D421) and files, and
 `executeCommands.ts` VS Code's `vscode.execute…Provider` commands (`ide.languages.execute`'s
 answers as VS Code's classes), `index.ts` puts the module and the ExtensionContext together and logs what isn't supported
-(`ide://ext/<id>/vscode`). D257 added `webviews.ts` (webview views and custom editors on code
+(`ide://ext/<id>/vscode`; an unknown registration, event, class or namespace then reads as a safe empty one, `absentMember`, and `apiSurface.test.ts` checks every stable name of VS Code's is there). D257 added `webviews.ts` (webview views and custom editors on code
 pages), `debug.ts`, `workbench.ts` (tasks, source control, sign-in), `testing.ts`, `comments.ts`,
 `notebooks.ts`, `chat.ts` (chat and language models), `git.ts` (VS Code's Git extension API on the
 IDE's git) and `workbenchTypes.ts` (their classes). DOM-free, tested against a fake host.

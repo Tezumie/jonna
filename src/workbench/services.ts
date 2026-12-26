@@ -198,6 +198,13 @@ export class ProblemCollections {
     ReadonlyMap<string, readonly ExternalProblem[]>
   >(new Map());
 
+  /**
+   * The editor's own problems (its language services' and language servers'), which the editor
+   * keeps here too: with `all` they are every problem in the window, which an extension may ask
+   * for (VS Code's languages.getDiagnostics; diagnosticsMirror.ts).
+   */
+  readonly editors: Signal<readonly ExternalProblem[]> = signal<readonly ExternalProblem[]>([]);
+
   set(owner: string, problems: readonly ExternalProblem[]): void {
     if (problems.length === 0 && !this.owners.has(owner)) return;
     if (problems.length) this.owners.set(owner, problems);

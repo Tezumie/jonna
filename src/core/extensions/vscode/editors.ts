@@ -6,6 +6,7 @@ import type { WorkerApi } from "../rpc";
 import type { DecorationTypeOptions, SelectionEvent, VisibleRangeEvent } from "../rpcExtras";
 import { fromRange, markdownOf, pathOf, toRange } from "./convert";
 import { type Documents, pathKey, type ShimTextDocument } from "./document";
+import { ideLanguageId } from "./languageIds";
 import {
   EndOfLine,
   EventEmitter,
@@ -205,26 +206,59 @@ export class ShimTextEditor {
   hide(): void {}
 }
 
-/** Colors and decorations: VS Code's ThemeColor as the IDE's `{ id }`. */
-function decorationOptions(v: unknown, depth = 0): DecorationTypeOptions {
+/** What a ThemeColor's id is now: the extension's own contributed color, or the IDE's to answer. */
+export type ThemeColorResolver = (
+  id: string,
+  kind?: "light" | "dark",
+) => string | { id: string } | undefined;
+
+/**
+ * Colors and decorations: VS Code's ThemeColor as the IDE's `{ id }`, or, for a color the
+ * extension contributes itself (contributedColors.ts), its default for the theme: at the top
+ * level both the light and the dark one (the IDE switches between them with the theme), in the
+ * text before and after the one of the theme as it is now.
+ */
+export function decorationOptions(
+  v: unknown,
+  resolve: ThemeColorResolver = (id) => ({ id }),
+  depth = 0,
+  /** Inside `light` or `dark`: that kind's colors. */
+  kind?: "light" | "dark",
+): DecorationTypeOptions {
   if (!v || typeof v !== "object" || depth > 3) return {};
   const out: Record<string, unknown> = {};
+  const variants: { light: Record<string, unknown>; dark: Record<string, unknown> } = {
+    light: {},
+    dark: {},
+  };
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
     if (
       x &&
       typeof x === "object" &&
       typeof (x as { id?: unknown }).id === "string" &&
       Object.keys(x).length <= 2
-    )
-      out[k] = { id: (x as { id: string }).id };
-    else if (
+    ) {
+      const id = (x as { id: string }).id;
+      const now = resolve(id, kind);
+      if (now !== undefined) out[k] = now;
+      // Its own color at the top level: each kind of theme gets its default.
+      if (depth === 0 && typeof now !== "object")
+        for (const theme of ["light", "dark"] as const) {
+          const value = resolve(id, theme);
+          if (typeof value === "string") variants[theme][k] = value;
+        }
+    } else if (
       x &&
       typeof x === "object" &&
       (k === "before" || k === "after" || k === "light" || k === "dark")
     )
-      out[k] = decorationOptions(x, depth + 1);
+      out[k] = decorationOptions(x, resolve, depth + 1, k === "light" || k === "dark" ? k : kind);
     else if (typeof x === "string" || typeof x === "number" || typeof x === "boolean") out[k] = x;
   }
+  // What the extension wrote for a kind of theme itself wins over a color's default.
+  for (const theme of ["light", "dark"] as const)
+    if (Object.keys(variants[theme]).length)
+      out[theme] = { ...variants[theme], ...(out[theme] as Record<string, unknown> | undefined) };
   // VS Code's lane is a number (OverviewRulerLane); the IDE's a name.
   if (typeof out.overviewRulerLane === "number")
     out.overviewRulerLane = (
@@ -233,7 +267,12 @@ function decorationOptions(v: unknown, depth = 0): DecorationTypeOptions {
   return out as DecorationTypeOptions;
 }
 
-export function createEditors(ide: WorkerApi, docs: Documents) {
+export function createEditors(
+  ide: WorkerApi,
+  docs: Documents,
+  /** The extension's own colors (`contributes.colors`), by the theme's kind. */
+  resolveColor?: ThemeColorResolver,
+) {
   let active: ShimTextEditor | undefined;
   const onDidChangeActiveTextEditor = new EventEmitter<ShimTextEditor | undefined>();
   const onDidChangeVisibleTextEditors = new EventEmitter<readonly ShimTextEditor[]>();
@@ -363,6 +402,8 @@ export function createEditors(ide: WorkerApi, docs: Documents) {
   ): Promise<ShimTextEditor> => {
     const own = "uri" in target && "getText" in target ? (target as ShimTextDocument) : undefined;
     let path = pathOf(own ? own.uri : (target as Uri));
+    /** The language it was made with (`openTextDocument({ language })`), for the IDE's editor. */
+    let language: string | undefined;
     // Its own untitled document (openTextDocument({ content })): the IDE's untitled editor with
     // its text, which is the document from then on (D261).
     if (own && docs.isLocal(own)) {
@@ -372,6 +413,13 @@ export function createEditors(ide: WorkerApi, docs: Documents) {
       if (!made?.path) throw new Error("Couldn't open an untitled editor.");
       docs.close(path);
       path = made.path;
+      if (own.languageId && own.languageId !== "plaintext") {
+        language = own.languageId;
+        // The untitled editor starts as plain text: its language is the document's.
+        await ide.commands
+          .execute("editor.setLanguage", { path, language: ideLanguageId(language) })
+          .catch(() => {});
+      }
     }
     const options = typeof columnOrOptions === "object" ? columnOrOptions : {};
     const column = typeof columnOrOptions === "number" ? columnOrOptions : options.viewColumn;
@@ -381,7 +429,7 @@ export function createEditors(ide: WorkerApi, docs: Documents) {
       ...(options.preview === false && { preview: false }),
       ...(column === ViewColumn.Beside && { toSide: true }),
     });
-    const doc = await docs.sync(path);
+    const doc = await docs.sync(path, language);
     if (!doc) throw new Error(`Couldn't open ${path}`);
     const indentation = active?.document === doc ? undefined : await indentationOf(path);
     if (!active || active.document !== doc) {
@@ -412,7 +460,7 @@ export function createEditors(ide: WorkerApi, docs: Documents) {
     onDidChangeTextEditorViewColumn: new EventEmitter<unknown>().event,
     showTextDocument,
     createTextEditorDecorationType: (options: unknown) => {
-      const type = ide.editor.createDecorationType(decorationOptions(options));
+      const type = ide.editor.createDecorationType(decorationOptions(options, resolveColor));
       return {
         key: type.key,
         set: (path: string | undefined, ranges: unknown[]) => type.set(path, ranges as never[]),

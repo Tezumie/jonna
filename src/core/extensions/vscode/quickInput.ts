@@ -192,6 +192,8 @@ export function createQuickPick(ide: WorkerApi) {
     items: [] as readonly QuickPickItem[],
     value: "",
     placeholder: undefined as string | undefined,
+    // VS Code 1.108's text under the input: kept for the extension to read, not shown.
+    prompt: undefined as string | undefined,
     title: undefined as string | undefined,
     step: undefined as number | undefined,
     totalSteps: undefined as number | undefined,

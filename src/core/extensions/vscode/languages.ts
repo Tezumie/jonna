@@ -6,6 +6,7 @@
 // notebook cells (`vscode-notebook-cell:`) as VS Code's selectors score them, and completion
 // items and inlay hints resolved later. DOM-free and unit-tested.
 
+import { DiagnosticsMirror } from "../diagnosticsMirror";
 import type { WorkerApi } from "../rpc";
 import type * as Lang from "../rpcLanguages";
 import type { CallToken } from "../rpcLanguages";
@@ -55,7 +56,7 @@ import {
   Range,
   SnippetString,
   type TextEdit,
-  type Uri,
+  Uri,
   type WorkspaceEdit,
 } from "./types";
 
@@ -176,14 +177,57 @@ export function languagesOf(selector: DocumentSelector): string[] {
 
 const DIAGNOSTICS_DEBOUNCE_MS = 0;
 
-/** Every diagnostic collection of the extension, merged per file into its problems. */
+/**
+ * Every diagnostic collection of the extension, merged per file into its problems, and
+ * (once the extension asks for the window's problems: `getDiagnostics`, `onDidChangeDiagnostics`)
+ * a mirror of everyone else's, which the IDE keeps up to date (diagnosticsMirror.ts).
+ */
 class DiagnosticsHub {
   readonly collections = new Set<ShimDiagnosticCollection>();
   readonly onDidChange = new EventEmitter<{ uris: readonly Uri[] }>();
   private pending = new Map<string, Uri>();
   private scheduled = false;
+  /** The editor's, language servers', tasks' and other extensions' problems. */
+  private readonly others = new DiagnosticsMirror<Diagnostic>((d) =>
+    toDiagnostic({ ...d, startLine: d.line, startColumn: d.column }),
+  );
+  private watching = false;
 
   constructor(private readonly ide: WorkerApi) {}
+
+  /** Starts mirroring everyone else's problems (the first files arrive a moment later). */
+  watchOthers(): void {
+    if (this.watching) return;
+    this.watching = true;
+    try {
+      this.ide.languages.watchDiagnostics((changes) => {
+        const paths = this.others.apply(changes);
+        if (paths.length) this.onDidChange.fire({ uris: paths.map((p) => Uri.file(p)) });
+      });
+    } catch {
+      // An IDE without it: the extension's own problems are all there is.
+    }
+  }
+
+  /** A file's problems, whoever reported them (VS Code's getDiagnostics(uri)). */
+  everyoneOf(uri: Uri): Diagnostic[] {
+    this.watchOthers();
+    return [...this.diagnosticsOf(uri), ...this.others.get(pathOf(uri))];
+  }
+
+  /** Every file's problems, whoever reported them (VS Code's getDiagnostics()). */
+  everyone(): [Uri, Diagnostic[]][] {
+    this.watchOthers();
+    const map = new Map<string, [Uri, Diagnostic[]]>();
+    for (const [uri, diags] of this.all()) map.set(pathKey(pathOf(uri)), [uri, [...diags]]);
+    for (const file of this.others.all()) {
+      const key = pathKey(file.path);
+      const entry = map.get(key) ?? [Uri.file(file.path), []];
+      entry[1].push(...file.items);
+      map.set(key, entry);
+    }
+    return [...map.values()];
+  }
 
   changed(uris: readonly Uri[]): void {
     for (const uri of uris) this.pending.set(pathKey(pathOf(uri)), uri);
@@ -505,8 +549,17 @@ export function createLanguages(
         return (await docs.sync(path, languageId)) ?? document;
       },
       createDiagnosticCollection: (name?: string) => new ShimDiagnosticCollection(name ?? "", hub),
-      getDiagnostics: (uri?: Uri) => (uri ? hub.diagnosticsOf(uri) : hub.all()),
-      onDidChangeDiagnostics: hub.onDidChange.event,
+      // Everyone's: the editor's language services', language servers', tasks' and other
+      // extensions', beside its own.
+      getDiagnostics: (uri?: Uri) => (uri ? hub.everyoneOf(uri) : hub.everyone()),
+      onDidChangeDiagnostics: (
+        listener: (e: { uris: readonly Uri[] }) => unknown,
+        thisArgs?: unknown,
+        disposables?: { dispose(): unknown }[],
+      ) => {
+        hub.watchOthers();
+        return hub.onDidChange.event(listener, thisArgs, disposables as never);
+      },
       /** D258: RegExps go as `{ pattern, flags }` (language-configuration.json's shape). */
       setLanguageConfiguration: (languageId: string, configuration: Record<string, unknown>) =>
         disposable(

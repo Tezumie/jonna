@@ -288,7 +288,8 @@ export function registerMoreCommands(
       const path = folderOf(folder);
       const record = manager.records.peek().find((r) => norm(r.root) === norm(path));
       if (record) return { extension: true, id: record.id, loaded: true, dev: record.dev };
-      // Ours, or a VS Code extension's package.json (one with "contributes").
+      // Ours, or a VS Code extension's package.json (one with "contributes", or with
+      // "engines.vscode": a pack or an extension with only code has no "contributes").
       const exists = (name: string) =>
         fsIpc.stat(joinPath(path, name)).then(
           () => true,
@@ -299,7 +300,7 @@ export function registerMoreCommands(
         ((await exists("package.json")) &&
           (await fsIpc
             .read(joinPath(path, "package.json"))
-            .then((b) => /"contributes"\s*:/.test(new TextDecoder().decode(b)))
+            .then((b) => /"contributes"\s*:|"vscode"\s*:/.test(new TextDecoder().decode(b)))
             .catch(() => false)));
       if (!manifest) return { extension: false };
       const pending = manager.workspace.peek().find((w) => norm(w.root) === norm(path));

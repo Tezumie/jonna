@@ -100,6 +100,37 @@ export function isVscodeBuiltinId(id: string): boolean {
   return VSCODE_NAMESPACES.has(first);
 }
 
+/**
+ * Whether VS Code itself, or one of the extensions it ships with (Git, TypeScript, npm, Markdown,
+ * Emmet…), has the command `id`: `executeCommand` of one the IDE has nothing for resolves with
+ * nothing instead of failing as a missing command would (commands.ts).
+ */
+export function isVscodeOwnCommand(id: string): boolean {
+  return isVscodeBuiltinId(id) || BUILTIN_EXTENSION_NAMESPACES.has(id.split(".")[0] ?? "");
+}
+
+const BUILTIN_EXTENSION_NAMESPACES = new Set([
+  "git",
+  "typescript",
+  "javascript",
+  "npm",
+  "markdown",
+  "emmet",
+  "simpleBrowser",
+  "references-view",
+  "merge-conflict",
+  "ipynb",
+  "github",
+  // VS Code's own, beside the ones its keybindings name (VSCODE_NAMESPACES).
+  "codelens",
+  "diffEditor",
+  "history",
+  "mcp",
+  "quickInput",
+  "refactorPreview",
+  "toggle",
+]);
+
 const VSCODE_NAMESPACES = new Set([
   "workbench",
   "editor",

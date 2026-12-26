@@ -8,6 +8,7 @@ import type { WorkerApi } from "../rpc";
 import { createChat } from "./chat";
 import { type DeclaredCommand, ShimCommands } from "./commands";
 import { createComments } from "./comments";
+import { parseContributedColors, resolveContributedColor } from "./contributedColors";
 import { decodeText, pathOf } from "./convert";
 import { createDebug } from "./debug";
 import { Documents, pathKey } from "./document";
@@ -98,17 +99,50 @@ const NOT_REPORTED = new Set([
   "nodeType",
 ]);
 
-/** Members that aren't there are logged as unsupported (once), then read as undefined. */
+/**
+ * What a member VS Code has and the shim doesn't reads as (a release newer than the shim knows,
+ * or a proposed API): something an extension can use without an error where the shape is the
+ * same for every such member. A registration (`register…`) gives a Disposable, an event
+ * (`onDid…` / `onWill…`) never fires, a class or enum (a capital first letter, on `vscode`
+ * itself) is an empty class, and a namespace (`vscode.speech`) is an empty one with the same
+ * rules. Anything else stays undefined, as in a VS Code older than the member.
+ */
+export function absentMember(
+  namespace: string,
+  prop: string,
+  unsupported: (name: string) => void,
+): unknown {
+  if (namespace) {
+    if (/^on(Did|Will)[A-Z]/.test(prop)) return new types.EventEmitter<unknown>().event;
+    if (/^register[A-Z]/.test(prop)) return () => new types.Disposable(() => {});
+    return undefined;
+  }
+  if (/^[A-Z]/.test(prop)) {
+    // Named as VS Code's (stack traces, `constructor.name`); its arguments are dropped.
+    const holder = { [prop]: class {} };
+    return holder[prop];
+  }
+  if (/^[a-z]/.test(prop)) return reporting(prop, {}, unsupported);
+  return undefined;
+}
+
+/**
+ * Members that aren't there are logged as unsupported (once), then read as `absentMember` says
+ * (the same object each time, so a class compares equal to itself).
+ */
 function reporting<T extends object>(
   namespace: string,
   target: T,
   unsupported: (name: string) => void,
 ): T {
+  const absent = new Map<string, unknown>();
   return new Proxy(target, {
     get(t, prop, receiver) {
-      if (typeof prop === "string" && !(prop in t) && !NOT_REPORTED.has(prop))
-        unsupported(namespace ? `${namespace}.${prop}` : prop);
-      return Reflect.get(t, prop, receiver);
+      if (typeof prop !== "string" || prop in t || NOT_REPORTED.has(prop))
+        return Reflect.get(t, prop, receiver);
+      unsupported(namespace ? `${namespace}.${prop}` : prop);
+      if (!absent.has(prop)) absent.set(prop, absentMember(namespace, prop, unsupported));
+      return absent.get(prop);
     },
   });
 }
@@ -261,7 +295,20 @@ export function createVscodeShim(o: ShimOptions) {
   const configuration = new ShimConfiguration(ide);
   const contentProviders: ContentProviders = new Map();
   const workspace = createWorkspace(ide, docs, o.fs, configuration, contentProviders, unsupported);
-  const editors = createEditors(ide, docs);
+  // Its own colors (`contributes.colors`) in its decorations, by the theme as it is now.
+  const ownColors = parseContributedColors(o.packageJSON);
+  let themeKind: "light" | "dark" = ide.env.themeKind === "light" ? "light" : "dark";
+  if (ownColors.size)
+    ide.events.on("theme.didChange", (p) => {
+      themeKind = (p as { kind?: unknown } | null)?.kind === "light" ? "light" : "dark";
+    });
+  const editors = createEditors(
+    ide,
+    docs,
+    ownColors.size
+      ? (id, kind) => resolveContributedColor(ownColors, id, kind ?? themeKind)
+      : undefined,
+  );
   // A notebook cell's document is the one its notebook gives extensions (VS Code's cells).
   const languages = createLanguages(ide, docs, commands, unsupported, (notebook, cellId) => {
     const nb = notebooks.workspace.notebookDocuments.find(
@@ -574,10 +621,12 @@ export function createVscodeShim(o: ShimOptions) {
   };
   fill(namespaces.window, {
     withScmProgress: <R>(task: (progress: { report(v: number): void }) => PromiseLike<R>) =>
-      task({ report() {} }),
+      Promise.resolve().then(() => task({ report() {} })),
     onDidExecuteTerminalCommand: neverFires,
   });
   fill(namespaces.workspace, {
+    // Not a workspace an agent session made for itself (VS Code 1.150).
+    isAgentManaged: false,
     onWillSaveNotebookDocument: neverFires,
     registerTimelineProvider: none,
     registerWorkspaceTimelineProvider: none,
@@ -628,6 +677,9 @@ export function createVscodeShim(o: ShimOptions) {
     // Proposed (testObserver, Python's): no results recorded.
     testResults: [],
     onDidChangeTestResults: neverFires,
+    runTests: () => Promise.resolve(),
+    registerTestFollowupProvider: none,
+    createTestObserver: () => ({ tests: [], onDidChangeTest: neverFires, dispose() {} }),
   });
 
   const reported = Object.fromEntries(
@@ -652,6 +704,16 @@ export function createVscodeShim(o: ShimOptions) {
   const globalState = new Memento(ide.storage, "vscode.globalState");
   const workspaceState = new Memento(ide.workspaceState, "vscode.workspaceState");
   const onDidChangeSecrets = new types.EventEmitter<{ key: string }>();
+  const SECRET_KEYS = "vscode.secretKeys";
+  const secretKeys = async (): Promise<string[]> => {
+    const stored = await ide.storage.get(SECRET_KEYS).catch(() => undefined);
+    return Array.isArray(stored) ? stored.filter((k): k is string => typeof k === "string") : [];
+  };
+  const rememberSecret = async (key: string, there: boolean): Promise<void> => {
+    const keys = (await secretKeys()).filter((k) => k !== key);
+    if (there) keys.push(key);
+    await ide.storage.set(SECRET_KEYS, keys).catch(() => {});
+  };
   const subscriptions: { dispose(): unknown }[] = [];
   const context = {
     subscriptions,
@@ -668,12 +730,17 @@ export function createVscodeShim(o: ShimOptions) {
       get: (key: string) => ide.secrets.get(key),
       store: async (key: string, value: string) => {
         await ide.secrets.store(key, value);
+        await rememberSecret(key, true);
         onDidChangeSecrets.fire({ key });
       },
       delete: async (key: string) => {
         await ide.secrets.delete(key);
+        await rememberSecret(key, false);
         onDidChangeSecrets.fire({ key });
       },
+      // The names it stored since the IDE keeps this list (VS Code 1.104's `keys`): the IDE's
+      // secret store can't be listed, so a secret from before isn't named until stored again.
+      keys: async () => secretKeys(),
       onDidChange: onDidChangeSecrets.event,
     },
     globalStorageUri: types.Uri.file(o.globalStoragePath),
@@ -748,6 +815,13 @@ export function createVscodeShim(o: ShimOptions) {
       }
     },
     unsupportedCalls: () => [...counts],
+    /**
+     * Counts something the extension did that the IDE doesn't do, outside the `vscode` module
+     * (`process.exit`, which the host turns away): listed with the rest, said by the caller.
+     */
+    countUnsupported: (name: string) => {
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    },
   };
 }
 

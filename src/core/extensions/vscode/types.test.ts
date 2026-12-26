@@ -90,7 +90,7 @@ test("the IDE's 1-based ranges and VS Code's 0-based ones", () => {
   );
 });
 
-test("events, cancellation and WorkspaceEdit", () => {
+test("events, cancellation and WorkspaceEdit", async () => {
   const e = new EventEmitter<number>();
   const seen: number[] = [];
   const d = e.event((n) => seen.push(n));
@@ -106,8 +106,10 @@ test("events, cancellation and WorkspaceEdit", () => {
   source.cancel();
   assert.ok(source.token.isCancellationRequested);
   assert.equal(cancelled, 1);
-  // A listener added after cancelling runs at once.
+  // A listener added after cancelling runs on the next turn (VS Code's own timing).
   source.token.onCancellationRequested(() => cancelled++);
+  assert.equal(cancelled, 1);
+  await new Promise((r) => setTimeout(r, 0));
   assert.equal(cancelled, 2);
 
   const edit = new WorkspaceEdit();

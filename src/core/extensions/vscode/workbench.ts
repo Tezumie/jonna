@@ -258,7 +258,9 @@ export function createWorkbench(
   };
 
   const scm = {
-    inputBox: undefined,
+    // VS Code's deprecated global input box (the last source control's, there): one of its own
+    // that nothing shows, so old code reading `scm.inputBox.value` gets a string, not an error.
+    inputBox: { value: "", placeholder: "", enabled: true, visible: true },
     createSourceControl: (id: string, label: string, rootUri?: Uri) => {
       const sc = ide.scm.createSourceControl({
         id,

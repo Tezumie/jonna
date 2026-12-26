@@ -737,12 +737,19 @@ export function resourceContext(
 ): Record<string, string | boolean> {
   const name = path.split(/[\\/]/).pop() ?? path;
   const dot = name.lastIndexOf(".");
+  // "untitled:Untitled-1", "git:/…": a document of another scheme; anything else is a file
+  // (a drive letter isn't a scheme).
+  const scheme = /^([a-zA-Z][\w+.-]+):/.exec(path)?.[1] ?? "file";
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return {
     explorerResourceIsFolder: isFolder,
     resourceFilename: name,
     resourceExtname: !isFolder && dot > 0 ? name.slice(dot).toLowerCase() : "",
     resourceLangId: languageId ?? "",
     resourcePath: path,
+    resourceDirname: cut > 0 ? path.slice(0, cut) : "",
+    // What most extensions' menu items test first (`resourceScheme == file`).
+    resourceScheme: scheme,
   };
 }
 

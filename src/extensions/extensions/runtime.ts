@@ -7,7 +7,7 @@
 // settings and storage (runtimeSettings.ts), and the rest of the API.
 
 import type { Caller } from "../../core/dispatcher/types";
-import { RestartBudget } from "../../core/extensions/activation";
+import { RestartBudget, startsWhenSettled } from "../../core/extensions/activation";
 import { commandCallerKind, commandInputSchema } from "../../core/extensions/commandInput";
 import {
   activatesOn,
@@ -18,6 +18,7 @@ import {
 } from "../../core/extensions/thirdParty";
 import {
   ANNOUNCE_VSCODE_COMMAND,
+  LIST_VSCODE_COMMANDS,
   RUN_VSCODE_COMMAND,
 } from "../../core/extensions/vscode/commandIds";
 import type { InstalledExtension } from "../../core/extensions/vscode/extensionRegistry";
@@ -112,6 +113,11 @@ export interface RuntimeHost {
   others?(): InstalledExtension[];
   /** An activation event happened (D295: remembered for extensions enabled later). */
   fired?(event: string): void;
+  /**
+   * Fires an activation event for the other extensions ("onAuthenticationRequest:<id>"): those
+   * listing it start, and this resolves once they have activated (or didn't, or were slow).
+   */
+  activateByEvent?(event: string): Promise<void>;
   /** Its `vscode.extensions.getExtension(id).activate()`: activates another one (D295). */
   activateOther?(id: string): Promise<void>;
   /** Another extension's VS Code command (VS Code's one registry), or undefined. */
@@ -121,6 +127,8 @@ export interface RuntimeHost {
   ): { command: string; input: unknown } | { run(): Promise<unknown> } | undefined;
   /** It registered the VS Code command `id` in code only. */
   announceVscodeCommand?(id: string): void;
+  /** Every command's id, VS Code packages' by their VS Code ids (`commands.getCommands`). */
+  allCommands?(): string[];
   /** Another enabled VS Code package's view container with this id (for views placed in it). */
   viewContainer?(id: string): ContributedViewContainer | undefined;
 }
@@ -215,6 +223,8 @@ export class ExtensionRuntime implements Disposable {
       workspacePath: (path) => this.workspacePath(path),
       writablePath: (path) => this.writablePath(path),
       worker: () => this.ensureWorker(),
+      // While it activates too: what it asks for in `activate` is answered then.
+      running: () => this.worker ?? this.startingWorker,
       revealView: (viewId) => this.views.revealView(this.views.ownView(viewId)),
     });
     this.notebooks = new ExtensionNotebooks({
@@ -285,6 +295,7 @@ export class ExtensionRuntime implements Disposable {
       workspacePath: (path) => this.workspacePath(path),
       worker: () => this.ensureWorker(),
       running: () => this.worker,
+      activateByEvent: (event) => host.activateByEvent?.(event) ?? Promise.resolve(),
       image: (path) => this.treeImage(path),
       warn: (m) => {
         this.warnings.push(m);
@@ -409,7 +420,15 @@ export class ExtensionRuntime implements Disposable {
     // "*" and onStartup start later, in the background (D295, `startIfDue`): every extension's
     // contributions are in first, as VS Code registers them all before activating any.
     // After the IDE has settled (VS Code's onStartupFinished): no hurry at startup.
-    if (manifest.main && manifest.activation.includes("onStartupFinished")) {
+    // So does one whose events are all ones the IDE never fires (activation.ts): it would
+    // otherwise never start, with nothing said.
+    if (manifest.main && startsWhenSettled(manifest.activation)) {
+      if (!manifest.activation.includes("onStartupFinished"))
+        this.host.log({
+          time: Date.now(),
+          level: "info",
+          text: `The IDE fires none of its activation events (${manifest.activation.slice(0, 5).join(", ")}): its code starts once the IDE has settled instead.`,
+        });
       const timer = window.setTimeout(() => void this.ensureWorker().catch(() => {}), 2000);
       this.store.add(toDisposable(() => window.clearTimeout(timer)));
     }
@@ -480,11 +499,17 @@ export class ExtensionRuntime implements Disposable {
           void this.ensureWorker().catch(() => {});
         }),
       );
-    if (manifest.main && manifest.activation.some((a) => a.startsWith("onLanguage:"))) {
+    // "onLanguage" alone is any document (VS Code's).
+    const anyLanguage = manifest.activation.includes("onLanguage");
+    if (
+      manifest.main &&
+      (anyLanguage || manifest.activation.some((a) => a.startsWith("onLanguage:")))
+    ) {
       this.store.add(
         this.services.events.on("documents.didOpen", ({ languageId }) => {
           // VS Code's name for it too ("tsx" is "onLanguage:typescriptreact").
           if (
+            anyLanguage ||
             manifest.activation.includes(`onLanguage:${languageId}`) ||
             manifest.activation.includes(`onLanguage:${vscodeLanguageId(languageId)}`)
           )
@@ -504,7 +529,8 @@ export class ExtensionRuntime implements Disposable {
             docs.some(
               (d) =>
                 d.kind === "text" &&
-                (manifest.activation.includes(`onLanguage:${d.language}`) ||
+                (anyLanguage ||
+                  manifest.activation.includes(`onLanguage:${d.language}`) ||
                   manifest.activation.includes(`onLanguage:${vscodeLanguageId(d.language)}`)),
             )
           )
@@ -775,7 +801,7 @@ export class ExtensionRuntime implements Disposable {
   resumeStartupCode(fired?: (activation: readonly string[]) => boolean): void {
     const { manifest } = this;
     if (this.worker || !manifest.main) return;
-    if (manifest.activation.includes("onStartupFinished")) void this.ensureWorker().catch(() => {});
+    if (startsWhenSettled(manifest.activation)) void this.ensureWorker().catch(() => {});
     else this.startIfDue(fired);
   }
 
@@ -1058,6 +1084,7 @@ export class ExtensionRuntime implements Disposable {
           this.host.announceVscodeCommand?.(id.slice(ANNOUNCE_VSCODE_COMMAND.length));
           return undefined;
         }
+        if (id === LIST_VSCODE_COMMANDS) return this.host.allCommands?.() ?? [];
         if (id.startsWith(RUN_VSCODE_COMMAND)) return this.runVscodeCommand(id, p.input);
         return services.dispatcher.execute(id, p.input ?? {}, this.caller);
       }

@@ -154,17 +154,25 @@ export function createChat(
             toolInvocationToken: undefined,
             model: languageModel(request.model),
           };
-          return handler(vsRequest, { history: context.history ?? [] }, vsStream, vsToken(token));
+          // The participant's current handler (VS Code lets `requestHandler` be replaced).
+          return shim.requestHandler(
+            vsRequest,
+            { history: context.history ?? [] },
+            vsStream,
+            vsToken(token),
+          );
         },
         participantInfo(packageJSON, id),
       );
-      return {
+      const shim = {
         id,
+        requestHandler: handler,
         iconPath: undefined as unknown,
         followupProvider: undefined as unknown,
         onDidReceiveFeedback: onDidReceiveFeedback.event,
         dispose: () => participant.dispose(),
       };
+      return shim;
     },
   };
 

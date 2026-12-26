@@ -40,6 +40,7 @@ import type { WorkbenchServices } from "../../workbench/services";
 import { workspaceFolderPaths } from "../../workbench/workspaceFolder";
 import type { BisectState } from "./bisect";
 import {
+  allCommandIds,
   CodeCommandOwners,
   findViewContainer,
   routeVscodeCommand,
@@ -59,6 +60,8 @@ import type { LogLine } from "./workerHost";
 const DEV_POLL_MS = 1500;
 const FOLDER_POLL_MS = 4000;
 const MAX_LOG = 500;
+/** How long a caller waits for the extensions an activation event of its making starts. */
+const EVENT_ACTIVATION_MS = 10_000;
 
 export type ExtensionStatus =
   /** Running (or ready: code starts on its activation event). */
@@ -186,6 +189,8 @@ export class ExtensionManager implements Disposable {
       services.events.on("debug.didStartSession", ({ type }) => {
         memory.record("onDebug");
         memory.record(`onDebugResolve:${type}`);
+        memory.record("onDebugAdapterProtocolTracker");
+        memory.record(`onDebugAdapterProtocolTracker:${type}`);
       }),
     );
     this.subscriptions.add(
@@ -521,8 +526,15 @@ export class ExtensionManager implements Disposable {
       others: () => this.vscodePackages(),
       activateOther: (other) => this.activateFor(id, other),
       fired: (event) => this.activationMemory.record(event),
+      activateByEvent: (event) => this.activateByEvent(event, id),
       vscodeCommand: (command, args) => this.vscodeCommand(id, command, args),
       announceVscodeCommand: (command) => this.announceVscodeCommand(id, command),
+      allCommands: () =>
+        allCommandIds(
+          this.loadedRuntimes(),
+          this.codeCommands,
+          this.services.dispatcher.list().map((c) => c.id),
+        ),
       viewContainer: (container) => this.viewContainer(id, container),
     });
     this.loaded.set(id, {
@@ -598,6 +610,31 @@ export class ExtensionManager implements Disposable {
     if (!target.manifest.main) return;
     await target.ensureWorker();
     if (target.activationError) throw new Error(target.activationError);
+  }
+
+  /**
+   * An activation event one extension causes for the others ("onAuthenticationRequest:<id>" when
+   * `from` asks for a session of a provider nobody registered yet): those listing it start, and
+   * this resolves once they have activated, failed, or taken longer than EVENT_ACTIVATION_MS.
+   */
+  private async activateByEvent(event: string, from: string): Promise<void> {
+    this.activationMemory.record(event);
+    const starting: Promise<unknown>[] = [];
+    for (const [id, loaded] of this.loaded) {
+      const { runtime } = loaded;
+      if (id === from || runtime.running || !runtime.manifest.main) continue;
+      if (!runtime.manifest.activation.includes(event)) continue;
+      starting.push(runtime.ensureWorker().catch(() => undefined));
+    }
+    if (!starting.length) return;
+    let timer = 0;
+    await Promise.race([
+      Promise.all(starting),
+      new Promise<void>((resolve) => {
+        timer = window.setTimeout(resolve, EVENT_ACTIVATION_MS);
+      }),
+    ]);
+    window.clearTimeout(timer);
   }
 
   /**

@@ -30,6 +30,14 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   an agent that isn't installed is named as such.
 - The agent asks before saving a picture or attachment into protected folders, as it does
   for other writes.
+- **VS Code extensions: a second compatibility pass.** An extension asking for something
+  the IDE doesn't have no longer fails on it. Extension packs install, ES-module
+  extensions load, extensions that show problems inline (Error Lens) see TypeScript's and
+  language servers' problems, binary data reaches webviews, and one extension calling
+  `process.exit` no longer stops the others.
+- **The changes card under a turn starts open**, with its first four files and Show more.
+- **The picture viewer's arrows go through every picture in the chat**, not only the ones
+  beside the one you clicked, and its backdrop is darker.
 - Fixed: **DeepSeek** stopped answering after its first tool call, and **Gemini 3 and 4**
   could refuse a tool call's follow-up. Both now get back what their APIs ask for.
 - Fixed: chat titles and suggested prompts could come back empty on models that always

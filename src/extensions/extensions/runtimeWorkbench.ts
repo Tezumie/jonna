@@ -31,6 +31,8 @@ export interface WorkbenchHostDeps {
   workspacePath(path: unknown): string;
   worker(): Promise<ExtensionWorker>;
   running(): ExtensionWorker | null;
+  /** Starts the extensions that activate on `event` and waits for them (the manager's). */
+  activateByEvent?(event: string): Promise<void>;
   warn(message: string): void;
   /** The extension's folder and its webview origin (run-time webview panels). */
   root: string;

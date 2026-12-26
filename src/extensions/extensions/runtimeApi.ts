@@ -5,12 +5,13 @@
 // runtime.ts; what it adds is owned by the extension and goes when it stops.
 import type { Caller } from "../../core/dispatcher/types";
 import { Emitter } from "../../core/events/index";
+import { DiagnosticsSender, othersProblems } from "../../core/extensions/diagnosticsMirror";
 import { checkProviderQuery } from "../../core/extensions/providerQuery";
 import type { ThirdPartyManifest } from "../../core/extensions/thirdParty";
-import { type Disposable, DisposableStore } from "../../core/lifecycle/index";
+import { type Disposable, DisposableStore, toDisposable } from "../../core/lifecycle/index";
 import { parseCellPath } from "../../core/notebook/cellUri";
 import { isAbsolute, resolveInRoot } from "../../core/paths/index";
-import { type Signal, signal } from "../../core/reactive/index";
+import { effect, type Signal, signal } from "../../core/reactive/index";
 import {
   cleanContent,
   type DecorationTypeStyle,
@@ -63,6 +64,8 @@ const MAX_PROVIDERS = 500;
  */
 const MAX_DIAGNOSTIC_FILES = 50_000;
 const MAX_DECORATION_SETS = 200;
+/** How long changes to the window's problems gather before an extension watching them is told. */
+const DIAGNOSTICS_WATCH_MS = 150;
 const MAX_RANGES = 5000;
 const MAX_DECORATION_TYPES = 50;
 /** Decoration types' class numbers, unique in the window (D234). */
@@ -78,6 +81,8 @@ export interface ApiHostDeps {
   /** workspacePath, refusing a .git folder (extensions' writes). */
   writablePath(path: unknown): string;
   worker(): Promise<ExtensionWorker>;
+  /** Its worker while it runs (what is only told to running code doesn't start it). */
+  running?(): ExtensionWorker | null;
   /** Opens one of its dock views (sidebar or tab) and resolves with the tab id, if a tab. */
   revealView(viewId: string): Promise<string | null>;
 }
@@ -103,6 +108,8 @@ export class ExtensionApiHost implements Disposable {
     { data: Signal<StatusData>; off: Disposable; placement: string }
   >();
   private readonly diagnostics = new Map<string, ExternalProblem[]>();
+  /** Its subscription to everyone else's problems (`watchDiagnostics`), while it has one. */
+  private diagnosticsWatch: DisposableStore | null = null;
   /** Registered providers by id; `refresh` asks the editor again (semantic tokens). */
   private readonly providers = new Map<string, Disposable & { refresh?(): void }>();
 
@@ -230,6 +237,12 @@ export class ExtensionApiHost implements Disposable {
         else this.diagnostics.clear();
         this.publishDiagnostics();
         return Promise.resolve(undefined);
+      case "languages.watchDiagnostics":
+        return Promise.resolve(this.watchDiagnostics());
+      case "languages.unwatchDiagnostics":
+        this.diagnosticsWatch?.dispose();
+        this.diagnosticsWatch = null;
+        return Promise.resolve(undefined);
       case "languages.register":
         return Promise.resolve(this.registerProvider(p));
       case "languages.list":
@@ -318,6 +331,16 @@ export class ExtensionApiHost implements Disposable {
    * file system (D234; read and written through that extension, with the same permissions).
    */
   private documentPath(path: unknown, writable = false): string {
+    // An untitled editor that is open ("untitled:Untitled-1": VS Code's
+    // `openTextDocument({ content })` then `showTextDocument`) is itself, not a file of that name
+    // in the folder (it resolved to `<folder>/untitled:Untitled-1`, which nothing could open).
+    if (
+      this.vscodePackage &&
+      typeof path === "string" &&
+      path.startsWith("untitled:") &&
+      this.openDocumentText(path) !== null
+    )
+      return path;
     const scheme = typeof path === "string" ? uriScheme(path) : null;
     if (scheme && typeof path === "string") {
       if (!this.deps.services.extensionFeatures.fileSystems.owns(path))
@@ -618,6 +641,42 @@ export class ExtensionApiHost implements Disposable {
     return { path, key: `${path}#${cell.cellId}`, cell: { id: cell.cellId, index } };
   }
 
+  /**
+   * Everyone else's problems, sent to its code as they change (diagnosticsMirror.ts): asked for
+   * again by a restarted worker, which then gets every file anew.
+   */
+  private watchDiagnostics(): void {
+    this.deps.need("fs.read", "read the problems in files");
+    this.diagnosticsWatch?.dispose();
+    const { problems } = this.deps.services;
+    const sender = new DiagnosticsSender();
+    const watch = new DisposableStore();
+    let timer = 0;
+    const send = () => {
+      timer = 0;
+      const changes = sender.changes(
+        othersProblems(problems.editors.peek(), problems.all.peek(), `ext:${this.owner}`),
+      );
+      if (!changes.length) return;
+      // Only to code that runs: a stopped extension asks again when it starts.
+      const running = this.deps.running?.();
+      if (running) running.notify("provider", "diagnostics.didChange", { changes });
+      // Not sent after all: the same files count as changed next time.
+      else sender.reset();
+    };
+    watch.add(
+      effect(() => {
+        problems.editors.value;
+        problems.all.value;
+        // Typing changes them many times a second: one message for the lot.
+        if (!timer) timer = window.setTimeout(send, DIAGNOSTICS_WATCH_MS);
+        return undefined;
+      }),
+    );
+    watch.add(toDisposable(() => window.clearTimeout(timer)));
+    this.diagnosticsWatch = watch;
+  }
+
   private publishDiagnostics(): void {
     this.deps.services.problems.set(`ext:${this.owner}`, [...this.diagnostics.values()].flat());
   }
@@ -755,6 +814,8 @@ export class ExtensionApiHost implements Disposable {
     for (const off of this.providers.values()) off.dispose();
     this.providers.clear();
     this.diagnostics.clear();
+    this.diagnosticsWatch?.dispose();
+    this.diagnosticsWatch = null;
     this.decorationTypes.clear();
     this.deps.services.problems.clear(`ext:${this.owner}`);
     this.deps.services.extensionFeatures.clearDecorations(this.owner);

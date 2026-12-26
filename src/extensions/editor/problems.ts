@@ -103,16 +103,15 @@ export function registerProblems(
     let frame = 0;
     const sync = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(
-        () =>
-          (diagnostics.value = sortDiagnostics([
-            // Closed files whose models are kept for undo show what language servers report for
-            // them as closed files (the engine leaves the built-in checkers' out, D218). Tasks'
-            // problems come from their own list (the editors' copies are the squiggles).
-            ...engine.diagnostics().filter((d) => !d.external),
-            ...external(),
-          ])),
-      );
+      frame = requestAnimationFrame(() => {
+        // Closed files whose models are kept for undo show what language servers report for
+        // them as closed files (the engine leaves the built-in checkers' out, D218). Tasks'
+        // problems come from their own list (the editors' copies are the squiggles).
+        const own = engine.diagnostics().filter((d) => !d.external);
+        // Hints included: what extensions asking for every problem get (diagnosticsMirror.ts).
+        services.problems.editors.value = own;
+        diagnostics.value = sortDiagnostics([...own, ...external()]);
+      });
     };
     sub.add(engine.onDidChangeDiagnostics(sync));
     // Tasks' problems → squiggles in open files (each owner replaces its own set).

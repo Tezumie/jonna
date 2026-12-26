@@ -5675,3 +5675,23 @@ Use Claude Code as the chat's agent, with a folder open.
 5. Add an external agent whose command doesn't exist: the message says "<name> didn't
    start: … was not found on PATH" with its command line.
 6. From an installed copy (after the release), open an SSH or WSL folder: it connects.
+
+## Providers, the changes card, the viewer, VS Code packages (D577 to D580)
+
+1. With a DeepSeek key: ask for something that takes two tool calls (read a file, then
+   change it): the second request answers. The same with Gemini 3 or newer.
+2. On a model that always thinks (Opus 5.6, a current OpenAI model), start a chat: it gets
+   a title, and a suggested next prompt appears after the turn.
+3. Settings → Agent → Read aloud with **Voice provider** set to a provider and the model
+   and voice empty: pressing the speaker says what to set, for OpenAI too.
+4. Have the agent change six files: the card under the turn is open with four files and
+   **Show 2 more**; that lists the rest; the chevron closes the card.
+5. In a chat with screenshots in two different steps and an attached picture, click one:
+   the arrows and ← / → reach all of them, in the chat's order, and the count says so.
+   The page behind is clearly darker than before, beside the chat and over a narrow window.
+6. Install Error Lens: a TypeScript error shows inline, and clears when fixed.
+7. Install an extension pack `.vsix` (no `contributes`): it installs.
+8. An extension that calls `process.exit()`: the others keep working; its log has a warning.
+9. With Node 16 first on PATH, open the Extensions view: the pinned Node is used or offered.
+10. An ES-module extension (`"type": "module"`) starts; turning it off restarts the host
+    and the others come back.

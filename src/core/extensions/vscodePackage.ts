@@ -845,7 +845,14 @@ export function vscodeContributions(
     .map((l) => str(obj(l).id))
     .filter((l): l is string => !!l)
     .map((l) => `onLanguage:${l}`);
-  const activation = [...new Set([...declared, ...languages])];
+  // Its sign-in providers (`contributes.authentication`): another extension asking for a session
+  // of one starts it, as VS Code's implicit onAuthenticationRequest does.
+  const signIns = arr(c.authentication)
+    .map((a) => str(obj(a).id))
+    .filter((a): a is string => !!a)
+    .slice(0, 10)
+    .map((a) => `onAuthenticationRequest:${a}`);
+  const activation = [...new Set([...declared, ...languages, ...signIns])];
   // Nothing to wait for: the first command or view starts it ("onCommand" matches no event).
   if (!activation.length) activation.push("onCommand");
 

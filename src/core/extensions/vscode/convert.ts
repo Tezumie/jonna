@@ -181,7 +181,13 @@ export function fromDiagnostic(d: Diagnostic): Ide.Diagnostic {
 
 /** A problem the IDE passes to a code action provider, as VS Code's Diagnostic. */
 export function toDiagnostic(
-  d: IdeRange & { message: string; severity: string; source?: string; code?: string },
+  d: IdeRange & {
+    message: string;
+    severity: string;
+    source?: string;
+    code?: string;
+    tags?: readonly string[];
+  },
 ): Diagnostic {
   const severity =
     d.severity === "warning"
@@ -194,6 +200,14 @@ export function toDiagnostic(
   const out = new Diagnostic(toRange(d), d.message, severity);
   if (d.source) out.source = d.source;
   if (d.code) out.code = d.code;
+  const tags = (d.tags ?? []).flatMap((t) =>
+    t === "unnecessary"
+      ? [DiagnosticTag.Unnecessary]
+      : t === "deprecated"
+        ? [DiagnosticTag.Deprecated]
+        : [],
+  );
+  if (tags.length) out.tags = tags;
   return out;
 }
 

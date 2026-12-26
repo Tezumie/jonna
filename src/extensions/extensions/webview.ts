@@ -9,6 +9,7 @@
 // error }`). In a window of its own the frame lives in the view's element (the iframe layer
 // belongs to the main window) and messages come from that window.
 import { h } from "../../core/dom/index";
+import { decodeBinary, encodeBinary } from "../../core/extensions/binaryMessage";
 import { type Disposable, DisposableStore, toDisposable } from "../../core/lifecycle/index";
 import { effect } from "../../core/reactive/index";
 import { parseCssColor } from "../../core/themes/color";
@@ -248,7 +249,8 @@ export class WebviewFrame implements Disposable {
         this.target.state?.(data.state);
         return;
       }
-      if ("message" in data) this.target.receive(data.message);
+      // Binary data survives the way to the extension's code wrapped (binaryMessage.ts).
+      if ("message" in data) this.target.receive(encodeBinary(data.message));
     };
     win.addEventListener("message", onMessage);
     this.windowListener.add(toDisposable(() => win.removeEventListener("message", onMessage)));
@@ -352,7 +354,9 @@ export class WebviewFrame implements Disposable {
     return { path: this.target.path, loaded: this.loaded };
   }
 
-  post(message: unknown): void {
+  post(sent: unknown): void {
+    // The extension's ArrayBuffers and typed arrays reach the page as what they were.
+    const message = decodeBinary(sent);
     if (!this.loaded) {
       this.queue.push(message);
       if (this.queue.length > 200) this.queue.shift();

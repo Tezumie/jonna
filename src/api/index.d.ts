@@ -1637,8 +1637,21 @@ declare namespace IdeExtension {
     events: { on(type: string, listener: (payload: unknown) => void): Disposable };
     /** Context keys its keybindings' and menus' `when` clauses can test: "<extension id>.<name>". */
     context: {
-      /** A string, number or boolean; null or undefined removes it. Cleared when it stops. */
-      set(key: string, value: string | number | boolean | null | undefined): Promise<void>;
+      /**
+       * A string, number or boolean, or a list or object of those (for `x in <key>` in a
+       * `when` clause); null or undefined removes it. Cleared when it stops.
+       */
+      set(
+        key: string,
+        value:
+          | string
+          | number
+          | boolean
+          | null
+          | undefined
+          | readonly unknown[]
+          | Readonly<Record<string, unknown>>,
+      ): Promise<void>;
     };
     /** Programs it runs: needs "shell" and a trusted folder (the user is asked once). */
     process: {
@@ -1901,6 +1914,15 @@ declare namespace IdeExtension {
       /** Replaces the extension's problems for `path` (Problems view and squiggles). */
       setDiagnostics(path: string, items: Diagnostic[]): Promise<void>;
       clearDiagnostics(path?: string): Promise<void>;
+      /**
+       * Everyone else's problems ("fs.read"): the editor's language services', language servers',
+       * other extensions' and tasks', not this extension's own. `listener` gets the files whose
+       * problems changed, each with all it has now (none: no more); the first call brings every
+       * file that has any. VS Code's languages.getDiagnostics / onDidChangeDiagnostics.
+       */
+      watchDiagnostics(
+        listener: (changes: { path: string; items: Diagnostic[] }[]) => void,
+      ): Disposable;
       /** Every language the editor knows (its own and extensions'), by id (VS Code's getLanguages). */
       getLanguages(): Promise<string[]>;
       /**

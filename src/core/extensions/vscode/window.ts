@@ -50,6 +50,19 @@ export function statusTone(color: unknown, background: unknown): StatusBarItemOp
   return undefined;
 }
 
+/**
+ * A status bar item's id as the IDE takes it (letters, digits, `. - _`, at most 40): VS Code's
+ * ids are free text, and one the IDE refused meant an item that never showed. A changed id ends
+ * with a short hash of the original, so two long ids stay two items.
+ */
+export function statusItemId(id: string): string {
+  if (/^[\w.-]{1,40}$/.test(id)) return id;
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  const plain = id.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "");
+  return `${plain.slice(0, 30) || "item"}-${hash.toString(36)}`;
+}
+
 export function createWindow(
   ide: WorkerApi,
   commands: ShimCommands,
@@ -99,10 +112,14 @@ export function createWindow(
           title: appName,
           message: options.detail ? `${text}\n\n${options.detail}` : text,
           // The first action is the default (primary) one, as in VS Code's modal dialogs.
-          actions: actions.map((i, n) => ({
-            label: titleOf(i),
-            ...(n === 0 && { variant: "primary" as const }),
-          })),
+          // No button of its own: VS Code's modal still has one to close it with (the IDE's
+          // dialog refuses to open without an action, and the message was never shown).
+          actions: actions.length
+            ? actions.map((i, n) => ({
+                label: titleOf(i),
+                ...(n === 0 && { variant: "primary" as const }),
+              }))
+            : [{ label: "OK", variant: "primary" as const }],
           ...(cancel && { cancel: titleOf(cancel) }),
         });
         return chosen === undefined ? cancel : items.find((i) => titleOf(i) === chosen);
@@ -137,6 +154,8 @@ export function createWindow(
     priorityArg?: number,
   ) => {
     const id = typeof idOrAlignment === "string" ? idOrAlignment : `item${++statusItems}`;
+    // The IDE's ids are short and plain; VS Code's can be anything ("My Ext: status").
+    const ideId = statusItemId(id);
     const alignment = typeof idOrAlignment === "string" ? alignmentOrPriority : idOrAlignment;
     const priority = typeof idOrAlignment === "string" ? priorityArg : alignmentOrPriority;
     let shown: ReturnType<WorkerApi["ui"]["createStatusBarItem"]> | undefined;
@@ -176,7 +195,7 @@ export function createWindow(
       show: () => {
         if (shown) return update();
         try {
-          shown = ide.ui.createStatusBarItem({ id, ...options() });
+          shown = ide.ui.createStatusBarItem({ id: ideId, ...options() });
         } catch (err) {
           unsupported(`StatusBarItem (${err instanceof Error ? err.message : String(err)})`);
         }
@@ -392,9 +411,10 @@ export function createWindow(
       return path ? Uri.file(path) : undefined;
     },
     registerUriHandler: (handler: { handleUri(uri: unknown): unknown }) => {
-      const d = ide.ui.registerUriHandler(
-        handler as Parameters<WorkerApi["ui"]["registerUriHandler"]>[0],
-      );
+      // A Uri of the shim's (`with`, `fsPath`), not the IDE's plain one.
+      const d = ide.ui.registerUriHandler({
+        handleUri: (uri) => handler.handleUri(Uri.parse(uri.text || uri.toString())),
+      });
       return new Disposable(() => d.dispose());
     },
     /** Explorer badges (D258): VS Code's FileDecoration as the IDE's. */

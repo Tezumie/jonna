@@ -26,13 +26,24 @@ import {
   type VscodeInit,
 } from "../core/extensions/vscode/index";
 import { FileSystemError, FileType, Uri } from "../core/extensions/vscode/types";
+import {
+  esmNeedsNewerNode,
+  installEsmVscode,
+  isEsModuleMain,
+  isUnansweredVscodeImport,
+  type ModuleHooksApi,
+} from "./node/esmVscode";
+import { guardProcess } from "./node/processGuard";
 
 declare const process: {
   stdin: { setEncoding(e: string): void; on(ev: string, cb: (chunk: string) => void): void };
   stdout: { write: (chunk: string) => boolean };
   stderr: { write: (chunk: string) => boolean };
   on(ev: string, cb: (err: unknown) => void): void;
-  exit(code: number): never;
+  exit(code?: number): never;
+  abort?: () => never;
+  kill?: (pid: number, signal?: string | number) => boolean;
+  pid?: number;
   chdir(dir: string): void;
   platform: string;
   env: Record<string, string | undefined>;
@@ -74,6 +85,8 @@ const slots = new Map<string, Slot>();
 const registry = new SharedExtensionRegistry(process.platform);
 /** Each VS Code package's `vscode` module, by id. */
 const shims = new Map<string, unknown>();
+/** Each VS Code package's count of what it called that the IDE doesn't do (its state lists it). */
+const unsupportedCounters = new Map<string, (name: string) => void>();
 /** Each VS Code package's timers and native addons, released when it's unloaded. */
 const resources = new ExtensionResources();
 /** Unloads under way, by key: a start of the same extension waits for its own. */
@@ -125,6 +138,22 @@ process.stdout.write = (chunk: string) => {
   postLog("log", String(chunk).replace(/\n$/, ""));
   return true;
 };
+// One extension must not end the host of all (processGuard.ts): said in its own log, and in
+// its list of unsupported calls.
+const exitHost = guardProcess(process, (what, stack) => {
+  const owner = ownerOf(stack);
+  post(
+    {
+      t: "log",
+      level: "warn",
+      text: `${what} was prevented: an extension can't end the extension host, which runs the other extensions too.`,
+    },
+    owner,
+  );
+  const name = what.replace(/\(.*$/, "");
+  if (owner !== undefined) unsupportedCounters.get(owner)?.(name);
+  else if (unsupportedCounters.size === 1) [...unsupportedCounters.values()][0]?.(name);
+});
 const stackOf = (err: unknown) => (err instanceof Error ? err.stack : undefined);
 process.on("uncaughtException", (err) => postLog("error", format([err]), stackOf(err)));
 process.on("unhandledRejection", (err) =>
@@ -155,7 +184,7 @@ process.stdin.on("data", (chunk: string) => {
   }
 });
 // The IDE closed the pipe (the window went, the extension stopped): end with it.
-process.stdin.on("end", () => process.exit(0));
+process.stdin.on("end", () => exitHost(0));
 
 /** The shared host left the folder it started in (start()). */
 let movedOut = false;
@@ -248,6 +277,7 @@ function unload(key: string): Promise<void> {
       await Promise.race([slot.deactivate(), new Promise((r) => setTimeout(r, 2000))]);
       if (slots.get(key) === slot) slots.delete(key);
       shims.delete(key);
+      unsupportedCounters.delete(key);
       registry.remove(key);
       forgetModules(slot.path);
       // Its timers stop with it (VS Code's end with its whole host); its native addons can't be
@@ -388,6 +418,8 @@ function folderHash(path: string): string {
 
 /** The shim of the extension whose main file is being required right now. */
 let requiring: unknown;
+/** Its key, for `import "vscode"` from a file outside every extension folder. */
+let requiringKey: string | undefined;
 let hooked = false;
 let resourcesHooked = false;
 
@@ -437,6 +469,59 @@ function hookVscodeModule(): void {
     }
     return load.call(this, request, parent, isMain);
   };
+}
+
+/** Whose module (a `file:` URL, or a path) asks for `vscode`: its key and its shim. */
+function shimOfImporter(parentURL: string | undefined): { key: string; shim: object } | undefined {
+  let file = parentURL;
+  if (file?.startsWith("file:"))
+    try {
+      file = (require("node:url") as { fileURLToPath(u: string): string }).fileURLToPath(file);
+    } catch {
+      file = undefined;
+    }
+  const owner = file !== undefined ? registry.ownerOf(file) : undefined;
+  const key = owner !== undefined && shims.has(owner) ? owner : requiringKey;
+  const shim = key !== undefined ? shims.get(key) : undefined;
+  return key !== undefined && shim && typeof shim === "object" ? { key, shim } : undefined;
+}
+
+/** Undefined until asked: whether this Node.js answers `import "vscode"` (esmVscode.ts). */
+let esmHooked: boolean | undefined;
+function hookVscodeImports(): boolean {
+  esmHooked ??= installEsmVscode(require("node:module") as ModuleHooksApi, shimOfImporter);
+  return esmHooked;
+}
+
+/**
+ * Loads a VS Code extension's main file. One written as ES modules is imported, with
+ * `import "vscode"` answered by Node's module hooks where it has them (esmVscode.ts); where it
+ * hasn't, the start fails saying which Node.js is needed, not "Cannot find package 'vscode'".
+ */
+async function loadMain(
+  file: string,
+  packageJSON: Record<string, unknown>,
+  key: string,
+): Promise<unknown> {
+  const importMain = async (): Promise<unknown> => {
+    if (!hookVscodeImports()) throw new Error(esmNeedsNewerNode(process.versions.node));
+    // An ES module can't be forgotten once loaded: the host restarts when this extension is
+    // unloaded or reloaded, as it does for native addons (sharedHost.ts), so it never runs stale.
+    if (key) resources.addNative(key, file);
+    const { pathToFileURL } = require("node:url") as {
+      pathToFileURL(p: string): { href: string };
+    };
+    return import(pathToFileURL(file).href);
+  };
+  if (isEsModuleMain(file, packageJSON)) return importMain();
+  try {
+    return require(file);
+  } catch (err) {
+    // An ES module after all (a `type` in a nested package.json, or a CommonJS entry that
+    // imports one): the same way in.
+    if (!isUnansweredVscodeImport(err)) throw err;
+    return importMain();
+  }
 }
 
 /** Starts a VS Code extension: `require("vscode")` is its shim, `activate` gets its context. */
@@ -496,15 +581,18 @@ async function startVscode(
     },
   });
   shims.set(key, shim.vscode);
+  unsupportedCounters.set(key, shim.countUnsupported);
   hookVscodeModule();
   hookResources();
   await shim.ready();
   let exports: { activate?: (context: unknown) => unknown; deactivate?: () => unknown };
   requiring = shim.vscode;
+  requiringKey = key;
   try {
-    exports = require(file) as typeof exports;
+    exports = (await loadMain(file, packageJSON, key)) as typeof exports;
   } finally {
     requiring = undefined;
+    requiringKey = undefined;
   }
   onDeactivate(async () => {
     shim.beginStop();

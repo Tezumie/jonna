@@ -905,8 +905,8 @@ What the most-installed VS Code extensions use, and whether an extension here ca
 |---|---|---|
 | Prettier, Black, other formatters | formatting providers, configuration, `onWillSave` formatting | ✓ |
 | ESLint, Pylint, linters | diagnostics, code actions, a server process, watchers | ✓ (`ide.process.spawn`) |
-| GitLens, Git Graph | blame, line annotations, hovers, CodeLens, SCM, webviews, tree views | ✓ (Git tools is built on it) |
-| Error Lens, Better Comments, TODO Highlight, indent-rainbow, bracket colorizers | decoration types (colors, before/after text, ruler, gutter) | ✓ (gutter icons are a color bar) |
+| GitLens, Git Graph | blame, line annotations, hovers, CodeLens, SCM, webviews, tree views, VS Code's git extension API | ◐ (each API is there, and the IDE's own Git tools extension is built on the same ones; an extension of GitLens's size isn't checked feature by feature, and what the shim lacks is listed in its details) |
+| Error Lens, Better Comments, TODO Highlight, indent-rainbow, bracket colorizers | decoration types (colors, before/after text, ruler, gutter), everyone's problems (`languages.getDiagnostics`), the extension's own colors (`contributes.colors`) | ✓ (gutter icons are a color bar; a contributed color is its default for a light or dark theme, which settings can't change) |
 | Todo Tree, Project Manager | tree views with `when` menus, findFiles, watchers, workspace / global state | ✓ (drag and drop within a view) |
 | Path IntelliSense, snippets packs | completion providers, snippets | ✓ |
 | Live Server, Live Preview, REST Client | webviews, status bar, CodeLens, `openExternal`, net | ✓ (`createWebviewPanel` at run time; pages reach only the extension's files and `ide.net.fetch` through messages) |
@@ -916,7 +916,7 @@ What the most-installed VS Code extensions use, and whether an extension here ca
 | Themes, icon themes | color themes, file icon themes, product icon themes | ✓ (installable from Open VSX, D254; product icon themes redraw the IDE's icons that have a codicon counterpart, D267) |
 | Markdown All in One | commands, keybindings with `when`, completion, document symbols, folding, links | ✓ |
 | Copilot-style assistants | inline completions, chat participants, language model API | ✓ (opt-in; a message to the agent that starts with a participant's `@name` goes to it, D255; the agent has its own extension points) |
-| Vim, Emacs keymaps | `type` command override, cursor style, keybindings with `when` | ✓ (`type` and `default:type`, `editor.setOptions({ cursorStyle })`) |
+| Vim, Emacs keymaps | `type` command override, cursor style, keybindings with `when`, context keys | ◐ (`type` and `default:type`, `editor.setOptions({ cursorStyle })`, `setContext`; keys the IDE never sets, such as `isInDiffEditor`, read as false, and not every motion is checked) |
 | Draw.io, CSV / Excel viewers | custom editors | ✓ (`viewers`) |
 | Peacock | workbench color customizations | ✓ (title, activity and status bars; `settings.update("workbench.colorCustomizations", …, "workspace")`) |
 | Settings Sync | settings, keybindings, extensions lists | ◐ (`settings.update`, the IDE's profile commands) |
@@ -929,15 +929,15 @@ onto). ✓ there, ◐ partly, ✗ not there.
 |---|---|---|
 | `commands` | ✓ `ide.commands` (and the `type` override) | Commands take one input object (JSON), not argument lists |
 | `window` | ✓ `ide.ui`, `ide.editor`, `ide.terminals` (status bar, quick pick with `canPickMany`, input, dialogs, progress, output channels, tree views with drag and drop and checkboxes, webview panels, decorations, editor events, URI handlers, `showTextDocument`'s selection / preserveFocus / to the side) | — |
-| `workspace` | ✓ `ide.workspace` (fs, findFiles, watchers, configuration, trust, file system providers, `applyEdit` across files, `onWillSave…`, workspace folders) | `textDocuments` as objects (a file's text is `ide.editor.text`) |
-| `languages` | ✓ every provider of the table above, plus linked editing, selection ranges, call and type hierarchies and evaluatable expressions (D255), inline values, diagnostics | Document drop / paste edits |
+| `workspace` | ✓ `ide.workspace` (fs, findFiles, watchers, configuration, trust, file system providers, `applyEdit` across files, `onWillSave…`, workspace folders) | The IDE's own format has no document objects (a file's text is `ide.editor.text`); the `vscode` shim has `textDocuments` and their events. Watchers hear the IDE's changes, not ones made outside it |
+| `languages` | ✓ every provider of the table above, plus linked editing, selection ranges, call and type hierarchies and evaluatable expressions (D255), inline values, diagnostics (its own, and everyone else's with `watchDiagnostics`) | Document drop / paste edits (registering one does nothing) |
 | `debug` | ✓ adapters, configuration providers and resolve, breakpoints (list, add, remove, events), sessions (active, all, start, stop, events) and `customRequest` (D255), adapter trackers (D258) | — |
 | `tasks` | ✓ | — |
 | `scm` | ✓ | — |
 | `tests` | ✓ controllers, items, run / debug / coverage profiles, `addCoverage`, tags (D255) | Per-test coverage detail |
 | `comments` | ✓ threads, replies, new threads, reactions and editing a comment (D255); Add comment in the editor's menu | A "+" in the gutter; comment menus by `contextValue` |
 | `authentication` | ✓ | — |
-| `env` | ✓ `appName`, `language`, `uriScheme`, `machineId` / `sessionId` (random, D255), `themeKind` ("light" / "dark"; the "theme.didChange" event has its changes), `openExternal`, clipboard | `remoteName`, `shell` |
+| `env` | ✓ `appName`, `language`, `uriScheme`, `machineId` / `sessionId` (random, D255), `themeKind` ("light" / "dark"; the "theme.didChange" event has its changes), `openExternal`, clipboard, `shell` | `remoteName` is always undefined (extensions run where the IDE does) |
 | `notebooks` | ✓ (`ide.notebooks`) | The renderer extras in `docs/feature-gaps.md` ("Extensions and their API") |
 | `chat` / `lm` | ✓ opt-in (`extensions.languageModelAccess`) | Participant follow-ups and references |
 | `extensions` (other extensions' APIs) | ✗ in the IDE's own format | VS Code packages call each other's (`extensions.getExtension`, live `exports` in the shared host, D296); the IDE's own format has no `ide.extensions` |
@@ -1159,6 +1159,76 @@ inline values and color presentations answer as VS Code does with no provider. `
 
 Not yet (each logged once in its log, and listed at `ide://ext/<id>/vscode`): a few rarely used
 calls (`editorScroll` by half pages when the editor refuses `editorScroll` itself).
+
+**What the shim doesn't have never fails an extension.** Every member of VS Code's stable API
+(1.150's `vscode.d.ts`: 15 namespaces, 123 classes, 65 enums) is in the shim, and a unit test
+(`apiSurface.test.ts`, names in `apiSurface.fixture.ts`) keeps it so. A member it doesn't know (a
+newer release's, a proposed API's) is logged as above and then reads as something safe where the
+shape is always the same: a `register…` function gives a Disposable, an `onDid…` / `onWill…`
+event never fires, a class or enum on `vscode` itself is an empty class (it can be made, extended
+and tested with `instanceof`), and a namespace (`vscode.speech`) is an empty one with the same
+rules. Any other unknown member is `undefined`, as in a VS Code older than the member.
+`executeCommand` of one of VS Code's own commands the IDE has nothing for (`workbench.action.…`,
+`editor.…`, a one-word id, the commands of the extensions VS Code ships with: `git.`,
+`typescript.`, `npm.`, `markdown.`, `emmet.`…) resolves with nothing and is logged; another
+extension's missing command still rejects with VS Code's "command '…' not found". Also: the
+`type` command a keymap registers is the IDE's typing override (`default:type` types as the
+editor would); a modal message without buttons gets an OK button; a status bar item's id can be
+any text; `secrets.keys()` names what the extension stored since the IDE keeps that list;
+`findFiles` with no folder open is empty; a listener added to a cancelled token runs on the next
+turn; `SymbolInformation` takes both of VS Code's argument orders; a URI handler gets a `Uri`.
+
+Known differences that lose a feature without an error: file system watchers hear changes the
+IDE made, not ones made outside it; `getConfiguration().inspect` reports the effective value as
+the default; `contributes.icons`, `viewsWelcome`, `walkthroughs`, `submenus`, `breakpoints` and
+`typescriptServerPlugins` aren't read, and menus other than the ones listed above
+(`editor/title/run`, `scm/…`, `editor/title/context`, `testing/…`, `debug/…`) are left out.
+
+What the host does for a VS Code package beside the API:
+
+- **Everyone's problems.** `languages.getDiagnostics` and `onDidChangeDiagnostics` cover the
+  editor's language services, language servers, tasks and other extensions beside the
+  extension's own collections (Error Lens shows them all). The IDE starts sending them when the
+  extension first asks, only the files that changed, at most 2000 files and 500 problems a file.
+  Problems in notebook cells aren't among them.
+- **Its own colors.** `contributes.colors` gives `new ThemeColor("myExt.color")` in a decoration
+  the color's default for a light or a dark theme (a hex color, or another color's id). The
+  `workbench.colorCustomizations` setting doesn't change them, and they color decorations only
+  (not the status bar or file decorations).
+- **Context keys.** `setContext` keeps strings, numbers, booleans, and lists and objects of
+  those (`resourceFilename in myExt.supportedFiles`). VS Code's names for the IDE's keys work in
+  `when` clauses: `isWorkspaceTrusted`, `textInputFocus`, `sideBarVisible`, `inQuickOpen`,
+  `filesExplorerFocus`, `inZenMode`, `activeEditorIsDirty`, beside `isWindows` / `isMac` /
+  `isLinux` / `isWeb`, `shellExecutionSupported`, `virtualWorkspace`, `debugType`, and in
+  menus `resourceScheme`, `resourceDirname`, `resourceExtname`, `resourceFilename`,
+  `resourceLangId`, `resourcePath`. A key nobody sets reads as false, and a clause that can't be
+  read never holds (it is never an error).
+- **Commands.** `getCommands` lists every command: the extension's, other extensions' (under
+  VS Code's ids), the IDE's, and VS Code's own ids the shim runs.
+- **Activation events.** The IDE fires `*`, `onStartupFinished`, `onCommand`, `onView`,
+  `onLanguage` (with or without a language), `workspaceContains`, `onUri`, `onFileSystem`,
+  `onNotebook`, `onDebug…` (`onDebugAdapterProtocolTracker` with `onDebugResolve`),
+  `onWebviewPanel`, `onCustomEditor`, `onTaskType`, `onTerminalProfile` and
+  `onAuthenticationRequest` (`authentication.getSession` starts the provider's extension first,
+  and rejects as VS Code does when there is still none). An extension that lists only events the
+  IDE never fires (`onChatParticipant`, `onRenderer`, `onWalkthrough`…) starts once the IDE has
+  settled, as with `onStartupFinished`, so it is never left asleep; its log says so.
+- **A package without `contributes`** (an extension pack, code that only listens) installs like
+  any other. One with only a `browser` entry (no `main`) says in its details that its code
+  doesn't run here.
+- **ES modules.** A `main` that is an ES module (`"type": "module"`, `.mjs`) loads with
+  `import "vscode"` answered by the shim, default and named imports both. It needs Node.js
+  22.15 or newer (the message says so on an older one), and since Node can't unload such a
+  module, disabling or updating the extension restarts the shared host.
+- **`process.exit()`**, `process.abort()` and `process.kill(process.pid)` in an extension do
+  nothing but a line in its log (and `process.exit` in its list of unsupported calls): the host
+  is shared, and one extension can't end the others.
+- **Binary data in webview messages** (`Uint8Array`, `ArrayBuffer`, other typed arrays) arrives
+  as the same type on the other side, in both directions.
+- **Untitled documents.** `openTextDocument({ content, language })` then `showTextDocument`
+  opens the IDE's untitled editor with that text and language.
+- **A Node.js older than 18 on PATH** isn't used: the IDE offers its own download instead, or
+  says which version it found and what is needed.
 
 **The IDE's own API gained** (D257): `"codePage": true` on a `"type": "webview"` view or a viewer
 (its code writes the page with `ide.ui.webview(id).setHtml(html)`; a viewer's tabs are told

@@ -6,6 +6,7 @@
 // `webviewPanel.<id>`. Panels of a view type with a serializer (VS Code's
 // registerWebviewPanelSerializer) come back after a restart: the host opens their tab and calls
 // `webviewPanelSerializer.<viewType>` with the page's saved state. DOM-free, unit-tested.
+import { decodeBinary, encodeBinary } from "./binaryMessage";
 import type { Disposable } from "./rpc";
 import type { OnCall, Request } from "./rpcTerminals";
 
@@ -287,7 +288,7 @@ export function createWebviewPanelsApi(
       options,
       postMessage: (message) => {
         if (disposed) return Promise.resolve(false);
-        return request<boolean>("webviewPanel.post", { id, message }).then(
+        return request<boolean>("webviewPanel.post", { id, message: encodeBinary(message) }).then(
           (ok) => ok !== false,
           () => false,
         );
@@ -348,8 +349,10 @@ export function createWebviewPanelsApi(
     };
     const off = onCall(`webviewPanel.${id}`, (e: PanelEvent) => {
       if (disposed || !e || typeof e !== "object") return null;
-      if (e.kind === "message") for (const l of [...messageListeners]) l(e.message);
-      else if (e.kind === "state") {
+      if (e.kind === "message") {
+        const message = decodeBinary(e.message);
+        for (const l of [...messageListeners]) l(message);
+      } else if (e.kind === "state") {
         const nextVisible = e.visible === true;
         const nextActive = e.active === true;
         const nextColumn =
