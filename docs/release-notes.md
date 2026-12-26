@@ -3,7 +3,7 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
-## Next
+## 0.1.43
 
 - Fixed: Claude Code's task list never showed under its message. Its sessions had no to-do
   tool; the IDE now starts it with that tool on. The same for Codex, which wrote its
