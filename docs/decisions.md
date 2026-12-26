@@ -163,6 +163,7 @@ unless noted.
 | · The external agent's backend is split by what it does | D568 |
 | · The picture viewer's name stays on one line; a capture waits after a size change | D569 |
 | · CI keeps compiled Rust dependencies between runs; releases build from nothing | D570 |
+| · The Claude Code adapter starts with its to-do tools on, so its plan shows | D571 |
 
 ## Seeded from PLAN §19
 
@@ -20173,3 +20174,28 @@ releases; both change what ships and were left.
 
 **Checked.** Nothing here can be run locally: the first push to `main` fills the cache and
 the one after shows the gain.
+
+## D571 — The Claude Code adapter starts with its to-do tools on, so its plan shows
+
+**Seen.** Asked for a to-do list, Claude Code in the IDE wrote one as text and said it found
+no to-do tool in the session. The plan card stayed empty, as it had through several earlier
+attempts on the IDE's side (asking for a list in the instructions, reading `plan_update`).
+
+**Found.** The IDE's side was never the fault. Run by itself, outside the IDE, adapter
+0.120.1 (SDK 0.3.355) gives the model neither `TodoWrite` nor the Task tools: a tool search
+for them finds nothing, so no `plan_update` is ever sent. The agent's program reads
+`CLAUDE_CODE_ENABLE_TODO_TOOLS`. With it set to `1` the same request sent four plan updates;
+`CLAUDE_CODE_ENABLE_TASKS` set to `1` or `0` changed nothing.
+
+**Decided.** `launchEnv` (`acpAgents.ts`) starts an agent whose command line names the
+adapter (`claude-agent-acp`, or the older `claude-code-acp`) with
+`CLAUDE_CODE_ENABLE_TODO_TOOLS=1`. The agent's own `env` in `agent.externalAgents` wins, so
+it can be turned off there. Other agents get nothing added. Only a chat's own process gets
+it: the one-off processes (commit messages, the saved sessions list) make no plans.
+
+**Worry.** The variable is not documented by the agent's maker; it was read from the program
+and tried. A later version may rename it or turn the tools on by itself, and then this does
+nothing. If plans stop showing again, run the adapter alone first and look for a to-do tool.
+
+**Checked.** Unit tests for `launchEnv`; the adapter by itself with and without the variable.
+In the IDE: by the owner in the dev build.

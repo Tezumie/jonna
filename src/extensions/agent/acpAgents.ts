@@ -65,6 +65,24 @@ export const ACP_PRESETS: ExternalAgentConfig[] = [
   // in its place (catalog.ts SUGGESTED_REGISTRY_AGENTS, freeStart.ts).
 ];
 
+/**
+ * What the Claude Code adapter's sessions need set to keep a checklist (D571): in a session
+ * started through its SDK, Claude Code offers no to-do tool unless this is on, so it never
+ * sent a plan and the chat's plan card stayed empty. Checked against adapter 0.120.1: four
+ * plan updates with it, none without.
+ */
+const CLAUDE_ADAPTER_ENV: Record<string, string> = { CLAUDE_CODE_ENABLE_TODO_TOOLS: "1" };
+
+/**
+ * The environment an agent's process starts with: its own, plus what its kind needs. The
+ * agent's own values win, so a user can turn a default off in `agent.externalAgents`.
+ */
+export function launchEnv(config: ExternalAgentConfig): Record<string, string> {
+  const words = [config.command, ...(config.args ?? [])];
+  const claudeAdapter = words.some((w) => /claude-(agent|code)-acp/.test(w));
+  return { ...(claudeAdapter ? CLAUDE_ADAPTER_ENV : {}), ...config.env };
+}
+
 export function externalAgents(services: WorkbenchServices): ExternalAgentConfig[] {
   const raw =
     services.settings.peek<

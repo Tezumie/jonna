@@ -5601,3 +5601,11 @@ Use Claude Code as the chat's agent, with a folder open.
 2. With several pictures, "2 of 5" stays visible however long the name is.
 3. Ask an agent to set a browser tab to a phone size and take a screenshot at once: the
    picture shows the phone layout, not the one before.
+
+## Claude Code's task list shows (D571)
+
+1. In a new Claude Code chat: "Make a three-step to-do list for writing a haiku about rain,
+   then do the steps and tick them off as you go." The plan shows under the message and its
+   steps tick off while it works; the agent does not say it has no to-do tool.
+2. With a subagent in the request, the subagent's own checklist shows as a "Plan" step in
+   its row in Background tasks.

@@ -38,7 +38,7 @@ import { product } from "../../core/product";
 import { effect } from "../../core/reactive/index";
 import type { WorkbenchServices } from "../../workbench/services";
 import { expandArgs } from "../lsp/servers";
-import type { ExternalAgentConfig } from "./acpAgents";
+import { type ExternalAgentConfig, launchEnv } from "./acpAgents";
 import { AgentBackgroundCommands } from "./acpBackground";
 import { TurnChanges, TurnWatch } from "./acpChanges";
 import { AgentRequests, type Terminal } from "./acpRequests";
@@ -761,7 +761,7 @@ export class AcpBackend {
             : []),
         ],
         cwd: root,
-        env: this.config.env ?? {},
+        env: launchEnv(this.config),
         framing: "ndjson",
       },
       {

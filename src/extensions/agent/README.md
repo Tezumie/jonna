@@ -555,7 +555,8 @@ Agent ergonomics (D191):
   spinner (D424).
   `acpAgents.ts` (split from `acp.ts`, D245): the agents it knows (`ACP_PRESETS`, extensions',
   registry-installed, `agent.externalAgents`: `externalAgents()`) and their command lines
-  (`helpChoices`, `shellArg`, `helpCommandLine`).
+  (`helpChoices`, `shellArg`, `helpCommandLine`), plus `launchEnv`: the environment a chat's
+  agent starts with (the Claude Code adapter gets its to-do tools turned on, D571).
 - `mcp.ts`: servers from `agent.mcpServers`, the user's `mcp.json`, the folder's mcp.json files
   (trusted folders, approved once), other tools' configs (`agent.mcp.discovery`) and extensions
   (`core/mcp/config.ts` merges them). Password inputs live in Rust's secret store; remote
