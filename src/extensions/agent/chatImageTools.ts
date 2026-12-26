@@ -2,7 +2,7 @@
 // tool's, generate_image's, or one the user attached) into the project as a file, converting it
 // when the file's extension asks for another format. `generate_image` makes one with an image
 // model: agent.imageGeneration.model, else the chat's own model when it draws, else a listed model
-// that draws, else OpenAI's gpt-image-1 when an OpenAI provider is set up. OpenAI's image models
+// that draws, else OpenAI's gpt-image-2.6-flare when an OpenAI provider is set up. OpenAI's image models
 // go through the images API; the others (OpenRouter's Gemini, GPT-5 image…) answer a chat request
 // that asks for images.
 
@@ -213,7 +213,7 @@ interface ImageModel {
 
 /**
  * The model generate_image uses: the setting ("provider/model"), else the chat's own model when it
- * draws, else a listed model that draws (the chat's provider first), else gpt-image-1 on an
+ * draws, else a listed model that draws (the chat's provider first), else gpt-image-2.6-flare on an
  * OpenAI provider. Null when nothing can draw.
  */
 export function imageModel(
@@ -237,11 +237,11 @@ export function imageModel(
   const pick = drawing.find((m) => m.provider.id === chat?.provider.id) ?? drawing[0];
   if (pick) return { provider: pick.provider, model: pick.model };
   const openai = all.find((p) => /api\.openai\.com/.test(p.baseUrl));
-  return openai ? { provider: openai, model: "gpt-image-1" } : null;
+  return openai ? { provider: openai, model: "gpt-image-2.6-flare" } : null;
 }
 
 const NO_IMAGE_MODEL =
-  'No model that makes images is set up. Tell the user how: add OpenRouter as a provider (its image models, such as google/gemini-2.5-flash-image, then work) or OpenAI (gpt-image-1), with "Agent: Set API key", and optionally pick one in the setting agent.imageGeneration.model. Meanwhile you can still draw an SVG and write it with write_file.';
+  'No model that makes images is set up. Tell the user how: add OpenRouter as a provider (its image models, such as google/gemini-2.5-flash-image, then work) or OpenAI (gpt-image-2.6-flare), with "Agent: Set API key", and optionally pick one in the setting agent.imageGeneration.model. Meanwhile you can still draw an SVG and write it with write_file.';
 
 /** Runs `work` with `requestId` cancelled when the turn is stopped. */
 async function cancellable<T>(

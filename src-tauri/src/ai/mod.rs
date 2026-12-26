@@ -648,6 +648,8 @@ impl LineBuffer {
 }
 
 #[cfg(test)]
+mod provider_tests;
+#[cfg(test)]
 mod tests;
 
 const PATH_SEARCH_BYTES: usize = 4096;

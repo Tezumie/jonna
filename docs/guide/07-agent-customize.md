@@ -392,7 +392,7 @@ message.
 | `agent.webSearch.searxngUrl` | `""` | Your SearXNG address. |
 | `agent.webSearch.maxResults` | `8` | Most results a search returns. |
 | `agent.imageGeneration.enabled` | `true` | The agent's generate_image tool (the provider bills each image). |
-| `agent.imageGeneration.model` | `""` | The model it uses, as `provider/model`. Empty: the chat's model when it draws, else one of your providers' image models, else OpenAI's gpt-image-1. |
+| `agent.imageGeneration.model` | `""` | The model it uses, as `provider/model`. Empty: the chat's model when it draws, else one of your providers' image models, else OpenAI's gpt-image-2.6-flare. |
 
 ## Documentation for @docs
 

@@ -13,7 +13,7 @@ test("voice: Groq first, then OpenAI; a chosen provider needs a model unless kno
     provider: providers[2],
     model: "whisper-large-v3-turbo",
   });
-  assert.equal(pickVoiceProvider(providers.slice(0, 2), "", "")?.model, "gpt-4o-mini-transcribe");
+  assert.equal(pickVoiceProvider(providers.slice(0, 2), "", "")?.model, "gpt-transcribe");
   assert.equal(pickVoiceProvider(providers, "local", ""), null);
   assert.equal(pickVoiceProvider(providers, "local", "whisper-1")?.provider.id, "local");
   assert.equal(pickVoiceProvider(providers, "anthropic", "x"), null);

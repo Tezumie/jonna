@@ -169,6 +169,7 @@ unless noted.
 | · OpenCode's and Copilot's own notifications, asked for: a subagent's work after the turn, which step launched which subagent, a detached command's end, Copilot's summary | D574 |
 | · The suggested next prompt is on by default | D575 |
 | · Before the first users: an audit of both kinds of agent (17 fixes), the remote server in release installers, the guide's first page | D576 |
+| · Providers against their current documentation: DeepSeek's reasoning and Gemini's signatures sent back, short requests on models that always think, retired default models, current prices | D577 |
 
 ## Seeded from PLAN §19
 
@@ -20464,3 +20465,55 @@ what follows was verified by reading the code, and by a unit test where the logi
 
 **Checked.** tsc and biome; unit tests (new ones for each fix that has DOM-free logic);
 the external-agent scripts and the full UI suite before the release.
+
+## D577 — Providers against their current documentation
+
+D576's reading flagged things only the vendors' documentation could settle. Each was
+checked there (December 2026) and fixed where confirmed. Nothing was called live: there
+are no keys on the build machine.
+
+**DeepSeek failed on the second request of a chat that used tools.** Its models think by
+default now, and with tools the reply's `reasoning_content` "must be fully passed back in
+all subsequent requests", else a 400. `openai.rs` showed it as thinking and never sent it
+back. For hosts ending in `deepseek.com` the reply's reasoning is kept (the existing
+`Reasoning` block, so nothing changed in the page) and sent back on that message;
+`think: false` sends `thinking: disabled`; and a 400 that names `reasoning_content` is
+asked once more with thinking disabled, since a summarized chat or one begun on another
+model has none to send. Claude's converter skips these blocks.
+
+**Gemini 3 and 4 refuse a tool call that comes back without its thought signature.** The
+preset uses the OpenAI-compatible address, where the signature is under the call's
+`extra_content`, which was dropped. Kept and put back on the same call, for the Gemini
+host only; a 400 naming `thought_signature` is retried once with the documented
+placeholder.
+
+**The chat's title and the suggested next prompt could come back empty.** They ask for 24
+and 48 tokens with thinking off, but several current models can't stop thinking and their
+limit counts it. With `think: false` and a small limit: Claude models that accept
+`thinking: disabled` get it (Haiku 5.5, Sonnet 5, Opus 5 without tools); the others get at
+least 1024 tokens and low effort; OpenAI gets `max_completion_tokens`, low reasoning effort
+and the floor (a 400 naming `reasoning_effort` drops it and retries); Gemini 3 and 4 get
+low effort and the floor. Other hosts are as before. `agent.thinking: "off"` now works on
+the Claude models that allow it; on Opus 5.5 / 5.6, Sonnet 5.5 / 5.6 and Fable there is no
+way, and main turns are left alone there.
+
+**Default models that are gone.** `gpt-image-1` was shut down on 2026-10-23: the image
+default is `gpt-image-2.6-flare` (same sizes, same answer). `gpt-4o-mini-transcribe` ends
+on 2027-02-26: the default is `gpt-transcribe`, without the single-language hint its
+reference no longer takes.
+
+**Prices** for the models a user would pick today on Anthropic, OpenAI, Gemini, DeepSeek
+and xAI, from each vendor's pricing page. Without them a chat on a direct provider showed
+no cost and `agent.budget.perChat` was silently not enforced. One price per model: where
+a vendor charges more for long prompts or less off-peak, the table has the common case.
+
+**Not fixed.** `gpt-4o-mini-tts` (read aloud through OpenAI) ends on 2027-01-06 together
+with `tts-1`, and its only successor speaks through the Realtime API, which the IDE has no
+client for. Read aloud through OpenAI stops then; a local speech server is unaffected.
+
+**Worries.** All of this follows the documentation, not a run. To watch with real keys:
+DeepSeek's exact 400 wording and whether its address still takes `/v1`; that Gemini's
+signature arrives on the streamed call; that low effort is accepted by every current
+OpenAI chat model; that 1024 tokens always leaves room for a title on Opus 5.6 and Fable.
+
+**Checked.** `cargo test --lib ai` (13 new tests), clippy, tsc, biome, the unit tests.

@@ -58,7 +58,58 @@ pub async fn list_models(
         .unwrap_or_default())
 }
 
-fn message_json(m: &Message) -> Value {
+/// Whose API `base` is, where one differs from plain Chat Completions in what it must be sent.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum Dialect {
+    #[default]
+    Plain,
+    /// OpenAI's own API: `max_completion_tokens`, `reasoning_effort`.
+    OpenAi,
+    /// DeepSeek: thinking is on unless turned off, and with tools every earlier reply's
+    /// `reasoning_content` must come back (a 400 otherwise).
+    DeepSeek,
+    /// Gemini's OpenAI-compatible endpoint: a tool call's thought signature
+    /// (`extra_content`) must come back with it (a 400 otherwise), and thinking can only be
+    /// lowered (`reasoning_effort`), not turned off, from Gemini 3 on.
+    Gemini,
+}
+
+pub fn dialect(base: &str) -> Dialect {
+    let host = reqwest::Url::parse(base)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+        .unwrap_or_default();
+    let is = |domain: &str| host == domain || host.ends_with(&format!(".{domain}"));
+    if is("deepseek.com") {
+        Dialect::DeepSeek
+    } else if host == "generativelanguage.googleapis.com" {
+        Dialect::Gemini
+    } else if host == "api.openai.com" {
+        Dialect::OpenAi
+    } else {
+        Dialect::Plain
+    }
+}
+
+/// A reply's `reasoning_content`, kept with the assistant message (`thinking_blocks`) for the
+/// APIs that want it back: `{ "type", "text" }`.
+pub const REASONING_BLOCK: &str = "reasoning_content";
+/// What a provider sent beside a tool call (`extra_content`: Gemini's thought signature), kept
+/// the same way: `{ "type", "id", "extra_content" }`.
+pub const CALL_EXTRA_BLOCK: &str = "tool_call_extra";
+/// Whether a kept block is one of the two above: for this module's APIs only.
+pub fn foreign_block(kind: &str) -> bool {
+    kind == REASONING_BLOCK || kind == CALL_EXTRA_BLOCK
+}
+/// What Gemini documents for a call it didn't sign (one from another model, or whose signature
+/// was not kept): it skips the check. A last resort, sent only after a refusal.
+const UNSIGNED_CALL: &str = "skip_thought_signature_validator";
+/// The least output asked for when the model thinks whatever is asked (`think: false` on an API
+/// that cannot turn thinking off): thinking counts toward the limit, and a title's 24 tokens
+/// were spent before a word of it was written.
+pub const SHORT_REPLY_FLOOR: u32 = 1024;
+
+fn message_json(m: &Message, dialect: Dialect) -> Value {
     let content = if m.images.is_empty() {
         json!(m.content)
     } else {
@@ -82,9 +133,29 @@ fn message_json(m: &Message) -> Value {
                 } else {
                     "{}".to_string()
                 };
-                json!({ "id": c.id, "type": "function", "function": { "name": c.name, "arguments": arguments } })
+                let mut call = json!({ "id": c.id, "type": "function", "function": { "name": c.name, "arguments": arguments } });
+                if dialect == Dialect::Gemini {
+                    let extra = m.thinking_blocks.iter().find(|b| {
+                        b["type"] == CALL_EXTRA_BLOCK && b["id"].as_str() == Some(c.id.as_str())
+                    });
+                    if let Some(extra) = extra.map(|b| &b["extra_content"]).filter(|e| e.is_object()) {
+                        call["extra_content"] = extra.clone();
+                    }
+                }
+                call
             })
             .collect();
+    }
+    if dialect == Dialect::DeepSeek && m.role == "assistant" {
+        let reasoning: Vec<&str> = m
+            .thinking_blocks
+            .iter()
+            .filter(|b| b["type"] == REASONING_BLOCK)
+            .filter_map(|b| b["text"].as_str())
+            .collect();
+        if !reasoning.is_empty() {
+            v["reasoning_content"] = json!(reasoning.concat());
+        }
     }
     if let Some(id) = &m.tool_call_id {
         v["tool_call_id"] = json!(id);
@@ -93,9 +164,10 @@ fn message_json(m: &Message) -> Value {
 }
 
 pub fn request_body(req: &ChatRequest) -> Value {
+    let dialect = dialect(&req.provider.base_url);
     let mut body = json!({
         "model": req.model,
-        "messages": req.messages.iter().map(message_json).collect::<Vec<_>>(),
+        "messages": req.messages.iter().map(|m| message_json(m, dialect)).collect::<Vec<_>>(),
         "stream": true,
         "stream_options": { "include_usage": true },
     });
@@ -112,8 +184,38 @@ pub fn request_body(req: &ChatRequest) -> Value {
     if !req.no_cache && wants_cache_hints(req) {
         add_cache_hints(&mut body);
     }
+    // `think: false` (a title, a suggestion, a summary; or thinking set to off), said the way
+    // each API documents. Where thinking can only be lowered, a short reply (a title, a
+    // suggestion) is asked at low effort and gets room for the thinking.
+    let quiet = req.think == Some(false);
+    let short = quiet && req.max_tokens.is_some_and(|n| n < SHORT_REPLY_FLOOR);
+    let model = req.model.to_ascii_lowercase();
+    let mut floor = false;
+    match dialect {
+        Dialect::DeepSeek if quiet => body["thinking"] = json!({ "type": "disabled" }),
+        // The models before the reasoning ones (gpt-4…) refuse the field.
+        Dialect::OpenAi if short && !model.starts_with("gpt-4") => {
+            body["reasoning_effort"] = json!("low");
+            floor = true;
+        }
+        Dialect::Gemini if short => {
+            // Gemini 2.x takes it as a thinking budget, where "low" could turn thinking on.
+            if !model.contains("gemini-2") {
+                body["reasoning_effort"] = json!("low");
+            }
+            floor = true;
+        }
+        _ => {}
+    }
     if let Some(n) = req.max_tokens {
-        body["max_tokens"] = json!(n);
+        let n = if floor { n.max(SHORT_REPLY_FLOOR) } else { n };
+        // OpenAI's own name for it: its reasoning models refuse `max_tokens`.
+        let name = if dialect == Dialect::OpenAi {
+            "max_completion_tokens"
+        } else {
+            "max_tokens"
+        };
+        body[name] = json!(n);
     }
     if let Some(m) = req.modalities.as_ref().filter(|m| !m.is_empty()) {
         body["modalities"] = json!(m);
@@ -128,6 +230,13 @@ pub enum Refused {
     MaxTokens,
     /// `temperature`: reasoning models only run at their default.
     Temperature,
+    /// `reasoning_effort`: a model that doesn't reason, or doesn't take the level.
+    ReasoningEffort,
+    /// DeepSeek: an earlier reply went without its `reasoning_content` (a chat begun on another
+    /// model, or summarized since). Asked again with thinking off, where none is wanted back.
+    ReasoningContent,
+    /// Gemini: a tool call went without its thought signature (the same ways).
+    ThoughtSignature,
 }
 
 /// What a 400's message says the server won't take, if it is one of the two settings that
@@ -139,6 +248,12 @@ pub fn refused_setting(message: &str) -> Option<Refused> {
         .contains("max_tokens")
     {
         Some(Refused::MaxTokens)
+    } else if m.contains("reasoning_effort") {
+        Some(Refused::ReasoningEffort)
+    } else if m.contains("reasoning_content") {
+        Some(Refused::ReasoningContent)
+    } else if m.contains("thought_signature") || m.contains("thought signature") {
+        Some(Refused::ThoughtSignature)
     } else if m.contains("temperature") {
         Some(Refused::Temperature)
     } else {
@@ -161,6 +276,41 @@ pub fn without_refused(body: &mut Value, refused: Refused) -> bool {
             None => false,
         },
         Refused::Temperature => map.remove("temperature").is_some(),
+        Refused::ReasoningEffort => map.remove("reasoning_effort").is_some(),
+        Refused::ReasoningContent => {
+            if map.get("thinking").is_some_and(|t| t["type"] == "disabled") {
+                return false;
+            }
+            map.insert("thinking".into(), json!({ "type": "disabled" }));
+            true
+        }
+        Refused::ThoughtSignature => {
+            let mut changed = false;
+            let messages = map.get_mut("messages").and_then(Value::as_array_mut);
+            for m in messages.into_iter().flatten() {
+                // The first call of a reply carries the signature for all of them.
+                let first = m
+                    .get_mut("tool_calls")
+                    .and_then(Value::as_array_mut)
+                    .and_then(|calls| calls.first_mut());
+                if let Some(call) = first.filter(|c| c.get("extra_content").is_none()) {
+                    call["extra_content"] =
+                        json!({ "google": { "thought_signature": UNSIGNED_CALL } });
+                    changed = true;
+                }
+            }
+            changed
+        }
+    }
+}
+
+/// Whether a refusal is one this API is known to make: the ones that change what is sent, not
+/// only leave something out, are tried only where they are documented.
+fn applies(refused: Refused, dialect: Dialect) -> bool {
+    match refused {
+        Refused::ReasoningContent => dialect == Dialect::DeepSeek,
+        Refused::ThoughtSignature => dialect == Dialect::Gemini,
+        _ => true,
     }
 }
 
@@ -226,6 +376,8 @@ struct PartialCall {
     id: String,
     name: String,
     arguments: String,
+    /// What came beside the call (`extra_content`: Gemini's thought signature).
+    extra: Option<Value>,
     progress: super::ToolStreamProgress,
 }
 
@@ -243,9 +395,20 @@ pub struct SseParser {
     /// OpenRouter's `usage.cost` (dollars).
     cost: Option<f64>,
     finished: bool,
+    /// The reply's `reasoning_content`, kept only for an API that wants it back.
+    keep_reasoning: bool,
+    reasoning: String,
 }
 
 impl SseParser {
+    /// A parser for replies of the API at `base`.
+    pub fn for_base(base: &str) -> Self {
+        Self {
+            keep_reasoning: dialect(base) == Dialect::DeepSeek,
+            ..Self::default()
+        }
+    }
+
     pub fn line(&mut self, line: &str) -> Result<Vec<ChatEvent>> {
         let mut out = Vec::new();
         let Some(data) = line.strip_prefix("data:") else {
@@ -287,6 +450,9 @@ impl SseParser {
             if let Some(d) = delta {
                 for key in ["reasoning_content", "reasoning"] {
                     if let Some(t) = d.get(key).and_then(Value::as_str).filter(|t| !t.is_empty()) {
+                        if self.keep_reasoning && key == "reasoning_content" {
+                            self.reasoning.push_str(t);
+                        }
                         out.push(ChatEvent::Thinking {
                             text: t.to_string(),
                         });
@@ -363,6 +529,9 @@ impl SseParser {
                     if let Some(id) = id {
                         entry.id = id.to_string();
                     }
+                    if let Some(extra) = call.get("extra_content").filter(|e| e.is_object()) {
+                        entry.extra = Some(extra.clone());
+                    }
                     if let Some(f) = call.get("function") {
                         if let Some(name) = f.get("name").and_then(Value::as_str) {
                             entry.name.push_str(name);
@@ -395,23 +564,35 @@ impl SseParser {
         }
         self.finished = true;
         self.slots.clear();
-        let mut out: Vec<ChatEvent> = std::mem::take(&mut self.calls)
-            .into_iter()
-            .enumerate()
-            .map(|(i, c)| ChatEvent::ToolCall {
-                id: if c.id.is_empty() {
-                    format!("call_{i}")
-                } else {
-                    c.id
-                },
+        let mut out: Vec<ChatEvent> = Vec::new();
+        // What must come back with this reply, kept with it like a thinking block.
+        let reasoning = std::mem::take(&mut self.reasoning);
+        if !reasoning.is_empty() {
+            out.push(ChatEvent::Reasoning {
+                block: json!({ "type": REASONING_BLOCK, "text": reasoning }),
+            });
+        }
+        for (i, c) in std::mem::take(&mut self.calls).into_iter().enumerate() {
+            let id = if c.id.is_empty() {
+                format!("call_{i}")
+            } else {
+                c.id
+            };
+            if let Some(extra) = c.extra {
+                out.push(ChatEvent::Reasoning {
+                    block: json!({ "type": CALL_EXTRA_BLOCK, "id": id, "extra_content": extra }),
+                });
+            }
+            out.push(ChatEvent::ToolCall {
+                id,
                 name: c.name,
                 arguments: if c.arguments.trim().is_empty() {
                     json!({})
                 } else {
                     serde_json::from_str(&c.arguments).unwrap_or(Value::String(c.arguments))
                 },
-            })
-            .collect();
+            });
+        }
         out.push(ChatEvent::Done {
             stop_reason: self.stop_reason.clone().unwrap_or_else(|| "stop".into()),
             input_tokens: self.input_tokens,
@@ -473,6 +654,7 @@ pub async fn chat<F: FnMut(ChatEvent)>(
     seen: &mut super::SeenLimits,
 ) -> Result<()> {
     let mut body = request_body(req);
+    let dialect = dialect(&req.provider.base_url);
     // Asked again without a setting the server's 400 names (`refused_setting`), once for each:
     // OpenAI's reasoning models refuse `max_tokens` and `temperature`, which every title,
     // summary and commit message sends.
@@ -492,14 +674,16 @@ pub async fn chat<F: FnMut(ChatEvent)>(
         }
         let bad_request = response.status() == reqwest::StatusCode::BAD_REQUEST;
         let err = error_body(response).await;
-        match refused_setting(&err.to_string()).filter(|r| bad_request && !tried.contains(r)) {
+        match refused_setting(&err.to_string())
+            .filter(|r| bad_request && !tried.contains(r) && applies(*r, dialect))
+        {
             Some(refused) if without_refused(&mut body, refused) => tried.push(refused),
             _ => return Err(err),
         }
     };
     let mut stream = response.bytes_stream();
     let mut lines = LineBuffer::default();
-    let mut parser = SseParser::default();
+    let mut parser = SseParser::for_base(&req.provider.base_url);
     while let Some(chunk) = super::next_chunk(&mut stream).await {
         let chunk = chunk?;
         for line in lines.push(&chunk) {

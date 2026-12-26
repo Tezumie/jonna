@@ -76,7 +76,10 @@ pub fn multipart(
     };
     field(&mut body, "model", model);
     field(&mut body, "response_format", "json");
-    if let Some(lang) = language.filter(|l| !l.is_empty()) {
+    // `gpt-transcribe` takes `languages` in its place and finds the language itself without:
+    // the hint is left out there (it is only a hint).
+    let single_language = !model.starts_with("gpt-transcribe");
+    if let Some(lang) = language.filter(|l| !l.is_empty() && single_language) {
         field(&mut body, "language", lang);
     }
     // One line, no line breaks: the field's value ends at the next line.

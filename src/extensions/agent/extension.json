@@ -1028,7 +1028,7 @@
         "type": "boolean",
         "default": true,
         "title": "Image generation",
-        "description": "Give the agent the generate_image tool: when you ask for a picture, it uses an image model (the one below, else the chat's model when it makes images, else one of your providers' image models, else OpenAI's gpt-image-1). Each image is billed by the provider.",
+        "description": "Give the agent the generate_image tool: when you ask for a picture, it uses an image model (the one below, else the chat's model when it makes images, else one of your providers' image models, else OpenAI's gpt-image-2.6-flare). Each image is billed by the provider.",
         "scope": "user",
         "section": "Context and tools",
         "order": 23.96
@@ -1037,7 +1037,7 @@
         "type": "string",
         "default": "",
         "title": "Image model",
-        "description": "The model generate_image uses: provider/model, such as openrouter/google/gemini-2.5-flash-image or openai/gpt-image-1. Empty: picked as described above.",
+        "description": "The model generate_image uses: provider/model, such as openrouter/google/gemini-2.5-flash-image or openai/gpt-image-2.6-flare. Empty: picked as described above.",
         "scope": "user",
         "section": "Context and tools",
         "order": 23.97
@@ -1471,7 +1471,7 @@
         "type": "string",
         "default": "",
         "scope": "user",
-        "description": "The speech service's model. Empty: whisper-large-v3-turbo on Groq, gpt-4o-mini-transcribe on OpenAI. Required for another provider (a Whisper server, say).",
+        "description": "The speech service's model. Empty: whisper-large-v3-turbo on Groq, gpt-transcribe on OpenAI. Required for another provider (a Whisper server, say).",
         "order": 48,
         "section": "Voice",
         "title": "Speech model"

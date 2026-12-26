@@ -11,7 +11,7 @@ export interface VoiceProvider {
 /** Speech-to-text models of the services that offer one (OpenAI-compatible endpoint). */
 const KNOWN: { host: RegExp; model: string; name: string }[] = [
   { host: /(^|\.)groq\.com$/, model: "whisper-large-v3-turbo", name: "Groq" },
-  { host: /(^|\.)openai\.com$/, model: "gpt-4o-mini-transcribe", name: "OpenAI" },
+  { host: /(^|\.)openai\.com$/, model: "gpt-transcribe", name: "OpenAI" },
 ];
 
 function hostOf(url: string): string {

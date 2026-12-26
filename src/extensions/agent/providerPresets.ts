@@ -166,7 +166,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     needsKey: true,
     keyHint: "platform.deepseek.com/api_keys",
     keyPlaceholder: "sk-…",
-    blurb: "DeepSeek chat and reasoner",
+    blurb: "DeepSeek Flash and V4 Pro",
   },
   {
     id: "together",

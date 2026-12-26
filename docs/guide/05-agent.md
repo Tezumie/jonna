@@ -452,7 +452,7 @@ Which model draws:
 - **The chat's own model**, when it makes images (on OpenRouter, models such as
   `google/gemini-2.5-flash-image`): its reply carries the picture.
 - **Otherwise the agent's `generate_image` tool** uses `agent.imageGeneration.model`, or a model
-  of your providers that makes images, or OpenAI's `gpt-image-1` when OpenAI is set up. With
+  of your providers that makes images, or OpenAI's `gpt-image-2.6-flare` when OpenAI is set up. With
   none, the agent tells you how to set one up (and can draw an SVG meanwhile).
 
 Images from MCP tools and from external agents show the same way. The chat keeps each image whole
@@ -813,7 +813,7 @@ and talk; a waveform shows while you speak. **Enter** or ✓ adds the words to y
 | `agent.voice.enabled` | `true` | Show the microphone at the end of the message box. |
 | `agent.voice.provider` | `""` | What turns speech into text. Empty: this computer's model if downloaded, else Groq, else OpenAI. `device`: this computer's model only. |
 | `agent.voice.localModel` | `base` | The model on this computer: `base` (60 MB) or `small` (190 MB, more accurate, slower). |
-| `agent.voice.model` | `""` | The speech model. Empty: whisper-large-v3-turbo on Groq, gpt-4o-mini-transcribe on OpenAI. |
+| `agent.voice.model` | `""` | The speech model. Empty: whisper-large-v3-turbo on Groq, gpt-transcribe on OpenAI. |
 | `agent.voice.language` | `""` | The language you speak (`en`, `de`). Empty: detected each time. |
 | `agent.voice.submitWords` | `["submit"]` | Words that send the message when you end with them. |
 | `agent.voice.command` | `""` | With the provider `command`: your program. `{file}` is the recording; its output is the text. |

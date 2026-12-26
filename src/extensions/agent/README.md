@@ -1848,7 +1848,7 @@ Claude Code's Workflow tool: a script that runs subagents deterministically, in 
   `toolWriteTarget` from `tools.ts`; `convertImage` through a canvas) and `generate_image
   { prompt, size?, path?, reference_images? }` (in `extraTools`, off with
   `agent.imageGeneration.enabled`; `imageModel` picks `agent.imageGeneration.model`, the chat's
-  model when it draws, a listed `outputImages` model, `gpt-image-1` on OpenAI; `usesImagesApi` →
+  model when it draws, a listed `outputImages` model, `gpt-image-2.6-flare` on OpenAI; `usesImagesApi` →
   `aiIpc.generateImage`, else `aiIpc.chat` with `modalities`).
 - **Models that draw:** `ModelInfo.outputImages` (OpenRouter's `output_modalities`);
   `sessionUsage.requestOptions` adds `modalities: ["image", "text"]`; Rust `openai.rs`

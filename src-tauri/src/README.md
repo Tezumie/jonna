@@ -233,7 +233,14 @@ history is asked again with those blocks dropped, `Replay`; D452: to its own API
 references that load them, `trim_at` asks it to clear old tool results, and a refusal of either
 falls back to the plain request, `request_body`): `anthropic.rs` keeps the reply's text, search
 and result blocks as `reasoning` events so they go back in order, and reports each search as
-`webSearched`. `ipc/agent.rs` also lists and reads files
+`webSearched`. What an API needs beyond the plain request is told by its host (`openai.rs`
+`dialect`, tests in `provider_tests.rs`): DeepSeek's `reasoning_content` and a Gemini tool call's
+thought signature (`extra_content`) are kept as `reasoning` events and go back with the reply
+they came with, and a refusal for one that is missing is asked again (thinking off; the
+documented placeholder signature). `think: false` is said the way each API takes it (DeepSeek
+`thinking: disabled`, Claude `disabled` on the models that accept it, `thinking_off`); where
+thinking cannot be turned off, a short reply (a title, a suggestion) is asked at low effort with
+room for the thinking (`SHORT_REPLY_FLOOR`). `ipc/agent.rs` also lists and reads files
 the user picked (`attach_pick`) or dropped from the OS for agent attachments (D131).
 API keys live in `<appData>/secrets.json` (`secrets.rs`) and never reach the webview; so do MCP
 password inputs (`mcp.input.<server>::<input>`), filled into that server's process or requests

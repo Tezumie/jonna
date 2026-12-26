@@ -180,7 +180,11 @@ pub fn convert(
                 let mut blocks: Vec<Value> = m
                     .thinking_blocks
                     .iter()
-                    .filter(|b| hosted || !server_block(b["type"].as_str().unwrap_or("")))
+                    .filter(|b| {
+                        let kind = b["type"].as_str().unwrap_or("");
+                        // What another API's reply left to send back to it means nothing here.
+                        !super::openai::foreign_block(kind) && (hosted || !server_block(kind))
+                    })
                     .map(|b| {
                         let mut b = b.clone();
                         // A citation points into a search result that isn't sent.
@@ -287,6 +291,66 @@ fn tool_json(t: &super::ToolSpec) -> Value {
     json!({ "name": t.name, "description": t.description, "input_schema": t.parameters })
 }
 
+/// What `think: false` can do on a model (the API's "Thinking types by model" table).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum ThinkingOff {
+    /// It thinks only when asked: nothing to send.
+    ByDefault,
+    /// It takes `thinking: { "type": "disabled" }`.
+    Disabled,
+    /// As `Disabled`, but with tools it may then write a call into its text: off only without.
+    DisabledWithoutTools,
+    /// It thinks whatever is sent (`disabled` is a 400): only effort lowers it.
+    Never,
+}
+
+/// The minor version after a family name ("-5" in "claude-opus-5-5", none in "claude-opus-5" or
+/// "claude-opus-5-20260301": a date is not a version).
+fn minor_version(rest: &str) -> Option<u32> {
+    let digits: String = rest
+        .strip_prefix('-')?
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    (1..=2)
+        .contains(&digits.len())
+        .then(|| digits.parse().ok())
+        .flatten()
+}
+
+pub fn thinking_off(model: &str) -> ThinkingOff {
+    let id = model.to_ascii_lowercase();
+    let after = |family: &str| id.find(family).map(|at| &id[at + family.len()..]);
+    if id.contains("claude-3") {
+        return ThinkingOff::ByDefault;
+    }
+    for family in ["opus-4", "sonnet-4", "haiku-4"] {
+        if id.contains(family) {
+            return ThinkingOff::ByDefault;
+        }
+    }
+    if let Some(rest) = after("opus-5") {
+        return match minor_version(rest) {
+            None => ThinkingOff::DisabledWithoutTools,
+            Some(_) => ThinkingOff::Never,
+        };
+    }
+    if let Some(rest) = after("sonnet-5") {
+        return match minor_version(rest) {
+            None => ThinkingOff::Disabled,
+            Some(_) => ThinkingOff::Never,
+        };
+    }
+    if let Some(rest) = after("haiku-5") {
+        return match minor_version(rest) {
+            Some(5) => ThinkingOff::Disabled,
+            _ => ThinkingOff::Never,
+        };
+    }
+    // Fable, Mythos, and whatever comes next: the newer models all think.
+    ThinkingOff::Never
+}
+
 /// The request. Without `extras` it is as the plain Messages API takes it: deferred tools are
 /// sent once loaded.
 /// With `extras` (D452): every deferred tool is declared from the first request, marked
@@ -303,9 +367,31 @@ pub fn request_body(req: &ChatRequest, extras: bool) -> Value {
         declared.as_ref(),
     );
     let ttl = req.cache_ttl.as_deref();
+    // `think: false` (a title, a suggestion, a summary; or thinking set to off): turned off
+    // where the model takes that, and not at the efforts where it refuses it. Where it thinks
+    // regardless, a short reply gets room for the thinking, which counts toward `max_tokens` (a
+    // title's 24 tokens were spent before a word of it was written), and is asked at low effort.
+    let quiet = req.think == Some(false);
+    let effort = req.effort.as_deref().filter(|e| !e.is_empty());
+    let off = thinking_off(&req.model);
+    let disable = quiet
+        && !matches!(effort, Some("xhigh" | "max"))
+        && match off {
+            ThinkingOff::Disabled => true,
+            ThinkingOff::DisabledWithoutTools => req.tools.is_empty(),
+            ThinkingOff::ByDefault | ThinkingOff::Never => false,
+        };
+    let thinks_anyway = quiet && !disable && off != ThinkingOff::ByDefault;
+    let floor = super::openai::SHORT_REPLY_FLOOR;
+    let short = thinks_anyway && req.max_tokens.is_some_and(|n| n < floor);
+    let max_tokens = match req.max_tokens {
+        Some(n) if short => n.max(floor),
+        Some(n) => n,
+        None => DEFAULT_MAX_TOKENS,
+    };
     let mut body = json!({
         "model": req.model,
-        "max_tokens": req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS),
+        "max_tokens": max_tokens,
         "messages": messages,
         "stream": true,
     });
@@ -372,9 +458,13 @@ pub fn request_body(req: &ChatRequest, extras: bool) -> Value {
     }
     if req.think == Some(true) {
         body["thinking"] = json!({ "type": "adaptive", "display": "summarized" });
+    } else if disable {
+        body["thinking"] = json!({ "type": "disabled" });
     }
-    if let Some(effort) = req.effort.as_deref().filter(|e| !e.is_empty()) {
+    if let Some(effort) = effort {
         body["output_config"] = json!({ "effort": effort });
+    } else if short && req.tools.is_empty() {
+        body["output_config"] = json!({ "effort": "low" });
     }
     if let Some(at) = req.trim_at.filter(|_| extras) {
         let mut edit = json!({
@@ -476,7 +566,7 @@ pub fn body_for(req: &ChatRequest, replay: Replay, extras: bool) -> Value {
         // Only beside the thinking setting the request already sends: adding one would turn
         // thinking on for a model that was asked without it.
         Replay::DropStale => {
-            if body["thinking"].is_object() {
+            if body["thinking"]["type"] == "adaptive" {
                 body["thinking"]["block_binding"] =
                     json!({ "prefix_mismatch_behavior": "drop_block" });
             }

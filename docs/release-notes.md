@@ -30,6 +30,13 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   an agent that isn't installed is named as such.
 - The agent asks before saving a picture or attachment into protected folders, as it does
   for other writes.
+- Fixed: **DeepSeek** stopped answering after its first tool call, and **Gemini 3 and 4**
+  could refuse a tool call's follow-up. Both now get back what their APIs ask for.
+- Fixed: chat titles and suggested prompts could come back empty on models that always
+  think.
+- Image generation and voice input use OpenAI's current models (the old defaults were
+  retired). Costs show for current Claude, OpenAI, Gemini, DeepSeek and Grok models, so a
+  per-chat budget is enforced on them again.
 - A finished task list from an external agent no longer stays under your next message.
 - Fixed: a chat's tab could show the logo of the agent picked last in another chat.
 - The suggested next prompt is taken with the right arrow, and the hint no longer names a key.
