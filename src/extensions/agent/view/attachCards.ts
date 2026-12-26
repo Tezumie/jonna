@@ -4,7 +4,7 @@ import { badgeOf, fileSizeLabel, mediaKind, previewOf } from "../../../core/agen
 import { h } from "../../../core/dom/index";
 import { type IconName, icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
-import { imageSrc, openViewer, type ViewerItem } from "./shots";
+import { imageSrc, openViewer, type ViewerItem, viewerSource } from "./shots";
 
 export interface CardData {
   kind: "image" | "text" | "file" | "mention";
@@ -206,12 +206,14 @@ export function openableCards(
   return list.map((a, i) => {
     const item = items[i];
     const at = item ? shown.indexOf(item) : -1;
-    return attachmentCard(
+    const card = attachmentCard(
       a,
       onRemove ? () => onRemove(i) : undefined,
       at >= 0 ? () => open(shown, at) : a.run,
       onSave ? () => onSave(i) : undefined,
       onDownload ? () => onDownload(i) : undefined,
     );
+    // In a chat's log the viewer pages on to the chat's other pictures (D579).
+    return item ? viewerSource(card, [item]) : card;
   });
 }

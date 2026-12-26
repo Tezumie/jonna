@@ -28,14 +28,14 @@
       "save": "before",
       "expect": { "checkpoints": { "$length": 1 } }
     },
-    // Undo is on the closed card too.
+    // Undo is on the card's head, with the list open or closed.
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-changes-card .agent-changes-undo", "html": 200 },
       "expect": [{ "html": { "$contains": "Undo" } }],
       "timeoutMs": 5000
     },
-    { "run": "dev.click", "input": { "selector": ".agent-changes-toggle" } },
+    { "run": "dev.click", "input": { "selector": ".agent-changes-more" } },
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-changes-row", "limit": 10 },

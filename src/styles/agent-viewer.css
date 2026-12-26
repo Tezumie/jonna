@@ -64,7 +64,7 @@
     z-index: var(--z-modal);
     display: flex;
     flex-direction: column;
-    background: var(--media-scrim);
+    background: var(--media-scrim-deep);
     backdrop-filter: blur(2px);
     outline: none;
     animation: agent-viewer-in var(--motion-slow) var(--ease-enter);

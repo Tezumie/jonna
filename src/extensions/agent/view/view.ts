@@ -1052,6 +1052,7 @@ export class AgentView implements DockView, FindableView {
         this.timing.delete(id);
         this.cardCache.delete(id);
         this.changesOpen.delete(id);
+        this.changesAll.delete(id);
       }
     for (const id of [...this.cache.keys()]) if (!seen.has(id)) this.cache.delete(id);
     // Waiting for a folder (D121): the request itself, not the empty-state help, sits above the
@@ -1327,6 +1328,8 @@ export class AgentView implements DockView, FindableView {
 
   /** Changes cards open / closed as the user left them (D154). */
   private readonly changesOpen = new Map<string, boolean>();
+  /** Changes cards whose whole list is shown (D579). */
+  private readonly changesAll = new Set<string>();
 
   /** A work group's file changes as one card (D154). */
   private changeCards(id: string, paths: readonly string[], turn?: number): HTMLElement {
@@ -1338,6 +1341,7 @@ export class AgentView implements DockView, FindableView {
       run: (command: string, input?: unknown) => this.itemHost.run(command, input),
       idle: () => this.session.status.peek() === "idle",
       opened: this.changesOpen,
+      shownAll: this.changesAll,
       rerender: () => this.schedule(),
     };
     const sig = changesSignature(id, paths, host);

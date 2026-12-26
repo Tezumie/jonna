@@ -11,8 +11,8 @@ import { fileIcon, icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
 import type { AgentSession } from "../session";
 
-/** Files waiting for review up to which the card starts open. */
-const OPEN_UP_TO = 3;
+/** Files the open card lists before "Show more" (D579); the card starts open. */
+const SHOWN_FIRST = 4;
 
 export interface ChangesHost {
   session: AgentSession;
@@ -22,6 +22,8 @@ export interface ChangesHost {
   run(command: string, input?: unknown): void;
   /** Open / closed as the user left it (by card id); absent: the default. */
   opened: Map<string, boolean>;
+  /** Cards whose whole list the user asked for ("Show more"), by card id. */
+  shownAll: Set<string>;
   /** The turn the card is for: a newer turn's proposal of the same file isn't its to accept. */
   turn?: number | undefined;
   /** The agent isn't working (Undo would race its next write). */
@@ -110,7 +112,7 @@ function rows(paths: readonly string[], host: ChangesHost): Row[] {
 /** What the card depends on (re-rendered only when it changes). */
 export function changesSignature(id: string, paths: readonly string[], host: ChangesHost): string {
   const open = host.opened.get(id);
-  return `${open ?? ""}|${host.idle()}|${canUndo(host)}|${rows(paths, host)
+  return `${open ?? ""}|${host.shownAll.has(id)}|${host.idle()}|${canUndo(host)}|${rows(paths, host)
     .map(
       (r) =>
         `${r.path}:${r.pending ? "p" : r.rejected ? "r" : r.later ? "l" : r.undone ? "u" : "a"}:${r.added}/${r.removed}:${r.created}${r.deleted}`,
@@ -159,7 +161,9 @@ export function renderChanges(
   const pending = list.filter((r) => r.pending);
   const added = list.reduce((n, r) => n + r.added, 0);
   const removed = list.reduce((n, r) => n + r.removed, 0);
-  const open = host.opened.get(id) ?? (pending.length > 0 && list.length <= OPEN_UP_TO);
+  // Open unless the user closed it, with the first few files and the rest behind "Show more".
+  const open = host.opened.get(id) ?? true;
+  const hidden = host.shownAll.has(id) ? 0 : Math.max(0, list.length - SHOWN_FIRST);
   const session = host.session.id;
   // Rejected files are listed (the card doesn't just shrink) but don't count as changed. New
   // files read as created, not changed (D160).
@@ -239,9 +243,23 @@ export function renderChanges(
     { class: { "agent-changes-card": true, "is-open": open, "has-pending": pending.length > 0 } },
     head,
     open
-      ? h("div", { class: "agent-changes-list" }, ...list.map((r) => fileRow(r, host, largest)))
+      ? h(
+          "div",
+          { class: "agent-changes-list" },
+          ...list.slice(0, list.length - hidden).map((r) => fileRow(r, host, largest)),
+          hidden ? showMore(id, hidden, host) : null,
+        )
       : null,
   );
+}
+
+function showMore(id: string, hidden: number, host: ChangesHost): HTMLElement {
+  const more = h("button", { class: "agent-changes-more", type: "button" }, `Show ${hidden} more`);
+  on(more, "click", () => {
+    host.shownAll.add(id);
+    host.rerender();
+  });
+  return more;
 }
 
 function letter(text: string, cls: string, meaning: string): HTMLElement {

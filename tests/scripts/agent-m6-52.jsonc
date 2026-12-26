@@ -33,12 +33,19 @@
       "expect": [{ "html": { "$contains": "Created 6 files" } }],
       "timeoutMs": 3000
     },
+    // The card starts open with its first four files; Show more lists the rest (D579).
     {
       "run": "dev.inspectDom",
-      "input": { "selector": ".agent-changes-row" },
-      "expect": { "$length": 0 }
+      "input": { "selector": ".agent-changes-row", "limit": 10 },
+      "expect": { "$length": 4 },
+      "timeoutMs": 3000
     },
-    { "run": "dev.click", "input": { "selector": ".agent-changes-toggle" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-changes-more", "html": 200 },
+      "expect": [{ "html": { "$contains": "Show 2 more" } }]
+    },
+    { "run": "dev.click", "input": { "selector": ".agent-changes-more" } },
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-changes-row", "limit": 10 },

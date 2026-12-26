@@ -70,6 +70,26 @@
       "expect": [{ "html": { "$contains": "main.js" } }]
     },
     { "run": "workbench.screenshot", "input": { "inline": true }, "print": true },
+    { "run": "dev.click", "input": { "selector": ".agent-viewer-close" } },
+
+    // D579: a second message's picture; the viewer pages through the whole chat's (3 + 1).
+    {
+      "run": "agent.attachFiles",
+      "input": { "paths": ["assets/dot.png"] },
+      "expect": { "files": 1 }
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "and this one?", "wait": true },
+      "timeoutMs": 30000
+    },
+    { "run": "dev.click", "input": { "selector": ".agent-sent-cards .agent-card.is-image" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-viewer-count", "html": 300 },
+      "expect": [{ "html": { "$contains": "of 4" } }],
+      "timeoutMs": 3000
+    },
     { "run": "dev.click", "input": { "selector": ".agent-viewer-close" } }
   ]
 }

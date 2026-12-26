@@ -32,41 +32,80 @@ export function shotStrip(shots: readonly Shot[]): HTMLElement | null {
   if (!shots.length) return null;
   const shown = shots.slice(-STRIP);
   const first = shots.length - shown.length;
-  return h(
-    "div",
-    { class: "agent-shots" },
-    first > 0
-      ? (() => {
-          const more = h(
-            "button",
-            {
-              class: "agent-shots-more",
-              type: "button",
-              "aria-label": `${first} earlier screenshots`,
-            },
-            `+${first}`,
-          );
-          on(more, "click", () => openShots(shots, 0));
-          return more;
-        })()
-      : null,
-    ...shown.map((shot, i) => {
-      const b = h(
-        "button",
-        {
-          class: "agent-shots-thumb",
-          type: "button",
-          "aria-label": "Show the screenshot",
-          // For the hover preview (view.ts).
-          "data-caption": shot.caption,
-          "data-position": `${first + i + 1} of ${shots.length}`,
-        },
-        h("img", { src: imageSrc(shot.image), alt: "", draggable: "false" }),
-      );
-      on(b, "click", () => openShots(shots, first + i));
-      return b;
-    }),
+  const items = shots.map(shotItem);
+  const openShots = (_: readonly Shot[], index: number) => openViewer(items, index);
+  return viewerSource(
+    h(
+      "div",
+      { class: "agent-shots" },
+      first > 0
+        ? (() => {
+            const more = h(
+              "button",
+              {
+                class: "agent-shots-more",
+                type: "button",
+                "aria-label": `${first} earlier screenshots`,
+              },
+              `+${first}`,
+            );
+            on(more, "click", () => openShots(shots, 0));
+            return more;
+          })()
+        : null,
+      ...shown.map((shot, i) => {
+        const b = h(
+          "button",
+          {
+            class: "agent-shots-thumb",
+            type: "button",
+            "aria-label": "Show the screenshot",
+            // For the hover preview (view.ts).
+            "data-caption": shot.caption,
+            "data-position": `${first + i + 1} of ${shots.length}`,
+          },
+          h("img", { src: imageSrc(shot.image), alt: "", draggable: "false" }),
+        );
+        on(b, "click", () => openShots(shots, first + i));
+        return b;
+      }),
+    ),
+    items,
   );
+}
+
+function shotItem(s: Shot): ViewerItem {
+  return {
+    kind: "image",
+    image: s.image,
+    caption: s.caption,
+    ...(s.name && { name: s.name }),
+    ...(s.full && { full: s.full }),
+  };
+}
+
+/**
+ * What in a chat opens in the viewer, by the element showing it (D579): the viewer pages
+ * through all of a chat's pictures and texts in the order they appear, not only the group the
+ * clicked one is in.
+ */
+const sources = new WeakMap<Element, readonly ViewerItem[]>();
+const SOURCE = "data-viewer-items";
+
+/** Marks `el` as showing `items` in its chat's log. */
+export function viewerSource<T extends HTMLElement>(el: T, items: readonly ViewerItem[]): T {
+  sources.set(el, items);
+  el.setAttribute(SOURCE, "");
+  return el;
+}
+
+/** Everything the chat's log shows around `item`, when it was opened from there. */
+function logItems(item: ViewerItem | undefined): { items: ViewerItem[]; index: number } | null {
+  const log = lastPointer?.closest(`[${SOURCE}]`)?.closest(".agent-log");
+  if (!log || !item) return null;
+  const items = [...log.querySelectorAll(`[${SOURCE}]`)].flatMap((el) => sources.get(el) ?? []);
+  const index = items.indexOf(item);
+  return index < 0 ? null : { items, index };
 }
 
 let current: DisposableStore | null = null;
@@ -158,23 +197,16 @@ function itemData(item: ViewerItem | undefined): AttachmentData | null {
 /** Shows `shots[index]` full size over the window; arrows page through them. */
 export function openShots(shots: readonly Shot[], index: number): void {
   trackPointer();
-  openViewer(
-    shots.map((s) => ({
-      kind: "image" as const,
-      image: s.image,
-      caption: s.caption,
-      ...(s.name && { name: s.name }),
-      ...(s.full && { full: s.full }),
-    })),
-    index,
-  );
+  openViewer(shots.map(shotItem), index);
 }
 
 /** Shows `items[index]` over the window; ← / → page through them in order. */
 export function openViewer(items: readonly ViewerItem[], index: number): void {
-  const shots = items;
-  if (!shots.length) return;
+  if (!items.length) return;
   trackPointer();
+  const wide = logItems(items[index]);
+  const shots = wide?.items ?? items;
+  if (wide) index = wide.index;
   // The chat it was opened from (a card or thumbnail in it was clicked).
   const chat = lastPointer?.closest(".agent-view") ?? null;
   current?.dispose();

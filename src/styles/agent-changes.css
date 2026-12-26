@@ -90,6 +90,25 @@
   .agent-changes-row:focus-within {
     background: var(--bg-hover);
   }
+  /* The rest of a long list (D579): a quiet row in the list's own rhythm. */
+  .agent-changes-more {
+    flex: none;
+    align-self: flex-start;
+    min-height: 28px;
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--fg-muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  .agent-changes-more:hover,
+  .agent-changes-more:focus-visible {
+    background: var(--bg-hover);
+    color: var(--fg-default);
+  }
   /* How much the file changed, as a bar; under the pointer (or the keyboard) the counts. */
   .agent-changes-bar {
     flex: none;

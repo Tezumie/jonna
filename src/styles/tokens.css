@@ -144,8 +144,10 @@
     --bg-scrim: rgb(0 0 0 / 0.5);
     /* Text over photos and thumbnails (attachment cards): the same in both themes. */
     --media-scrim: rgb(0 0 0 / 0.62);
+    /* Behind the viewer's picture (D579): darker, so the picture stands clear of the page. */
+    --media-scrim-deep: rgb(0 0 0 / 0.8);
     /* Behind the image viewer beside the chat (D201): the editor shows through, dimmed. */
-    --media-scrim-soft: rgb(0 0 0 / 0.55);
+    --media-scrim-soft: rgb(0 0 0 / 0.72);
     /* How far past its end a settings page scrolls (its last setting reaches about the middle). */
     --scroll-past-page: 45vh;
     --media-chip: rgb(0 0 0 / 0.55);

@@ -16,6 +16,7 @@ import {
   openViewer,
   type Shot,
   type ViewerItem,
+  viewerSource,
 } from "./shots";
 
 /** An image being made: the size it was asked for ("1536x1024"), when given. */
@@ -107,7 +108,7 @@ export function chatImageGallery(
     });
     return b;
   };
-  return h(
+  const gallery = h(
     "div",
     { class: "agent-images" },
     ...shown.map(({ img, src }, i) => {
@@ -141,6 +142,7 @@ export function chatImageGallery(
     }),
     ...pending.map(pendingCard),
   );
+  return viewerSource(gallery, items);
 }
 
 /**
