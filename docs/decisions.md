@@ -164,6 +164,7 @@ unless noted.
 | · The picture viewer's name stays on one line; a capture waits after a size change | D569 |
 | · CI keeps compiled Rust dependencies between runs; releases build from nothing | D570 |
 | · The Claude Code adapter starts with its to-do tools on, so its plan shows | D571 |
+| · Codex's plan tool on too; a finished plan leaves with the next message; the right arrow takes a suggestion | D572 |
 
 ## Seeded from PLAN §19
 
@@ -20199,3 +20200,39 @@ nothing. If plans stop showing again, run the adapter alone first and look for a
 
 **Checked.** Unit tests for `launchEnv`; the adapter by itself with and without the variable.
 In the IDE: by the owner in the dev build.
+
+## D572 — Codex's plan tool on too; a finished plan leaves with the next message; the right arrow takes a suggestion
+
+Four things the owner saw while trying D571 in the dev build.
+
+**Codex wrote its checklist into the message, again at each change.** As with Claude Code
+(D571), the cause is the agent's: adapter 2.18.0 with Codex 0.180.0 gives the model no
+`update_plan` tool (asked for it, the model listed its tools and that one was not among
+them), so it keeps the list as text. Codex's config key `tools.update_plan.enabled` turns the
+tool on, and the adapter takes config as JSON in `CODEX_CONFIG`. With it the same request
+sent three `plan_update`s (`type: items`, id `codex-structured-plan`); without, none.
+`launchEnv` now adds it for a command line that names `codex-acp`. A `CODEX_CONFIG` of the
+user's own in `agent.externalAgents` replaces it whole (the two are not merged).
+
+**A finished plan stayed under the next message.** The IDE's own agent drops a plan whose
+steps are all done when the next message is sent (D160); the external path returned before
+that line. It now does the same just before `sendExternal`. A plan with a step still open
+stays, as before.
+
+**The suggested prompt's hint said "(Tab)".** The right arrow takes it now, in an empty box,
+and the hint is the suggestion alone (the owner's call: what other chat boxes do). Tab no
+longer takes it, so Tab in an empty box moves focus as it does everywhere else.
+
+**A chat's tab showed another agent's logo.** With the main agent's face set to its model's
+logo, the tab drew the default model's logo, which is whatever was picked last in any chat:
+a Claude Code chat's tab turned into Codex's after a Codex chat was opened. `chatFaceElement`
+now gives the face the chat's own model (`chatModelKey`), as the message box and the header
+already did.
+
+**Worries.** Both switches (D571's and this one) were found in the agents' programs, not in
+their documentation. `CODEX_CONFIG` set in the system's environment is replaced by ours for
+the agent's process.
+
+**Checked.** Unit tests for `launchEnv`; the Codex adapter by itself with and without the
+config; tsc and biome. `agent-suggest-next-d563` is updated for the key but was not rerun
+(the test app was not rebuilt); in the IDE: by the owner in the dev build.

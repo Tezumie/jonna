@@ -24,8 +24,18 @@ test("an agent's own environment wins, and other agents get nothing added", () =
     }),
     { CLAUDE_CODE_ENABLE_TODO_TOOLS: "0", OTHER: "x" },
   );
-  assert.deepEqual(launchEnv({ name: "Codex", command: "npx", args: ["-y", "codex-acp"] }), {});
+  assert.deepEqual(launchEnv({ name: "Other", command: "npx", args: ["-y", "other-acp"] }), {});
   assert.deepEqual(launchEnv({ name: "Gemini CLI", command: "gemini", env: { A: "b" } }), {
     A: "b",
   });
+});
+
+test("the Codex adapter starts with its plan tool on (D572)", () => {
+  const preset = ACP_PRESETS.find((p) => p.name === "Codex");
+  assert.ok(preset);
+  assert.deepEqual(JSON.parse(launchEnv(preset).CODEX_CONFIG ?? ""), {
+    tools: { update_plan: { enabled: true } },
+  });
+  // A config of the user's own replaces it whole.
+  assert.equal(launchEnv({ ...preset, env: { CODEX_CONFIG: "{}" } }).CODEX_CONFIG, "{}");
 });

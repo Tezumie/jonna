@@ -2,7 +2,7 @@
 // sends by itself (D562), the IDE asks its own model for. After a turn that ended with an answer,
 // one short request to the model that answered (the last few messages in, a line out, as naming
 // a chat is: chatTitle.ts) predicts what the user types next; it becomes `session.suggestion`,
-// the message box's hint that Tab takes. Only with agent.promptSuggestions.enabled.
+// the message box's hint that the right arrow takes. Only with agent.promptSuggestions.enabled.
 //
 // Nothing waits on it and nothing shows while it runs: the chat stays idle, no item is added, a
 // failure is silent. An answer is kept only if the chat is still exactly as it was asked about;

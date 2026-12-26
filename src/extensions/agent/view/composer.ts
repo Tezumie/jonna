@@ -472,10 +472,10 @@ export class Composer implements Disposable {
         // A group chat (D231): each agent answers in its own mode, so there's no mode to pick.
         const group = session.members.value.length > 0;
         chatMode.hidden = group;
-        // The prompt the agent expects next, as the hint (D562): Tab takes it into the box.
+        // The prompt the agent expects next, as the hint (D562): the right arrow takes it into the box (D572).
         const suggested = session.status.value === "idle" ? session.suggestion.value : null;
         this.input.placeholder = suggested
-          ? `${suggested}  (Tab)`
+          ? suggested
           : group
             ? GROUP_PLACEHOLDER
             : agent && work.mode === "agent"
@@ -622,7 +622,7 @@ export class Composer implements Disposable {
             this.keepUnsent();
           }
         } else if (
-          e.key === "Tab" &&
+          e.key === "ArrowRight" &&
           !e.shiftKey &&
           !e.ctrlKey &&
           !e.altKey &&
@@ -631,7 +631,8 @@ export class Composer implements Disposable {
           session.status.peek() === "idle" &&
           session.suggestion.peek()
         ) {
-          // The suggested next prompt (D562): into the box, to send or change.
+          // The suggested next prompt (D562): into the box, to send or change. The right arrow,
+          // as in other chat boxes, and no key named in the hint (D572; it was Tab).
           e.preventDefault();
           this.input.value = session.suggestion.peek() ?? "";
           session.suggestion.value = null;

@@ -6,7 +6,11 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 ## Next
 
 - Fixed: Claude Code's task list never showed under its message. Its sessions had no to-do
-  tool; the IDE now starts it with that tool on.
+  tool; the IDE now starts it with that tool on. The same for Codex, which wrote its
+  checklist into the message again at every change.
+- A finished task list from an external agent no longer stays under your next message.
+- Fixed: a chat's tab could show the logo of the agent picked last in another chat.
+- The suggested next prompt is taken with the right arrow, and the hint no longer names a key.
 
 ## 0.1.42
 

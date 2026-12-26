@@ -74,13 +74,29 @@ export const ACP_PRESETS: ExternalAgentConfig[] = [
 const CLAUDE_ADAPTER_ENV: Record<string, string> = { CLAUDE_CODE_ENABLE_TODO_TOOLS: "1" };
 
 /**
- * The environment an agent's process starts with: its own, plus what its kind needs. The
- * agent's own values win, so a user can turn a default off in `agent.externalAgents`.
+ * The same for the Codex adapter (D572): Codex has no plan tool (`update_plan`) unless its
+ * config turns it on, and wrote its checklist into the message instead, again at each change.
+ * The adapter takes config as JSON in `CODEX_CONFIG`. Checked against adapter 2.18.0 with
+ * Codex 0.180.0: three plan updates with it, none without.
+ */
+const CODEX_ADAPTER_ENV: Record<string, string> = {
+  CODEX_CONFIG: JSON.stringify({ tools: { update_plan: { enabled: true } } }),
+};
+
+const ADAPTER_ENV: readonly (readonly [RegExp, Record<string, string>])[] = [
+  [/claude-(agent|code)-acp/, CLAUDE_ADAPTER_ENV],
+  [/codex-acp/, CODEX_ADAPTER_ENV],
+];
+
+/**
+ * The environment an agent's process starts with: its own, plus what its kind needs. An
+ * adapter is known by its name in the command line. The agent's own values win, so a user can
+ * turn a default off, or give a whole `CODEX_CONFIG` of their own, in `agent.externalAgents`.
  */
 export function launchEnv(config: ExternalAgentConfig): Record<string, string> {
   const words = [config.command, ...(config.args ?? [])];
-  const claudeAdapter = words.some((w) => /claude-(agent|code)-acp/.test(w));
-  return { ...(claudeAdapter ? CLAUDE_ADAPTER_ENV : {}), ...config.env };
+  const added = ADAPTER_ENV.find(([name]) => words.some((w) => name.test(w)))?.[1] ?? {};
+  return { ...added, ...config.env };
 }
 
 export function externalAgents(services: WorkbenchServices): ExternalAgentConfig[] {

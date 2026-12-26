@@ -1,6 +1,6 @@
 // The prompt the user is likely to send next, for the IDE's own agent (D563; external agents
 // send theirs, D562). After a turn one short request shows the model the last few messages and
-// asks for the user's next one; the answer becomes the message box's hint (Tab takes it). Here:
+// asks for the user's next one; the answer becomes the message box's hint (the right arrow takes it). Here:
 // what is asked (`suggestionRequest`) and what is kept of the answer (`cleanSuggestion`).
 // DOM-free and tested; the request itself is extensions/agent/promptSuggestion.ts.
 

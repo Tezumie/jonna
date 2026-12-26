@@ -1029,7 +1029,7 @@ The agent's settings are under Settings → **Agent**. The ones that matter most
 | `agent.allowedCommands` | `[]` | Command prefixes the agent may run without asking. |
 | `agent.deniedCommands` | `[]` | Commands that still ask under `auto`. |
 | `agent.whileWorking` | `queue` | What a message sent while the agent works does (`queue`, `interrupt`). |
-| `agent.promptSuggestions.enabled` | `false` | After each turn, show what you might ask next as the message box's hint (Tab takes it). One more short model request a turn. |
+| `agent.promptSuggestions.enabled` | `false` | After each turn, show what you might ask next as the message box's hint (the right arrow takes it). One more short model request a turn. |
 | `agent.maxSteps` | `150` | Most model calls per message before the agent pauses (with Continue). |
 | `agent.verify` | `auto` | Check the agent's work with the project's tests before it's done. |
 | `agent.formatOnFinish` | `false` | Run the formatter on the files the agent changed. |

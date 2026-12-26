@@ -5609,3 +5609,16 @@ Use Claude Code as the chat's agent, with a folder open.
    steps tick off while it works; the agent does not say it has no to-do tool.
 2. With a subagent in the request, the subagent's own checklist shows as a "Plan" step in
    its row in Background tasks.
+
+## Codex's task list; a finished list; the right arrow (D572)
+
+1. In a new Codex chat: "Make a three-step to-do list for writing a haiku about rain, then do
+   the steps and tick them off as you go." One plan shows under the message and ticks off;
+   the checklist is not written into the message again and again.
+2. When all its steps are done, send another message (to Codex or Claude Code): the finished
+   plan is gone from under the chat and from the Plan section of the side panel.
+3. With **Suggest the next prompt** on, after a turn the hint in the message box is the
+   suggestion alone, with no key named. The right arrow in the empty box puts it in the box;
+   Tab does not.
+4. Open a Claude Code chat and a Codex chat as two tabs, and switch between them: each tab
+   keeps its own agent's logo.

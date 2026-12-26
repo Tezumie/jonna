@@ -4,6 +4,7 @@
 import { MAIN_MEMBER } from "../../../core/agent/groupChat";
 import { type FaceState, agentFace as faceElement, faceGroup } from "../../../ui/AgentFace";
 import { setTooltip } from "../../../ui/Tooltip";
+import { chatModelKey } from "../chatAgentModel";
 import { memberInfo, memberNames, soloSpeaker } from "../groupChat";
 import type { AgentSession } from "../session";
 
@@ -29,7 +30,13 @@ export function chatFaceElement(
   const members = session.members.peek();
   if (members.length) return groupFaces(members, size);
   const info = memberInfo(soloSpeaker(session.chatMode.peek()));
-  return faceElement(info.face, { size, ...(state && { state }) });
+  // A model logo is this chat's model's, as in its message box and header, not the default
+  // model's: a chat's tab showed the logo of whatever agent was picked last, in any chat (D572).
+  const face =
+    info.face.model !== undefined
+      ? { ...info.face, model: chatModelKey(session) ?? "" }
+      : info.face;
+  return faceElement(face, { size, ...(state && { state }) });
 }
 
 /** A group chat's header: its agents' faces, their names in the tooltip. */

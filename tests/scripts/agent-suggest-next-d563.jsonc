@@ -1,7 +1,7 @@
 // D563: the suggested next prompt for the IDE's own agent. With
 // agent.promptSuggestions.enabled off (the default) a turn asks nothing more and leaves no hint.
 // With it on, one short request after the turn (the mock answers it, in quotes) becomes the
-// chat's `suggestion` and the message box's hint; Tab in the empty box takes it; the next turn
+// chat's `suggestion` and the message box's hint; the right arrow in the empty box takes it; the next turn
 // gets its own; a message sent clears it, and an answer of NONE leaves none.
 {
   "name": "agent-suggest-next-d563",
@@ -50,13 +50,13 @@
       ],
       "timeoutMs": 5000
     },
-    // Tab in the empty box takes it.
+    // The right arrow in the empty box takes it (D572; it was Tab).
     {
       "run": "dev.type",
-      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "key": "Tab" }
+      "input": { "selector": ".dock-body > :not([hidden]) .agent-input", "key": "ArrowRight" }
     },
     {
-      "name": "Tab puts it in the box",
+      "name": "the right arrow puts it in the box",
       "run": "dev.inspectDom",
       "input": { "selector": ".dock-body > :not([hidden]) .agent-input" },
       "expect": [{ "value": "Say hello again d563" }],

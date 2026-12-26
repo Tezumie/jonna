@@ -2073,8 +2073,8 @@ backend, the services a turn needs, no `document` or `window`), and
   `endReplay`). A chat's meta carries `agentSession`.
 - **The suggested next prompt** (D562, D563): setting `agent.promptSuggestions.enabled` (off;
   `SUGGEST_SETTING`). `session.suggestion` (`ide://agent/session` `suggestion`, not saved) is
-  the composer's placeholder with "(Tab)" and the class `has-suggestion`; Tab in an empty box
-  takes it. External agents send theirs (declared in `initialize`, so from the agent's next
+  the composer's placeholder and the class `has-suggestion`; the right arrow in an empty box
+  takes it (D572; it was Tab, named in the hint). External agents send theirs (declared in `initialize`, so from the agent's next
   start). For the IDE's own agent, `promptSuggestion.ts` (`suggestNext` at the end of a turn
   in `sessionTurn.ts`, `clearSuggestion` in `sendNow`, `cancelSuggestion` on dispose) asks the
   model that answered (`core/agent/promptSuggestion.ts`), fire-and-forget, dropped when the

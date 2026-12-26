@@ -381,6 +381,10 @@ async function sendTurn(
     }
     if (!(await withinBudget(session))) throw new Error("Stopped at the chat's budget.");
     session.turnSpeaker = group?.speaker ?? soloSpeaker(session.chatMode.peek());
+    // As for the IDE's own agent below (D160): a finished plan belongs to the task it was for,
+    // and doesn't stay as a 3/3 card under the next message (D572).
+    const finished = session.plan.peek();
+    if (finished.length && finished.every((p) => p.status === "done")) session.plan.value = [];
     try {
       await sendExternal(
         session,
