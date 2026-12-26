@@ -5649,3 +5649,11 @@ Use Claude Code as the chat's agent, with a folder open.
 4. In an OpenCode chat: "Start a subagent in the background to write a haiku about frost.
    Don't wait for it; reply STARTED." The turn ends; the subagent's row stays running, gets
    its haiku, then shows as done.
+
+## The suggested next prompt is on by default (D575)
+
+1. With settings as installed (or `agent.promptSuggestions.enabled` removed from
+   settings.json): after a turn, the message box's hint is a suggested next message, and the
+   right arrow in the empty box takes it.
+2. Settings → Agent → Conversation → **Suggest the next prompt** off: the next turn leaves
+   the usual hint.

@@ -498,8 +498,9 @@ Other ACP agents go in `agent.externalAgents` (`{ "name": { "command": "…", "a
   or **Archive** (hidden from this list only; nothing is deleted, and **Archived…** at the
   list's end shows it again). A session opens only in the folder it belongs to.
 - **A suggested next prompt.** With **Suggest the next prompt** on
-  (`agent.promptSuggestions.enabled`, off by default), an agent that can (Claude Code)
-  suggests what you might ask next; it shows as the message box's hint and **Tab** takes it.
+  (`agent.promptSuggestions.enabled`, on by default), an agent that can (Claude Code)
+  suggests what you might ask next; it shows as the message box's hint and the right arrow takes
+  it.
   The agent is told when it starts, so the setting applies from its next start.
 - **Background commands show their output while they run** where the agent writes it to a
   file and says which (Claude Code does); see

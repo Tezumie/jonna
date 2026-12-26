@@ -18,8 +18,8 @@ A few working documents named below were left behind when this repository starte
    setting that defaults to false, and its commands / buttons / keys only appear when it's on
    (D172). The owner's exceptions so far: Generate commit message is on, since it runs only
    when pressed and every IDE has it (D173); the agent's automatic memory tidy-up is on, since
-   it's the agent's own upkeep and only proposes changes for review (D194). Ask the owner before
-   making another.
+   it's the agent's own upkeep and only proposes changes for review (D194). The suggested next
+   prompt is on too (D575): it is part of the agent's chat. Ask the owner before making another.
 9. **Everything visual follows `DESIGN.md`.** Semantic tokens only (no hex/rgb outside theme/token files), sentence case, motion tokens, the component specs. Every new view lives in the dock as a tab (no fixed panels except the sidebar).
 
 ## TypeScript conventions

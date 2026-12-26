@@ -1896,6 +1896,8 @@ async function setup() {
   // The user's settings, as the app writes them: the mock as Ollama, the default model, an
   // external agent, an MCP server, a hook; and this tool as an external agent of itself.
   const settings = {
+    // No request beside the turn's own.
+    "agent.promptSuggestions.enabled": false,
     "agent.ollama.url": `http://127.0.0.1:${port}`,
     "agent.autoTitle": false,
     "agent.model": MODEL,

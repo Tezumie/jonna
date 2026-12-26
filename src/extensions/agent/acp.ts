@@ -842,7 +842,7 @@ export class AcpBackend {
     try {
       await this.client
         .initialize(product.nameLong, fetcher ? 600000 : 120000, {
-          suggestions: this.services.settings.peek<boolean>(SUGGEST_SETTING) === true,
+          suggestions: this.services.settings.peek<boolean>(SUGGEST_SETTING) !== false,
         })
         .finally(endSlow);
       // After a restart: pick up the agent's own session when it can (D200).

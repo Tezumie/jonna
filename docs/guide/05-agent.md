@@ -163,8 +163,8 @@ Type in the message box and press **Enter** to send; **Shift+Enter** adds a new 
   and start the IDE again, and the text is in the box. A new chat's text goes to the next new
   chat. Text only: attachments in the box aren't kept.
 - **A suggested next prompt:** with `agent.promptSuggestions.enabled` on (Settings → Agent →
-  Conversation, **Suggest the next prompt**; off by default), the message box shows what you
-  might ask next as its hint after each turn, ending in "(Tab)". **Tab** in the empty box takes
+  Conversation, **Suggest the next prompt**; on by default), the message box shows what you
+  might ask next as its hint after each turn. The **right arrow** in the empty box takes
   it, to send or change. It costs one more short model request a turn (listed as "Prompt
   suggestions" on the Usage page, and counted in the chat's budget). No hint after Stop or an
   error, while the agent waits for your answer, or in a group chat. Claude Code and other

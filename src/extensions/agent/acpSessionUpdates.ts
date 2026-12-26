@@ -26,7 +26,7 @@ import type { AgentSession } from "./session";
 type SummaryItem = Extract<Item, { type: "summary" }>;
 type AssistantItem = Extract<Item, { type: "assistant" }>;
 
-/** The setting behind the suggested next prompt (off unless the user turns it on). */
+/** The setting behind the suggested next prompt (on unless the user turns it off, D575). */
 export const SUGGEST_SETTING = "agent.promptSuggestions.enabled";
 
 export interface ExtrasHost {
@@ -58,7 +58,7 @@ export class AgentSessionExtras {
   }
 
   private suggestionsOn(): boolean {
-    return this.session.services.settings.peek<boolean>(SUGGEST_SETTING) === true;
+    return this.session.services.settings.peek<boolean>(SUGGEST_SETTING) !== false;
   }
 
   /**

@@ -15,6 +15,8 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - **Copilot's detached commands** are listed in Background tasks and end when Copilot says
   they have; two subagents it starts at once each keep their own work; its `/compact` shows
   the summary card. **OpenCode's background subagents** keep reporting after the turn ends.
+- **Suggested next prompts are on by default.** One more short model request a turn; turn it
+  off under Settings → Agent → Conversation.
 - A finished task list from an external agent no longer stays under your next message.
 - Fixed: a chat's tab could show the logo of the agent picked last in another chat.
 - The suggested next prompt is taken with the right arrow, and the hint no longer names a key.

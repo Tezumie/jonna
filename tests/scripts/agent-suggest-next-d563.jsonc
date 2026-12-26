@@ -1,5 +1,5 @@
 // D563: the suggested next prompt for the IDE's own agent. With
-// agent.promptSuggestions.enabled off (the default) a turn asks nothing more and leaves no hint.
+// agent.promptSuggestions.enabled off (the test profile turns it off; on by default since D575) a turn asks nothing more and leaves no hint.
 // With it on, one short request after the turn (the mock answers it, in quotes) becomes the
 // chat's `suggestion` and the message box's hint; the right arrow in the empty box takes it; the next turn
 // gets its own; a message sent clears it, and an answer of NONE leaves none.

@@ -596,7 +596,7 @@ Settings not covered on the other pages:
 | `agent.textSize` | `default` | The chat's text size (`small`, `default`, `large`). |
 | `agent.codeBlockWordWrap` | `false` | Wrap long lines in the chat's code blocks. |
 | `agent.streamText` | `true` | Show answers as they arrive. |
-| `agent.promptSuggestions.enabled` | `false` | **Suggest the next prompt**: after each turn the agent predicts what you'll ask next and shows it as the message box's hint (the right arrow takes it). One more short model request a turn. For an external agent that can (Claude Code), it applies from the agent's next start. |
+| `agent.promptSuggestions.enabled` | `true` | **Suggest the next prompt**: after each turn the agent predicts what you'll ask next and shows it as the message box's hint (the right arrow takes it). One more short model request a turn. For an external agent that can (Claude Code), it applies from the agent's next start. |
 | `agent.cacheTtl` | `5m` | How long Anthropic keeps the cached prompt (`5m`, `1h`). |
 | `agent.thirdPartyConfigs` | `true` | Read other AI tools' rules and commands (`CLAUDE.md`, `.cursor/rules`…). |
 | `agent.ideControl` | `true` | Ask before the agent changes the IDE itself, even with full access. |

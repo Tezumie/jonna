@@ -2076,7 +2076,7 @@ backend, the services a turn needs, no `document` or `window`), and
   sessions…", the palette's). Each starts the agent for the one request (`withAgent`). Opening
   sets `acpImport`, and `acp.ts` shows the `session/load` replay as the chat (`replaying`,
   `endReplay`). A chat's meta carries `agentSession`.
-- **The suggested next prompt** (D562, D563): setting `agent.promptSuggestions.enabled` (off;
+- **The suggested next prompt** (D562, D563): setting `agent.promptSuggestions.enabled` (on since D575;
   `SUGGEST_SETTING`). `session.suggestion` (`ide://agent/session` `suggestion`, not saved) is
   the composer's placeholder and the class `has-suggestion`; the right arrow in an empty box
   takes it (D572; it was Tab, named in the hint). External agents send theirs (declared in `initialize`, so from the agent's next

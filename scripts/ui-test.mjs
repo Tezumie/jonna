@@ -90,6 +90,9 @@ const profileSettingsFor = (layout) =>
       "workbench.defaultLayout": layout,
       // The scripts were written when the agent asked by default; the ones about Auto set it.
       "agent.runCommands": "ask",
+      // And when a turn asked for nothing more: a suggested next prompt is one more request
+      // to the mock model after each turn. The scripts about it turn it on.
+      "agent.promptSuggestions.enabled": false,
       ...(process.platform === "win32" &&
         existsSync(gitBash) && { "terminal.defaultProfile.windows": "Git Bash" }),
     },

@@ -167,6 +167,7 @@ unless noted.
 | · Codex's plan tool on too; a finished plan leaves with the next message; the right arrow takes a suggestion | D572 |
 | · Other agents' plans and subagents: OpenCode's to-do tool on and read as the plan; Copilot's, OpenCode's and Qwen Code's subagents get rows of their own | D573 |
 | · OpenCode's and Copilot's own notifications, asked for: a subagent's work after the turn, which step launched which subagent, a detached command's end, Copilot's summary | D574 |
+| · The suggested next prompt is on by default | D575 |
 
 ## Seeded from PLAN §19
 
@@ -20368,3 +20369,21 @@ never seen sent).
 biome; `acp-dialects-d574` in the test app against the mock, with `acp-dialects-d573`,
 `acp-sessions-d562`, `acp-parity-d489` and `acp-live-output-d561` rerun. Both agents by
 themselves with the IDE's own capabilities; in the IDE: by the owner in the dev build.
+
+## D575 — The suggested next prompt is on by default
+
+D563 shipped it off, since it costs one more short model request a turn. The owner's call
+now: on. It is part of the agent's chat, where rule 8 doesn't ask for an off default, and
+the other chat tools ship it on. `agent.promptSuggestions.enabled` defaults to true, and
+the three places that read it take anything but false as on. Turning it off works as
+before, and external agents are still told at their start.
+
+The UI tests' profile turns it off (as it sets `agent.runCommands`): otherwise every
+script's turn would send the mock model one more request. The two scripts about it turn it
+on themselves. `AGENTS.md` rule 8 names it among the owner's exceptions.
+
+**Worries.** A user who pays per request pays a little more per turn until they turn it
+off; the setting's description says so. Someone who set it off keeps it off.
+
+**Checked.** tsc and biome, unit tests, `agent-suggest-next-d563` and `acp-sessions-d562`
+in the test app.
