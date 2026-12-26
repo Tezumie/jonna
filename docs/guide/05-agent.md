@@ -832,7 +832,7 @@ button is **Stop** meanwhile. Code blocks are named, not read, and links are sai
 - **A speech service or a model on your computer:** name a provider in
   `agent.readAloud.provider`. Any server with an OpenAI-compatible `/audio/speech` works:
   OpenAI with its key, or one you run yourself (Kokoro, Piper and others behind such an
-  endpoint), added as a provider. Set its model and voice below; OpenAI needs neither.
+  endpoint), added as a provider. Set its model and voice below.
   A server on your own computer can also be named by its address
   (`http://127.0.0.1:8880/v1`) instead of being added as a provider.
   A model on your computer answers fastest when its server stays up: put the command that
@@ -861,7 +861,7 @@ button is **Stop** meanwhile. Code blocks are named, not read, and links are sai
 | `agent.readAloud.auto` | `false` | Read every finished answer of the chat in front aloud. |
 | `agent.readAloud.provider` | `""` | What speaks. Empty or `system`: this computer's voices. A provider's id: its `/audio/speech`. `command`: your program. |
 | `agent.readAloud.voice` | `""` | The voice: a system voice's name (or a part), or the service's voice. |
-| `agent.readAloud.model` | `""` | The service's text-to-speech model. Empty: gpt-4o-mini-tts on OpenAI. |
+| `agent.readAloud.model` | `""` | The service's text-to-speech model. Required for a provider. |
 | `agent.readAloud.speed` | `1` | How fast it reads, 0.5 to 3. |
 | `agent.readAloud.volume` | `1` | How loud, 0 to 1. |
 | `agent.readAloud.instructions` | `""` | How to say it, for models that take directions. |

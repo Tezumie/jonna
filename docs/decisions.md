@@ -170,6 +170,7 @@ unless noted.
 | · The suggested next prompt is on by default | D575 |
 | · Before the first users: an audit of both kinds of agent (17 fixes), the remote server in release installers, the guide's first page | D576 |
 | · Providers against their current documentation: DeepSeek's reasoning and Gemini's signatures sent back, short requests on models that always think, retired default models, current prices | D577 |
+| · Read aloud has no built-in speech model: a service's model and voice are named by the person | D578 |
 
 ## Seeded from PLAN §19
 
@@ -20517,3 +20518,18 @@ signature arrives on the streamed call; that low effort is accepted by every cur
 OpenAI chat model; that 1024 tokens always leaves room for a title on Opus 5.6 and Fable.
 
 **Checked.** `cargo test --lib ai` (13 new tests), clippy, tsc, biome, the unit tests.
+
+## D578 — Read aloud has no built-in speech model
+
+D577 left one thing: OpenAI's speech models end on 2027-01-06, and the IDE filled in
+`gpt-4o-mini-tts` and the voice `alloy` when read aloud was pointed at an OpenAI provider.
+That was the only built-in default (D502); read aloud itself uses this computer's voices
+unless a provider is chosen. The owner's call: don't offer it as a default, leave it
+possible by hand. The list of known defaults is empty now, so every provider needs
+`agent.readAloud.model` and `agent.readAloud.voice`, and one without them answers with
+what to set, as other services always did.
+
+Someone who had chosen their OpenAI provider and left both empty is asked to set them the
+next time something is read; until the 6th the old names still work when typed in.
+
+**Checked.** The route's unit test; tsc and biome.

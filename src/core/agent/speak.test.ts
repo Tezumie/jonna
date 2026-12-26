@@ -24,11 +24,12 @@ test("read aloud: this computer's voices unless something else is chosen", () =>
   });
 });
 
-test("read aloud: a service needs a model and a voice unless its defaults are known", () => {
-  const openai = speakRoute({ ...base, chosen: "openai" });
+test("read aloud: every service needs a model and a voice (D578: no built-in defaults)", () => {
+  assert.equal(speakRoute({ ...base, chosen: "openai" }).kind, "setup");
+  const openai = speakRoute({ ...base, chosen: "openai", model: "some-tts", voice: "alloy" });
   assert.equal(openai.kind, "provider");
   if (openai.kind === "provider") {
-    assert.equal(openai.model, "gpt-4o-mini-tts");
+    assert.equal(openai.model, "some-tts");
     assert.equal(openai.voice, "alloy");
   }
   assert.equal(speakRoute({ ...base, chosen: "kokoro" }).kind, "setup");

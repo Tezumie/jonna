@@ -8,10 +8,13 @@ export interface SpeakProvider {
   baseUrl: string;
 }
 
-/** Text-to-speech defaults of the services known to have one (OpenAI-compatible /audio/speech). */
-const KNOWN: { host: RegExp; model: string; voice: string }[] = [
-  { host: /(^|\.)openai\.com$/, model: "gpt-4o-mini-tts", voice: "alloy" },
-];
+/**
+ * Text-to-speech defaults of the services known to have one (OpenAI-compatible /audio/speech).
+ * None since D578: OpenAI's were the only ones, and its speech models end on 2027-01-06, so a
+ * model named here would be a default that stops working. Every service's model and voice are
+ * the person's to name.
+ */
+const KNOWN: { host: RegExp; model: string; voice: string }[] = [];
 
 function hostOf(url: string): string {
   try {

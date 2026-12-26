@@ -1559,7 +1559,7 @@
         "type": "string",
         "default": "",
         "scope": "user",
-        "description": "What speaks. Empty or \"system\": this computer's own voices (nothing to download, nothing sent anywhere). A provider id: that provider's OpenAI-compatible /audio/speech endpoint, with the model and voice below (OpenAI needs neither; a text-to-speech server on this computer, such as Kokoro or Piper behind such an endpoint, works too: add it as a provider, or put its address here, http://127.0.0.1:<port>/v1). \"command\": a program of your own (Program that speaks).",
+        "description": "What speaks. Empty or \"system\": this computer's own voices (nothing to download, nothing sent anywhere). A provider id: that provider's OpenAI-compatible /audio/speech endpoint, with the model and voice below (both required; a text-to-speech server on this computer, such as Kokoro or Piper behind such an endpoint, works too: add it as a provider, or put its address here, http://127.0.0.1:<port>/v1). \"command\": a program of your own (Program that speaks).",
         "order": 51.1,
         "section": "Read aloud",
         "title": "Voice provider"
@@ -1577,7 +1577,7 @@
         "type": "string",
         "default": "",
         "scope": "user",
-        "description": "The speech service's text-to-speech model. Empty: gpt-4o-mini-tts on OpenAI. Required for another provider.",
+        "description": "The speech service's text-to-speech model. Required for a provider; a server on this computer named by its address mostly ignores it.",
         "order": 51.3,
         "section": "Read aloud",
         "title": "Voice model"
