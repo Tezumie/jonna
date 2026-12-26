@@ -438,7 +438,7 @@ Reference machine: mid-range laptop from the last 4 years.
 - This repository is where the work happens and what is published (D418): there is no private copy to export from.
 
 ## 18. Non-goals (v1, decided)
-Telemetry · bundled Chromium. (VS Code extension API compatibility moved from here to a phased plan: `docs/vscode-extensions-plan.md`, D254.) Deferred (possible later, tracked in `docs/feature-gaps.md`): cloud sync · real-time collaboration. Bigger directions after the alpha (a hosted web version as a paid option, among others) are in `docs/long-term-goals.md`. (Multi-root workspaces, SSH and dev containers were deferred here and are done: D251, D252, D266.) External accounts are opt-in and go through the user's own tools (`gh` for GitHub, D139/D148).
+Telemetry · bundled Chromium. (VS Code extension API compatibility moved from here to a phased plan: `docs/vscode-extensions-plan.md`, D254.) Deferred (possible later, tracked in `docs/feature-gaps.md`): real-time collaboration. (Sync was deferred here and is done: `docs/sync.md`.) Bigger directions after the alpha (a hosted web version as a paid option, among others) are in `docs/long-term-goals.md`. (Multi-root workspaces, SSH and dev containers were deferred here and are done: D251, D252, D266.) External accounts are opt-in and go through the user's own tools (`gh` for GitHub, D139/D148).
 
 ## 19. Decisions log (seed `docs/decisions.md`)
 - D1 Tauri 2 over Electron/Electrobun — smallest mature option.

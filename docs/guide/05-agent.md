@@ -186,6 +186,11 @@ Type in the message box and press **Enter** to send; **Shift+Enter** adds a new 
 - **Chapters:** in a long chat the agent marks where the work changes phase with a divider. Once
   there's one, the **Chapters** button (a bookmark) beside the chat's tabs lists them; pick one to
   scroll there (`agent.showChapter`).
+- **Right-click a message** to copy it (as it reads, or as Markdown), attach it to your next
+  message, pin it as a chapter (the bookmark button beside the chat's tab lists chapters), or
+  fork the chat from there.
+- Right-click a web link in an answer to open it in your browser or in a browser pane, or to
+  copy it.
 - **Proposed tasks:** when the agent finds separate work worth doing (a bug elsewhere, missing
   tests), it may offer it as a **New task** card: **Start in a new chat** opens a chat with the
   task's brief as its first message; **Dismiss** removes it.
@@ -426,7 +431,9 @@ Mentioning one of your agents (`@Plato`) brings it into the chat instead; see
   original moved. The copies stay on this computer (sync doesn't carry them) and go when the
   chat is deleted.
 - Long pastes become a card. A `.zip` becomes one card with its path, file list and text files.
-- Click a card to look at it: the viewer opens beside the chat, so you can keep typing. The
+- Click a card to look at it: the viewer opens beside the chat, so you can keep typing. Its
+  arrows go through every picture and pasted text in the chat, in the order they appear:
+  attachments, the agent's screenshots and the images it made. The
   download button next to a card's × **adds it to the project** (you pick the file name);
   **Download…** saves it elsewhere.
 - In the explorer, right-click a file or folder and choose **Add file to chat** (or **Add folder
@@ -480,8 +487,9 @@ review them afterwards. In a changed file, each edit is tinted with a bar in the
 | Keep the agent's changes in this file | | Also a button in the editor's title bar. |
 | Undo the agent's changes in this file | | Also a button in the editor's title bar. |
 
-- Each turn's changes show as one card in the chat ("Changed 10 files +412 −8"). Open it for a row
-  per file; **Keep all** or **Undo all** handles everything.
+- Each turn's changes show as one card in the chat ("Changed 10 files +412 −8"). It starts open,
+  with a row per file: the first four, then **Show N more** for the rest. Click its header to
+  close it. While edits wait for review, **Accept all** or **Reject all** handles everything.
 - A row has the file's icon, its folder, **A** for a file the agent made or **D** for one it
   deleted, and a bar for how much changed beside the other files (green added, red removed).
   Point at the row for the line counts.
@@ -621,7 +629,7 @@ in a browser tab (`agent.openServers`).
   branch and folder, never your folder): the question before it runs names those agents, at most
   3 per run (`agent.workflows.maxEditingAgents`). The card lists each one's branch and what it
   changed, with **Review** and **Merge**; nothing is merged without you.
-  marked "monitor", with Stop. A monitor can also listen to a WebSocket (`ws://` or `wss://`):
+- A monitor can also listen to a WebSocket (`ws://` or `wss://`):
   each message the server sends comes back as one event, and the socket closing ends it. The
   agent asks before connecting, as it asks before running a command.
 
@@ -637,11 +645,14 @@ tabs the agent works in.
   command and its output. Click its title to read its transcript: the brief it was given, its
   model and its work as the chat shows a turn, live while it runs. Finished subagents open too.
 - An external agent's subagents are listed too when the agent says which work is a subagent's
-  (Claude Code does). They have no **Stop** of their own: stopping the chat stops them.
+  (Claude Code, Copilot, OpenCode and Qwen Code do). They have no **Stop** of their own:
+  stopping the chat stops them.
 - A command opens to its command line and what it printed, live, with **Open output**.
 - An external agent's own background commands are listed as well. Where the agent reports them
   (Claude Code does) each ends when it does and has **Stop**; otherwise a row ends when the
-  agent reads the command's result or stops. Where the agent writes the command's output to a
+  agent reads the command's result or stops. Copilot's detached commands are listed and end
+  when Copilot says so; what one printed shows once Copilot reads it. OpenCode's own
+  background commands aren't listed: it never says when one ends. Where the agent writes the command's output to a
   file and says which (Claude Code does), the row shows that output while the command runs.
 - **Terminal tabs:** a terminal the agent opened or ran a command in is listed once something
   runs there (a dev server it started with a terminal you can see, a watcher), with the command
@@ -725,6 +736,9 @@ reload. It can also enter a worktree that already exists.
   window switches to it and the chat goes along; with another chat at work in the folder, it
   opens in a second window instead).
 - **A chat started with no folder open** is listed under **No folder** once a folder is open.
+- **Arrange the Chats list** by dragging: a chat within its folder, a folder by its name.
+  New chats still come first. Right-click a folder's name, **Sort by latest activity**, to
+  go back. A dot on a chat means something of it still runs in the background.
   Opened, it offers **Continue here**, which makes it one of this folder's chats (also
   **Continue in this folder** in the list's right-click menu).
 - **No folder open:** the chat just starts; nothing asks where to work first. It has a folder of
@@ -814,7 +828,7 @@ and talk; a waveform shows while you speak. **Enter** or ✓ adds the words to y
 | `agent.voice.provider` | `""` | What turns speech into text. Empty: this computer's model if downloaded, else Groq, else OpenAI. `device`: this computer's model only. |
 | `agent.voice.localModel` | `base` | The model on this computer: `base` (60 MB) or `small` (190 MB, more accurate, slower). |
 | `agent.voice.model` | `""` | The speech model. Empty: whisper-large-v3-turbo on Groq, gpt-transcribe on OpenAI. |
-| `agent.voice.language` | `""` | The language you speak (`en`, `de`). Empty: detected each time. |
+| `agent.voice.language` | `""` | The language you speak (`en`, `de`). Empty: detected each time. OpenAI's gpt-transcribe always detects it and isn't sent this. |
 | `agent.voice.submitWords` | `["submit"]` | Words that send the message when you end with them. |
 | `agent.voice.command` | `""` | With the provider `command`: your program. `{file}` is the recording; its output is the text. |
 | `agent.voice.prompt` | `""` | Names and words to expect, for a speech service. |
@@ -841,14 +855,6 @@ button is **Stop** meanwhile. Code blocks are named, not read, and links are sai
   loads; the next ones start at once.
 - **A program of your own:** set the provider to `command` and `agent.readAloud.command` to a
   program that takes the text on its standard input and plays it. **Stop** ends it.
-- **Arrange the Chats list** by dragging: a chat within its folder, a folder by its name.
-  New chats still come first. Right-click a folder's name, **Sort by latest activity**, to
-  go back. A dot on a chat means something of it still runs in the background.
-- Right-click a web link in an answer to open it in your browser or in a browser pane, or to
-  copy it.
-- **Right-click a message** to copy it (as it reads, or as Markdown), attach it to your next
-  message, pin it as a chapter (the bookmark button beside the chat's tab lists chapters), or
-  fork the chat from there.
 - **Read every answer aloud** (`agent.readAloud.auto`) reads each finished answer of the chat
   in front by itself. You can also ask the agent: "read your next message aloud", "read your
   last two messages aloud".

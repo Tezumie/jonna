@@ -1111,7 +1111,7 @@ D388: a terminal made with `hideFromUser: true` runs with no tab until the exten
 `show()` (terminal tools still reach it by id); it, and one made with `isTransient`, isn't saved
 with the folder, so it doesn't come back after a restart.
 
-**API surface (checked against VS Code 1.106's `vscode.d.ts`).** Every stable namespace member
+**API surface (checked against VS Code 1.150's `vscode.d.ts`).** Every stable namespace member
 and every stable class and enum is there (`new vscode.X` and `vscode.X.Member` never read
 `undefined`), plus the proposed names installed extensions use (ports, debug visualizations,
 verbose hovers, notebook variables, test results, timeline, MCP). What can't really work in the

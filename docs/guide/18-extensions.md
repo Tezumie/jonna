@@ -91,7 +91,11 @@ VSX would be.
 - **At once:** their color themes, file icon themes, product icon themes, languages with TextMate
   grammars, snippets and settings work as soon as they're installed.
 - **Their code** runs in Node.js once you allow it (see
-  [the install question](#the-install-question)). Most of VS Code's API is there; what isn't yet shows in the extension's log.
+  [the install question](#the-install-question)). Most of VS Code's API is there; what isn't
+  yet shows in the extension's log, and the extension carries on without it.
+- Extension packs install like any other extension. An extension written as ES modules needs
+  Node.js 22.15 or newer; one made only for the web says in its details that its code doesn't
+  run here.
 - An extension built per platform (Claude Code, say) gets this computer's build.
 - Views VS Code puts in its secondary side bar open as a tab on the right, beside the agent.
 - Their language features work in the editor: go to definition, references, rename, formatting,

@@ -476,7 +476,11 @@ Other ACP agents go in `agent.externalAgents` (`{ "name": { "command": "…", "a
 - **Their plan** is the chat's Plan card, updated as they work. A subagent's own checklist
   doesn't replace it: it is a **Plan** step in that subagent's run in Background tasks, where
   the subagent's own words show too. A plan an agent writes as a document shows as a message
-  that is rewritten as the plan changes.
+  that is rewritten as the plan changes. Claude Code, Codex and OpenCode are started with
+  their to-do tool turned on so they keep one (an `env` of your own for the agent in
+  `agent.externalAgents` wins); Copilot sends its plan unasked; Qwen Code does once
+  `tools.todoWrite.enabled` is set in its own settings; Gemini CLI sends none. A plan whose
+  steps are all done leaves with your next message.
 - **Notices** from the agent (a connector that failed, a limit) are a line in the chat, not
   part of its answer.
 - **When the agent summarizes its own conversation** (its `/compact`, or its context getting
@@ -524,7 +528,10 @@ Other ACP agents go in `agent.externalAgents` (`{ "name": { "command": "…", "a
   the built-in agent has for a chat: its attached files, saving one into the project, images,
   memory, skills, notifications, other chats (`agent.lentTools`, `agent.useTool`).
 - **Its own subagents** are rows in Background tasks: a subagent's steps, words and plan show
-  in its run there, not in the chat. The IDE can't stop one that is running; the agent does.
+  in its run there, not in the chat (Claude Code, Copilot, OpenCode and Qwen Code say which
+  work is a subagent's; with other agents it stays one step in the chat). A subagent OpenCode
+  starts in the background keeps reporting after the turn ends. The IDE can't stop one that
+  is running; the agent does.
 - **Not there yet:** its settings beyond model, effort and mode aren't shown.
 - **Guardian.** When Codex has its Guardian review a command, the command's row says so
   ("Guardian: approved · low risk"); open it for the reasoning. A command Guardian stopped shows

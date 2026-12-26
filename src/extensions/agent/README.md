@@ -285,7 +285,9 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
   largest change (the counts under the pointer), and the header has Undo once nothing is
   pending, the session is idle and the turn's checkpoint exists: `agent.restoreCheckpoint` for
   that turn. A restore marks what it put back (`changeset.markUndone`, saved as `undone`) so
-  cards say "undone", and drops the checkpoints it used when every file was written. The plan reminder (`session.planNudge`) asks a busy model to
+  cards say "undone", and drops the checkpoints it used when every file was written. D579: the
+  card starts open with its first four rows (`SHOWN_FIRST`) and "Show N more"; closing it and
+  showing all are kept per card while the chat's view lives. The plan reminder (`session.planNudge`) asks a busy model to
   update its plan after 6 calls without `update_plan`.
 - **Messages while it works** (D151): `agent.send` during a turn queues the message
   (`session.queued`, shown with "Take back" = `agent.unqueue`); the loop takes queued messages
@@ -893,7 +895,10 @@ Usage stays a tab of its own.
   use (its model, or the external agent with its own model).
 - Attachments: "Add to project" on a card (`agent.addAttachmentToProject`, `uploads.ts`) writes the
   upload into the folder; the image viewer (`view/shots.ts`) opens beside the chat it was opened
-  from when there's room (Slack's way), else over the window.
+  from when there's room (Slack's way), else over the window. Opened from a chat's log it pages
+  through everything the log shows (D579): each strip, message and gallery marks its element
+  with `viewerSource`, and the viewer collects them in order. The message box's own
+  attachments page among themselves.
 
 ## Rules, mentions, slash commands and checkpoints (D200)
 - **Restore checkpoint** (`checkpointCommands.ts`, `session.rewind`): each of your messages has a
