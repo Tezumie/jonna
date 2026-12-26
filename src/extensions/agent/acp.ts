@@ -173,7 +173,7 @@ export class AcpBackend {
   /** The launching step of each subagent's step: an update of one can come without its mark. */
   private readonly childSteps = new Map<string, string>();
   /** Which step launched each subagent, for agents that name the subagent only (D573). */
-  private readonly links = new ChildLinks();
+  private links = new ChildLinks();
   /** The steps that are an agent's to-do tool: the chat's plan, not steps of their own (D573). */
   private readonly todoCalls = new Set<string>();
   /** This agent among those the Usage page can ask for plan usage, while it runs. */
@@ -279,7 +279,9 @@ export class AcpBackend {
       // A subagent ending makes it go on too: then it isn't known which ended.
       if (this.between && !this.subagents.anyRunning()) this.background.wentOn();
       void this.endBetween();
-      this.subagents.settle("done", true);
+      // One started to run on that the agent reports the end of (D574) is still running in
+      // a pause: its model thinking is as quiet as its end.
+      this.subagents.settle("done", !this.client?.reportsChildren);
       if (!this.assistant?.streaming) return;
       this.assistant.streaming = false;
       this.bump();
@@ -736,6 +738,9 @@ export class AcpBackend {
   /** Its session was picked up with session/load after a restart (D200). */
   resumed = false;
 
+  /** The start whose process is the agent's now (a mark, compared by identity). */
+  private run: object | null = null;
+
   /** A start under way: callers share it (the model menu, picking the agent, a message). */
   private starting: Promise<void> | null = null;
 
@@ -780,34 +785,10 @@ export class AcpBackend {
     this.root = root;
     this.scratch = !folder;
     this.stderr = [];
-    this.process = await startStdioProcess(
-      `acp:${this.session.id}`,
-      {
-        command: this.config.command,
-        args: [
-          ...expandArgs(this.config.args, root),
-          ...(this.config.modelFlag && this.settings.remembered().model
-            ? [this.config.modelFlag, this.settings.remembered().model as string]
-            : []),
-        ],
-        cwd: root,
-        env: launchEnv(this.config),
-        framing: "ndjson",
-      },
-      {
-        stderr: (line) => {
-          this.stderr.push(line);
-          if (this.stderr.length > 40) this.stderr.shift();
-        },
-        exit: () => {
-          this.quotaReader?.dispose();
-          this.quotaReader = undefined;
-          this.client?.dispose();
-          this.client = undefined;
-          this.acpSession = undefined;
-        },
-      },
-    );
+    // This start's process: the exit of one stopped earlier may still arrive.
+    const run = {};
+    this.run = run;
+    this.process = await this.spawn(root, run);
     this.client = new AcpClient(this.process.transport, this.requests.host());
     // npx / uvx fetch the agent's package before it starts: a new version (Claude Code's adapter
     // is large) took over two minutes once, with only "initialize timed out" to show for it (D401).
@@ -901,8 +882,62 @@ export class AcpBackend {
       await this.stop();
       const message = err instanceof Error ? err.message : String(err);
       throw new Error(
-        `${this.config.name} didn't start: ${message}${tail ? `\n${tail}` : ""}\n(${this.config.command} ${(this.config.args ?? []).join(" ")}${this.config.description ? ` — ${this.config.description}` : ""})`,
+        `${this.config.name} didn't start: ${message}${tail ? `\n${tail}` : ""}\n${this.launchLine()}`,
       );
+    }
+  }
+
+  /** The command line a start that failed names, with what the agent needs. */
+  private launchLine(): string {
+    return `(${this.config.command} ${(this.config.args ?? []).join(" ")}${this.config.description ? ` — ${this.config.description}` : ""})`;
+  }
+
+  /**
+   * Starts the agent's program. One that can't be started (not installed, not on PATH) is said
+   * as the agent's start failing, with its command line: the host's own words for it are a
+   * language server's.
+   */
+  private async spawn(root: string, run: object): Promise<StdioProcess> {
+    try {
+      return await startStdioProcess(
+        `acp:${this.session.id}`,
+        {
+          command: this.config.command,
+          args: [
+            ...expandArgs(this.config.args, root),
+            ...(this.config.modelFlag && this.settings.remembered().model
+              ? [this.config.modelFlag, this.settings.remembered().model as string]
+              : []),
+          ],
+          cwd: root,
+          env: launchEnv(this.config),
+          framing: "ndjson",
+        },
+        {
+          stderr: (line) => {
+            this.stderr.push(line);
+            if (this.stderr.length > 40) this.stderr.shift();
+          },
+          exit: () => {
+            if (this.run !== run) return;
+            // What ran inside it went with it: left as running, their rows never ended.
+            this.subagents.settle("stopped", true);
+            this.background.stopAll();
+            this.links.settle(true);
+            this.quotaReader?.dispose();
+            this.quotaReader = undefined;
+            this.client?.dispose();
+            this.client = undefined;
+            this.acpSession = undefined;
+          },
+        },
+      );
+    } catch (err) {
+      const message = (err instanceof Error ? err.message : String(err)).replace(
+        /^language server error: /,
+        "",
+      );
+      throw new Error(`${this.config.name} didn't start: ${message}\n${this.launchLine()}`);
     }
   }
 
@@ -910,6 +945,8 @@ export class AcpBackend {
   private endReplay(): void {
     this.replaying = false;
     this.replayUser = undefined;
+    // The replayed launches are over: none of them is a later subagent's.
+    this.links = new ChildLinks();
     for (const item of this.session.items) {
       if (item.type === "assistant") item.streaming = false;
       else if (item.type === "tool" && item.status === "running") item.status = "done";
@@ -1008,7 +1045,8 @@ export class AcpBackend {
       firstRun = false;
       return undefined;
     });
-    let stop: string;
+    let stop = "failed";
+    let failure: { error: unknown } | null = null;
     this.inTurn = true;
     clearTimeout(this.quietTimer);
     // The place the agent announces as it takes this prompt is this message's (D562).
@@ -1018,6 +1056,9 @@ export class AcpBackend {
       stop = await this.client.prompt(this.acpSession, blocks);
       this.recordTurn();
       this.readQuota();
+    } catch (error) {
+      // Settled below like any turn's end: its steps were left "running" for good before.
+      failure = { error };
     } finally {
       this.inTurn = false;
       this.extras.cursors.turnEnded();
@@ -1038,9 +1079,24 @@ export class AcpBackend {
     }
     const last = this.assistant as Extract<Item, { type: "assistant" }> | undefined;
     if (last) last.streaming = false;
+    // Its process ended under the turn (a crash, or Stop ending one that didn't answer).
+    const gone = failure !== null && !this.client;
+    const cut = stop === "cancelled" || failure !== null;
     for (const item of this.tools.values())
-      if (item.status === "running") item.status = stop === "cancelled" ? "error" : "done";
-    this.subagents.settle(stop === "cancelled" ? "stopped" : "done", stop === "cancelled");
+      if (item.status === "running") item.status = cut ? "error" : "done";
+    this.subagents.settle(
+      stop === "cancelled" || gone ? "stopped" : failure ? "failed" : "done",
+      stop === "cancelled" || gone,
+    );
+    this.links.settle(stop === "cancelled" || gone);
+    if (failure) {
+      this.bump();
+      if (!gone || this.session.cancelled) throw failure.error;
+      const tail = this.stderr.slice(-4).join("\n");
+      throw new Error(
+        `${this.config.name} stopped running before it finished its answer.${tail ? `\n${tail}` : ""}`,
+      );
+    }
     if (stop === "max_tokens" || stop === "refusal" || stop === "max_turn_requests")
       this.session.items.push({
         type: "notice",

@@ -10,6 +10,9 @@
 const record = (v: unknown): Record<string, unknown> | null =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
+/** An id, which an agent may send as a number ("0" and 0 name the same shell). */
+const idText = (v: unknown): string =>
+  typeof v === "number" && Number.isFinite(v) ? String(v) : text(v);
 
 /** What the client says it takes, under `clientCapabilities._meta`. */
 export const DIALECT_META = {
@@ -92,8 +95,8 @@ function copilotEvent(p: Record<string, unknown>): unknown[] {
       return child ? [{ sessionUpdate: "child_ended", child, status: "failed" }] : [];
     case "system.notification": {
       const kind = record(data.kind);
-      return kind?.type === "shell_detached_completed" && text(kind.shellId)
-        ? [{ sessionUpdate: "background_ended", id: text(kind.shellId), status: "done" }]
+      return kind?.type === "shell_detached_completed" && idText(kind.shellId)
+        ? [{ sessionUpdate: "background_ended", id: idText(kind.shellId), status: "done" }]
         : [];
     }
     case "session.compaction_start":

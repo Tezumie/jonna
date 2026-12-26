@@ -785,3 +785,19 @@ test("D450: the provider's own search shows as a line over the reply; a paused t
   const first = state.items[1];
   assert.equal(first?.type === "notice" && first.detail, "Rust — https://rust-lang.org");
 });
+
+test("isImageRefusal: what text-only models answer to a request with images", async () => {
+  const { isImageRefusal } = await import("./loop");
+  for (const m of [
+    "openrouter: No endpoints found that support image input (404)",
+    "Model does not support images. Please use a model that does. (400)",
+    "Invalid content type. image_url is only supported by certain models. (400)",
+    "Failed to deserialize the JSON body into the target type: messages[1]: unknown variant `image_url`, expected `text` (400)",
+    "messages[1].content must be a string (400)",
+    "image input is not supported - hint: if this is unexpected, you may need to provide the mmproj",
+  ])
+    assert.equal(isImageRefusal(m), true, m);
+  assert.equal(isImageRefusal("429 rate limit exceeded for image model"), false);
+  assert.equal(isImageRefusal("401 Unauthorized"), false);
+  assert.equal(isImageRefusal("503 Service Unavailable"), false);
+});

@@ -31,8 +31,9 @@ Installed copies check for updates and ask before installing one: see
 
 ## The first start
 
-The first window opens with the **Welcome** page and the agent panel on the right. The Welcome
-page has:
+The first window opens with the agent's chat filling it and the **Chats** list beside it:
+type what you want done, or open a folder first. The **Welcome** page (**Help → Welcome**)
+has:
 
 - **Open folder**, **Clone repository**, **New file** and **Open file**, each with its key.
 - **Coming from VS Code? Import your setup**: brings over your settings, keyboard shortcuts,
@@ -41,16 +42,17 @@ page has:
 - **Recent projects**: the last folders and workspaces you opened, each with buttons to pin it
   to the top or remove it from the list; **View all** lists the rest.
 
-The Welcome page comes back when the last editor closes, and from **Help → Welcome**.
+In the Code layout (below) the Welcome page is what a window starts with, and it comes back
+when the last editor closes.
 
 **Default layout** in Settings chooses what a window starts with (when it opens without a
 folder, when you close a folder, and the first time you open one):
 
-- **Default**: the Chats list, the Welcome page, and the agent's chat on the right.
-- **Agent**: the Chats list and the chat, filling the window. A file you open gets its own area
-  on the left.
-- **Code**: the Welcome page alone, as VS Code starts. The explorer shows once a folder is open;
-  the agent is a click away in the activity bar.
+- **Agent** (`agent`, the default): the Chats list and the chat, filling the window. Files and
+  everything else you open go to the chat's right.
+- **IDE** (`ide`): the explorer, the editors, and the agent's chat in a column on the right.
+- **Code** (`code`): the Welcome page alone, as VS Code starts. The explorer shows once a folder
+  is open; the agent is a click away in the activity bar.
 
 Choosing one doesn't rearrange the window you're in, and a folder you've opened before keeps
 the layout it had.
@@ -68,15 +70,16 @@ The window has five parts, as in VS Code:
   that opens [quick access](02-quick-access.md), the Go back / Go forward arrows, and three
   toggles for the side bar, the bottom panel and the right side.
 - **Activity bar** (far left): one icon per side bar view: Explorer, Search, Source control, Run
-  and debug, Testing (once tests are found), Extensions and Channels (the agent's chats). A
+  and debug, Testing (once tests are found), Extensions and Chats (the agent's chats). A
   number on an icon counts unsaved files (Explorer) or changes (Source control); a spinning mark
   means work is running there. The person icon has your accounts; the gear has settings, themes,
   keyboard shortcuts, snippets and tasks.
 - **Side bar**: the view you picked on the activity bar. Ctrl+B shows or hides it.
 - **The dock**: everything else. Editors, the terminal, Problems, Output, the browser and the
-  agent are all tabs in groups that you can split, move and resize. By default the editors are
-  in the middle and the agent is on the right; a terminal opens at the bottom when you ask for
-  one (Ctrl+`).
+  agent are all tabs in groups that you can split, move and resize. By default the agent's
+  chat fills it and what you open goes to its right (in the IDE layout the editors are in the
+  middle and the agent is on the right); a terminal opens at the bottom when you ask for one
+  (Ctrl+`).
 - **Status bar** (bottom): the git branch and sync, problems, a running task or debug session,
   and for the active editor its line and column, indentation, encoding, line endings and
   language. Click an item to act on it (switch branch, change the indentation…). The bell on the
@@ -86,12 +89,11 @@ The window has five parts, as in VS Code:
 
 ### The agent panel
 
-The agent sits on the right (Ctrl+L focuses it). It needs an AI model: a local one through
+Ctrl+L focuses the agent's message box, wherever its chat is. It needs an AI model: a local one through
 Ollama (found by itself once installed), a hosted provider you have a key for, or, with nothing
 set up, **Start free with OpenCode** in the empty chat. **Customize** (the agent panel's links)
 sets up models, agents and their rules. Then type what you want done in the box at the bottom.
-Each conversation is a channel or a direct message; the **Channels** view on the activity bar
-lists them. [The agent](05-agent.md) explains how it works and what it may do on its own.
+The **Chats** view on the activity bar lists your conversations. [The agent](05-agent.md) explains how it works and what it may do on its own.
 
 ## Open a folder
 

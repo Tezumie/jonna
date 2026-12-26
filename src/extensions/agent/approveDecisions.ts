@@ -16,6 +16,7 @@ import type { WorkbenchServices } from "../../workbench/services";
 import { agentFolders } from "./ignore";
 import type { McpClients } from "./mcp";
 import { cleanPathArg } from "./pathArg";
+import { PATH_WRITERS } from "./riskyGuard";
 import { addToolGate } from "./toolGate";
 
 export function approveRules(services: WorkbenchServices): ApproveRules {
@@ -94,7 +95,7 @@ export function webDecision(services: WorkbenchServices, input: unknown): "allow
 
 /** The tools whose `path` is read or written, by category. */
 const READ_TOOLS = new Set(["read_file", "list_dir"]);
-const WRITE_TOOLS = new Set(["edit_file", "write_file"]);
+const WRITE_TOOLS = PATH_WRITERS;
 
 /**
  * The decisions that aren't a page (D204): an MCP tool's, and the gate that asks before a

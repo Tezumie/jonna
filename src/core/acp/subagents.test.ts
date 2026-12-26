@@ -128,3 +128,24 @@ test("ChildLinks pairs by title, and keeps a launch that runs on", () => {
   links.step("call_4", launch("Runs on", true), true);
   assert.equal(links.parentOf(copilot("again")), null);
 });
+
+test("ChildLinks drops a launch its turn left running, so a later subagent doesn't take it", () => {
+  const launch = (description: string, background = false) => ({
+    agent: "general",
+    description,
+    task: "do it",
+    background,
+  });
+  const links = new ChildLinks();
+  // A stopped turn: the launching step never said it ended.
+  links.step("call_old", launch("Old"), false);
+  links.step("call_on", launch("Runs on", true), true);
+  links.settle(false);
+  // The next turn's subagent takes the one still running on, not the stale one.
+  assert.equal(links.parentOf(copilot("next")), "call_on");
+  assert.equal(links.parentOf(copilot("other")), null);
+  // The agent itself stopped: nothing is left to pair with.
+  links.step("call_bg", launch("Runs on too", true), true);
+  links.settle(true);
+  assert.equal(links.parentOf(copilot("late")), null);
+});

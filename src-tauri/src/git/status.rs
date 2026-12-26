@@ -108,7 +108,7 @@ pub fn parse_status(out: &str) -> GitStatus {
                 }
             }
             '?' | '!' => status.files.push(FileStatus {
-                path: rec[2..].into(),
+                path: rec.get(2..).unwrap_or_default().into(),
                 orig_path: None,
                 index: kind,
                 worktree: kind,

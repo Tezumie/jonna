@@ -111,3 +111,14 @@ test("a detached command of Copilot's is a background command", () => {
   assert.equal(backgroundId("<command started in detached background with shellId: 0>"), "0");
   assert.equal(backgroundReference({ shellId: "0", delay: 10 }), "0");
 });
+
+test("a shell's id sent as a number names the same command", () => {
+  const told = dialectUpdates("github.com/copilot/sessionEvent", {
+    sessionId: "s1",
+    type: "system.notification",
+    data: { kind: { type: "shell_detached_completed", shellId: 0 } },
+  });
+  assert.deepEqual(told?.updates, [{ sessionUpdate: "background_ended", id: "0", status: "done" }]);
+  assert.equal(backgroundReference({ shellId: 0 }), "0");
+  assert.equal(backgroundReference({ shellId: Number.NaN }), null);
+});

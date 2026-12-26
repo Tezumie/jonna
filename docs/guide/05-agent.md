@@ -13,9 +13,9 @@ hooks, MCP servers and the agent's settings.
 ## Open the agent
 
 - Press **Ctrl+L** (**Focus agent**) to jump to the agent's message box.
-- The **Channels** view in the activity bar lists every conversation: the Inbox, channels, tasks,
+- The **Chats** view in the activity bar lists every conversation: the Inbox, channels, tasks,
   direct messages and recent chats. See
-  [The Channels view](06-agents-channels.md#the-channels-view).
+  [The Chats view](06-agents-channels.md#the-chats-view).
 - Each conversation opens as a tab in the dock, so you can move it, split it or put it beside your
   editor like any other tab. [New agent session](command:agent.newSession) starts a fresh chat.
 
@@ -519,7 +519,7 @@ edits…**. It reports problems, most severe first, and changes nothing: the fin
 card, where a row opens the file at the line and **Fix** (or **Fix all**) asks the agent to fix
 them, switching the chat to Agent mode; its next report says what was fixed. `/review` does the
 same for your uncommitted changes with the chat's model. To have the reviewer look at every turn that
-changes files, see [Handing work to agents](06-agents-channels.md#handing-work-to-agents).
+changes files, see [Handing work to each other](06-agents-channels.md#handing-work-to-each-other).
 
 ## Go back to an earlier point
 
@@ -710,7 +710,7 @@ reload. It can also enter a worktree that already exists.
 
 ## Sessions and history
 
-- **Sessions…** (the clock button in the Channels view's title bar, or the chat's **⋯** menu)
+- **Sessions…** (the clock button in the Chats view's title bar, or the chat's **⋯** menu)
   lists every saved chat. [Sessions…](command:agent.showHistory)
 - The model names each chat in its first reply (`agent.autoTitle`). **Rename chat…** and **Pin
   chat** are in the chat's menus.
@@ -1029,7 +1029,7 @@ The agent's settings are under Settings → **Agent**. The ones that matter most
 | `agent.allowedCommands` | `[]` | Command prefixes the agent may run without asking. |
 | `agent.deniedCommands` | `[]` | Commands that still ask under `auto`. |
 | `agent.whileWorking` | `queue` | What a message sent while the agent works does (`queue`, `interrupt`). |
-| `agent.promptSuggestions.enabled` | `false` | After each turn, show what you might ask next as the message box's hint (the right arrow takes it). One more short model request a turn. |
+| `agent.promptSuggestions.enabled` | `true` | After each turn, show what you might ask next as the message box's hint (the right arrow takes it). One more short model request a turn. |
 | `agent.maxSteps` | `150` | Most model calls per message before the agent pauses (with Continue). |
 | `agent.verify` | `auto` | Check the agent's work with the project's tests before it's done. |
 | `agent.formatOnFinish` | `false` | Run the formatter on the files the agent changed. |

@@ -37,13 +37,9 @@ export function backgroundId(output: string): string | null {
 export function backgroundReference(rawInput: unknown): string | null {
   const input = record(rawInput);
   if (!input) return null;
-  return (
-    text(input.bash_id) ||
-    text(input.shell_id) ||
-    text(input.shellId) ||
-    text(input.task_id) ||
-    null
-  );
+  // An id may come as a number (Copilot's shells are numbered from 0).
+  const id = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? String(v) : text(v));
+  return id(input.bash_id) || id(input.shell_id) || id(input.shellId) || id(input.task_id) || null;
 }
 
 export type BackgroundEnd = "done" | "failed" | "stopped";

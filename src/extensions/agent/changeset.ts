@@ -71,6 +71,14 @@ export function reviewHunks(before: string, after: string): ReviewHunk[] {
 
 const BOM = "﻿";
 
+/**
+ * Whether a file starts with the UTF-8 byte order mark. Read from the bytes: decoding them to
+ * compare would drop the mark, and a file the agent wrote would lose it.
+ */
+export function startsWithBom(bytes: Uint8Array): boolean {
+  return bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+}
+
 const STALE =
   "The file changed since the agent proposed this, in the same lines; reject it and ask again.";
 
@@ -608,7 +616,7 @@ export class Changeset {
     if (await this.services.quickDiff.writeBuffer(path, text))
       return this.services.quickDiff.bufferText(path) ?? text;
     const before = await fsIpc.read(path).catch(() => null);
-    const bom = before ? new TextDecoder().decode(before.subarray(0, 3)) === BOM : false;
+    const bom = before ? startsWithBom(before) : false;
     await fsIpc.write(path, new TextEncoder().encode(bom ? BOM + text : text), "agent");
     this.services.events.emit(
       before ? "files.didChange" : "files.didCreate",

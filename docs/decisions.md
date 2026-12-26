@@ -168,6 +168,7 @@ unless noted.
 | · Other agents' plans and subagents: OpenCode's to-do tool on and read as the plan; Copilot's, OpenCode's and Qwen Code's subagents get rows of their own | D573 |
 | · OpenCode's and Copilot's own notifications, asked for: a subagent's work after the turn, which step launched which subagent, a detached command's end, Copilot's summary | D574 |
 | · The suggested next prompt is on by default | D575 |
+| · Before the first users: an audit of both kinds of agent (17 fixes), the remote server in release installers, the guide's first page | D576 |
 
 ## Seeded from PLAN §19
 
@@ -20387,3 +20388,79 @@ off; the setting's description says so. Someone who set it off keeps it off.
 
 **Checked.** tsc and biome, unit tests, `agent-suggest-next-d563` and `acp-sessions-d562`
 in the test app.
+
+## D576 — Before the first users: an audit of the agents, the remote server in installers
+
+The owner is about to look for the first outside users and asked for a careful pass: the
+IDE's own agent and the external ones read end to end for real bugs (gaps only noted), a
+once-over of the rest, then the suite and a release. Three readers took one area each;
+what follows was verified by reading the code, and by a unit test where the logic has one.
+
+**The IDE's own agent, fixed.**
+- An edit or a checkpoint restore dropped a file's UTF-8 BOM when the file wasn't open in
+  an editor: the check decoded the first three bytes and compared text, which is never the
+  mark. `startsWithBom` compares the bytes (`changeset.ts`, `sessionRewind.ts`). On Windows
+  PowerShell 5.1 misreads such a script afterwards.
+- A picture sent to a model that can't see ended the chat for good: the refusal came back
+  on every retry, the picture still in the history. A request with pictures refused before
+  anything streamed, with an error that reads as an image refusal, now marks the model
+  text-only for the window and takes the step again with the existing note
+  (`isImageRefusal`, `blindModels`).
+- A provider address that accepts a connection and never answers left model lists loading
+  and a turn stuck before its start, where Stop did nothing: list and details requests
+  give up after 20 s (`answeredInTime`).
+- `save_attachment`, `save_image` and `generate_image` with a path skipped the read-only,
+  protected-config and "edits: ask" gates, which matched `edit_file` and `write_file` by
+  name: one set, `PATH_WRITERS`.
+- `powershell -enc <base64>` passed the denylist and delete protection (PowerShell takes
+  any prefix of `-EncodedCommand`).
+- "Send now" showed and did nothing while the own agent summarized (`!== null` on a value
+  that is `undefined`); attachments were lost when a turn ended while a hook ran for a
+  joining message; the memory tidy-up could start twice.
+
+**External agents, fixed.**
+- A turn that failed (the agent's error, a rate limit, a crash, Stop on one that hung)
+  left its steps and subagent rows running for good: settled like any turn's end now.
+- An agent's process ending by itself never ended its rows; a crash mid-turn said only
+  "Connection closed" (now that it stopped, with its last error lines); a program that
+  isn't installed read "language server error: … not found on PATH" (now the agent's own
+  start message with its command line).
+- D574's background subagents of OpenCode were marked done at the first 2.5 s pause: once
+  the agent reports its children, a quiet pause doesn't end them.
+- A to-do step in a shape that can't be read emptied the plan; a launch left over from a
+  stopped turn or a replay could take a later subagent; commit messages and tidy-ups could
+  include a subagent's text (the one-shot reader knew only Claude Code's mark); a shell id
+  sent as a number was dropped.
+
+**The rest.**
+- Release installers never had the remote server: `release.yml` didn't build it and
+  `gen.mjs` bundles only what is on disk, so SSH, WSL and dev container folders answered
+  "This build of the IDE has no server for Linux" in every installed copy. The workflow
+  builds both musl targets before `gen.mjs` (`continue-on-error`: a failed server build
+  leaves that installer as before and doesn't stop a release). The owner asked for the
+  calls to be made; this changes what a release runs.
+- The guide's first page described the layout from before D473 (Welcome page and the
+  agent on the right); the README said sync isn't there; three dead links; the side view
+  was still "Channels" in five pages; one wrong default.
+- `git status` parsing indexed a record without checking its length.
+
+**Noted, not changed** (the owner's instruction for gaps):
+- An agent in Auto can change the IDE's own settings file through editor commands
+  (`editor.openFile` + `insertText` + `save` carry no path the gates see), and
+  `settings.set` guards fewer keys than `core/settings/guard.ts` lists (`agent.readOnlyPaths`,
+  `agent.readAloud.command`, `agent.voice.command`, `agent.ollama.url` among them).
+- `ask_agent` from a Plan or Ask chat starts the asked agent in its own mode.
+- "Always allow" on `find` or `awk` saves the bare program; a variable or alias as the
+  program passes delete protection; `get_state ide://settings` shows the model literal
+  tokens in `agent.mcpServers`.
+- Restricted mode doesn't lower Full access; a PreToolUse hook that crashes lets the call
+  through; no cap on background subagents; read-aloud goes on after its chat closes.
+- External agents: `terminal/create` runs without a card when the IDE asks (the protocol's
+  way: the agent asks first) and its `cwd` isn't confined; `host.update` ignores the
+  session id; a start failure prints the agent's arguments into the chat; the system's own
+  `OPENCODE_CONFIG_CONTENT` / `CODEX_CONFIG` is replaced for the agent; a replayed session
+  shows its last list as the live plan; `session/resume` is never used; a subagent can't
+  be stopped by itself; `acp.ts` is past the soft cap.
+
+**Checked.** tsc and biome; unit tests (new ones for each fix that has DOM-free logic);
+the external-agent scripts and the full UI suite before the release.

@@ -17,6 +17,19 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   the summary card. **OpenCode's background subagents** keep reporting after the turn ends.
 - **Suggested next prompts are on by default.** One more short model request a turn; turn it
   off under Settings → Agent → Conversation.
+- **SSH, WSL and dev container folders work from an installed copy.** Until now the
+  installers were built without the server those connections need.
+- Fixed: a file with a byte order mark (many PowerShell and .NET files) lost it when the
+  agent edited it or a checkpoint was restored.
+- Fixed: sending a picture to a model that can't see pictures broke the chat; the IDE now
+  notices, says so, and carries on without the picture.
+- Fixed: a model provider that never answers no longer leaves a chat stuck where Stop did
+  nothing.
+- Fixed: when an external agent crashed or failed a turn, its steps and Background tasks
+  rows kept spinning; a crash now says the agent stopped, with its last error lines, and
+  an agent that isn't installed is named as such.
+- The agent asks before saving a picture or attachment into protected folders, as it does
+  for other writes.
 - A finished task list from an external agent no longer stays under your next message.
 - Fixed: a chat's tab could show the logo of the agent picked last in another chat.
 - The suggested next prompt is taken with the right arrow, and the hint no longer names a key.

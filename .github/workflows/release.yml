@@ -53,7 +53,8 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          # The two musl targets are the remote server's (below).
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin,' || '' }}x86_64-unknown-linux-musl,aarch64-unknown-linux-musl
       - name: Linux system dependencies
         if: runner.os == 'Linux'
         run: |
@@ -67,6 +68,13 @@ jobs:
           $cmd = "artifact-signing-cli -e ${{ vars.AZURE_SIGNING_ENDPOINT }} -a ${{ vars.AZURE_SIGNING_ACCOUNT }} -c ${{ vars.AZURE_SIGNING_PROFILE }} -d ${{ github.event.repository.name }} %1"
           "IDE_WINDOWS_SIGN_COMMAND=$cmd" | Out-File -FilePath $env:GITHUB_ENV -Append
       - run: npm ci
+      # The server a window copies to an SSH, WSL or dev container machine (docs/remote.md):
+      # static Linux builds, bundled by gen.mjs when they exist. Until D576 no release had
+      # them, so remote folders couldn't connect from an installed copy. A build that fails
+      # here leaves that installer without the server, as before, and doesn't stop the release.
+      - name: Remote server for Linux machines
+        continue-on-error: true
+        run: node scripts/build-server.mjs
       - run: node scripts/gen.mjs
       # tauri-action looks for the Tauri config but skips git-ignored files, and ours is generated
       # and ignored: without this it reports "Failed to resolve Tauri path".

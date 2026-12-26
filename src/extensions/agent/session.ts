@@ -947,7 +947,8 @@ export class AgentSession {
   /** Whether Send now can hurry the waiting messages: a turn that reads them, or an external one. */
   canSendNow(): boolean {
     return (
-      !this.cancelled && (this.inTurn || (this.external !== null && this.status.peek() !== "idle"))
+      !this.cancelled &&
+      (this.inTurn || (this.external !== undefined && this.status.peek() !== "idle"))
     );
   }
 

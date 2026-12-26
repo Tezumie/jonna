@@ -318,3 +318,10 @@ test("the denylist sees a program run from git's config or the environment", () 
   ])
     assert.equal(commandDenied(line, deny), false, line);
 });
+
+test("commandDenied: PowerShell takes any prefix of -EncodedCommand", () => {
+  const deny = DEFAULT_DENIED_COMMANDS;
+  for (const flag of ["-e", "-en", "-enc", "-enco", "-EncodedCommand"])
+    assert.equal(commandDenied(`powershell ${flag} UgBtACAAcwByAGMA`, deny), true, flag);
+  assert.equal(commandDenied("pwsh -NoProfile -enc UgBtACAAcwByAGMA", deny), true);
+});

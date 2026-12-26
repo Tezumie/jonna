@@ -963,3 +963,14 @@ test("a to-do step's list is a plan's entries (D573)", () => {
     ],
   );
 });
+
+test("a to-do step whose list can't be read doesn't empty the plan", () => {
+  // Another tool's shape under the same name: no entry has `content`.
+  assert.equal(
+    todoCallEntries({ rawInput: { todos: [{ id: 1, title: "Draft", done: false }] } }),
+    null,
+  );
+  assert.equal(todoCallEntries({ rawInput: { todos: ["Draft", "Review"] } }), null);
+  // An empty list is the agent clearing its plan.
+  assert.deepEqual(todoCallEntries({ rawInput: { todos: [] } }), []);
+});

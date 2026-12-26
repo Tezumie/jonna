@@ -408,8 +408,15 @@ export function registerSendCommands(
           if (hook?.context) context.push(`From the user's hooks:\n${hook.context}`);
         }
         // The cards go with it, so Take back / Stop can put them back in the box (D160).
-        const queued = target.enqueue(text, context, { ...extras, uploads, paths: attached });
-        return { session: target.id, queued: queued.id };
+        // The turn may have ended or been stopped while the hook ran: the message and its cards
+        // go back to the box rather than being lost.
+        try {
+          const queued = target.enqueue(text, context, { ...extras, uploads, paths: attached });
+          return { session: target.id, queued: queued.id };
+        } catch (err) {
+          restore();
+          throw err;
+        }
       }
       const done = target.send(text, context, extras);
       if (wait === false) {

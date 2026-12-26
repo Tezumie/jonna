@@ -5657,3 +5657,21 @@ Use Claude Code as the chat's agent, with a folder open.
    right arrow in the empty box takes it.
 2. Settings → Agent → Conversation → **Suggest the next prompt** off: the next turn leaves
    the usual hint.
+
+## The audit before the first users (D576)
+
+1. Open a UTF-8 file with a byte order mark that is not open in an editor (a `.ps1` saved by
+   PowerShell ISE) and ask the agent to change one line: the file still starts with the mark
+   (`Format-Hex` shows `EF BB BF`).
+2. With a text-only model (DeepSeek, or a local model without vision), paste a screenshot and
+   send: a notice says the model can't see pictures and the turn goes on; the next message
+   works too.
+3. Set `agent.ollama.url` to an address that accepts connections and never answers: the
+   model list gives up after about 20 seconds and a message can still be sent to another
+   provider.
+4. In a Claude Code chat, end the agent's process from Task Manager during a turn: the chat
+   says the agent stopped running, its steps stop spinning, and Background tasks has
+   nothing left running.
+5. Add an external agent whose command doesn't exist: the message says "<name> didn't
+   start: … was not found on PATH" with its command line.
+6. From an installed copy (after the release), open an SSH or WSL folder: it connects.

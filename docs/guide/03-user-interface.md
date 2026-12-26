@@ -35,7 +35,7 @@ and notifications.
 
 One icon per side bar view: **Explorer** (Ctrl+Shift+E), **Search** (Ctrl+Shift+F), **Source
 control** (Ctrl+Shift+G), **Run and debug** (Ctrl+Shift+D), **Testing** (once tests are found),
-**Extensions** (Ctrl+Shift+X) and **Channels** (the agent's chats). Click the active icon to hide
+**Extensions** (Ctrl+Shift+X) and **Chats** (the agent's chats). Click the active icon to hide
 the side bar.
 
 - **Badges:** a number counts unsaved files (Explorer) or changes (Source control); a spinning

@@ -108,6 +108,16 @@ export class ChildLinks {
     if (at >= 0) this.waiting.splice(at, 1);
   }
 
+  /**
+   * The turn is over: a launch whose step never ended (a stopped turn) is over with it, and
+   * mustn't take a later turn's subagent. `all`: the agent stopped, so the ones started to run
+   * on are over too.
+   */
+  settle(all: boolean): void {
+    for (let at = this.waiting.length - 1; at >= 0; at--)
+      if (all || !this.waiting[at]?.launch.background) this.waiting.splice(at, 1);
+  }
+
   /** The step that launched the subagent of this key, when it is paired. */
   callOf(key: string): string | null {
     return this.paired.get(key) ?? null;

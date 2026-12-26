@@ -157,6 +157,18 @@ const FOLDER_TOOLS = new Set([
 
 /** Tools that work across the whole workspace without a path (every folder's files). */
 const WORKSPACE_TOOLS = new Set(["find_files", "search"]);
+/**
+ * The tools that write the file their `path` names: the file tools, and the ones that save an
+ * attachment or an image there. All of them meet the read-only and protected-config checks (a
+ * saved attachment could otherwise land in `.git/hooks` or an agent's settings file unasked).
+ */
+export const PATH_WRITERS: ReadonlySet<string> = new Set([
+  "edit_file",
+  "write_file",
+  "save_attachment",
+  "save_image",
+  "generate_image",
+]);
 
 /**
  * Every risky folder a built-in tool call would work in (D213; D251: each workspace folder on its
@@ -227,8 +239,7 @@ export function protectedTarget(
     const found = protectedConfig(inFolder, folder) ?? protectedConfig(abs, folder);
     return found ? { subject: shown, found } : null;
   };
-  if ((name === "edit_file" || name === "write_file") && typeof args.path === "string")
-    return check(args.path);
+  if (PATH_WRITERS.has(name) && typeof args.path === "string") return check(args.path);
   if (name === "run_command" && typeof args.command === "string") {
     const hit = commandTouchesConfig(args.command, folder);
     return hit ? { subject: hit.subject, found: hit } : null;
@@ -264,8 +275,7 @@ export function readOnlyTarget(
     `/${product.workspaceFolderName}/settings.json`,
   ];
   const paths: string[] = [];
-  if ((name === "edit_file" || name === "write_file") && typeof args.path === "string")
-    paths.push(args.path);
+  if (PATH_WRITERS.has(name) && typeof args.path === "string") paths.push(args.path);
   else if (name === "call_command" && root && typeof args.id === "string") {
     const command = services.dispatcher.list().find((c) => c.id === args.id);
     if (command && !command.effects.every((e) => e === "read"))

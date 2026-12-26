@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fsIpc } from "../../core/ipc/fs";
-import { looksBinary, readDiskForAgent } from "./changeset";
+import { looksBinary, readDiskForAgent, startsWithBom } from "./changeset";
 
 type Fs = { stat: typeof fsIpc.stat; read: typeof fsIpc.read };
 
@@ -431,4 +431,12 @@ test("D308/D309: changed-on-disk notes and the read guard", async () => {
     disk.delete("/w/c.ts");
     assert.match((await fileChangeNotes(services, cs, "s1")) ?? "", /c\.ts was deleted/);
   });
+});
+
+test("startsWithBom reads the bytes (decoding them first drops the mark)", () => {
+  assert.equal(startsWithBom(Uint8Array.from([0xef, 0xbb, 0xbf, 0x61])), true);
+  assert.equal(startsWithBom(Uint8Array.from([0x61, 0x62, 0x63])), false);
+  assert.equal(startsWithBom(new Uint8Array()), false);
+  // What the code did before: always "no mark".
+  assert.equal(new TextDecoder().decode(Uint8Array.from([0xef, 0xbb, 0xbf])), "");
 });

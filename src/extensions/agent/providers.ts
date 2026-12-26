@@ -170,7 +170,7 @@ export class ProviderRegistry {
       const results = await Promise.all(
         providers.map(async (p) => {
           try {
-            const models = await aiIpc.listModels(p);
+            const models = await answeredInTime(aiIpc.listModels(p), p.id);
             return { p, models, status: { ...p, state: "ok" as const, models: models.length } };
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
@@ -207,12 +207,15 @@ export class ProviderRegistry {
   detailsFor(choice: ModelChoice): Promise<ModelDetails> {
     let p = this.details.get(choice.key);
     if (!p) {
-      p = aiIpc.modelDetails(choice.provider, choice.model).catch(() => ({
-        tools: null,
-        thinking: null,
-        vision: null,
-        contextLength: null,
-      }));
+      const asked = answeredInTime(
+        aiIpc.modelDetails(choice.provider, choice.model),
+        choice.provider.id,
+      );
+      p = asked.catch((err) => {
+        // Not answered in time: asked again by the next turn, not unknown for good.
+        if (err instanceof NoAnswerError) this.details.delete(choice.key);
+        return { tools: null, thinking: null, vision: null, contextLength: null };
+      });
       this.details.set(choice.key, p);
     }
     return p;
@@ -240,4 +243,35 @@ export function describeModel(m: ModelChoice): string {
   if (m.info.parameterSize) parts.push(m.info.parameterSize);
   if (m.info.quantization) parts.push(m.info.quantization);
   return [m.provider.name, ...parts].join(" · ");
+}
+
+/** A provider that took the connection and then said nothing. */
+export class NoAnswerError extends Error {}
+
+/** How long a provider has to list its models or describe one. */
+const ANSWER_MS = 20_000;
+
+/**
+ * `request`, or a NoAnswerError once `ms` have passed. The backend limits how long connecting
+ * takes, not how long an answer does: an address that accepts the connection and never answers
+ * (another program on the port, a proxy holding it) would otherwise keep every model list
+ * loading and a turn waiting before it starts, with Stop doing nothing.
+ */
+export function answeredInTime<T>(request: Promise<T>, who: string, ms = ANSWER_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new NoAnswerError(`${who} timed out: no answer in ${Math.round(ms / 1000)} s.`)),
+      ms,
+    );
+    request.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
 }

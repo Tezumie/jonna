@@ -238,6 +238,7 @@ export class AcpClient {
     // What two agents send beside the protocol's own updates (D574), as updates.
     for (const method of DIALECT_NOTIFICATIONS)
       c.onNotification(method, (p) => {
+        if (method === "opencode/session/child_update") this.reportsChildren = true;
         const told = dialectUpdates(method, p);
         for (const update of told?.updates ?? [])
           host.update(told?.sessionId ?? "", update as SessionUpdate);
@@ -272,6 +273,12 @@ export class AcpClient {
       return {};
     });
   }
+
+  /**
+   * The agent tells of its subagents in notifications of their own, their end too (OpenCode,
+   * D574): one started to run on is over when the agent says so, not when it pauses.
+   */
+  reportsChildren = false;
 
   /** What the agent takes in a prompt besides text (images, embedded files). */
   promptCapabilities: { image?: boolean; embeddedContext?: boolean } = {};

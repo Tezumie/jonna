@@ -68,8 +68,7 @@ The user guide is inside Jonna (Help → Documentation) and in [`docs/guide/`](d
 ## Status
 
 An alpha. Windows is the system we test; the macOS and Linux installers are built by the same
-release and haven't been tried yet. Settings sync, spell check and real-time collaboration aren't
-there yet.
+release and haven't been tried yet. Spell check and real-time collaboration aren't there yet.
 
 ## Install
 

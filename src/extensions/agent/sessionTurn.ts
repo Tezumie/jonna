@@ -14,6 +14,7 @@ import {
   affordableOutput,
   ContextOverflowError,
   isContextOverflow,
+  isImageRefusal,
   isTransientError,
   isUsageLimit,
   type LoopDeps,
@@ -666,7 +667,7 @@ async function sendTurn(
     // The loop reads these from its deps: the new model's budget and vision from now on.
     if (turnDeps) {
       turnDeps.budgetChars = budgetChars;
-      turnDeps.vision = details.vision !== false;
+      turnDeps.vision = details.vision !== false && !blindModels.has(choice.key);
     }
     session.price = priceOf(session.services, session.providers, choice.key);
     session.addNotice(
@@ -1162,6 +1163,27 @@ From the user's hooks: ${words}`,
               session.clearRetryNotice();
               throw new ContextOverflowError(message);
             }
+            // The model reads text only and the provider refused the images (a pasted screenshot,
+            // the agent's own): the step is taken again without them, and the model is remembered,
+            // or every later request of the chat would fail the same way.
+            if (
+              !cancelled &&
+              !received &&
+              !session.cancelled &&
+              subSystem === null &&
+              turnDeps?.vision &&
+              messages.some((m) => m.images?.length) &&
+              isImageRefusal(message) &&
+              !isTransientError(message)
+            ) {
+              blindModels.add(choice.key);
+              turnDeps.vision = false;
+              session.clearRetryNotice();
+              session.addNotice(
+                `${choice.model} can't read images (${shortError(message)}): asked again without them.`,
+              );
+              throw new SwitchModelError(message);
+            }
             // A usage limit (a free tier's cap, a quota): the turn goes on with the agent's backup
             // model, after one retry for a limit that was only momentary (D254). Not for a
             // subagent sharing these requests: its loop has no model switch.
@@ -1227,7 +1249,7 @@ From the user's hooks: ${words}`,
       concurrent: (call) => runsAlongside(session, call.name),
       budgetChars,
       // Unknown (most OpenAI-compatible providers) counts as yes; Ollama reports it.
-      vision: details.vision !== false,
+      vision: details.vision !== false && !blindModels.has(choice.key),
       maxSteps: s.peek<number>("agent.maxSteps") || 150,
       // Messages sent while this turn runs join it at the next step (D151).
       // In a group chat, one that calls on another agent waits for its own round (D243).
@@ -1451,6 +1473,13 @@ ${stop.reason}`);
     if (!failed && !heldBack) suggestNext(session, choice);
   }
 }
+
+/**
+ * Models whose provider refused a request for its images (by key, for the window): they get the
+ * note that says images were attached instead. Most OpenAI-compatible servers don't say which
+ * models see images, so unknown counts as yes until one refuses.
+ */
+const blindModels = new Set<string>();
 
 /** The tools that rewrite a file from what they read of it (one edit of a file at a time, D253). */
 const FILE_WRITERS = new Set(["edit_file", "write_file"]);

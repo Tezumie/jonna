@@ -214,8 +214,7 @@ const INTERPRETERS = new Set([
   "osascript",
   "wsl",
 ]);
-const INLINE_CODE =
-  /^(?:-c|\/c|\/k|-command|-c[a-z]*|-encodedcommand|-e|--eval|-ec|-p|--print|-r)$/i;
+const INLINE_CODE = /^(?:-c|\/c|\/k|-command|-c[a-z]*|-en[a-z]*|-e|--eval|-ec|-p|--print|-r)$/i;
 
 /**
  * One chained part as words: quotes and escapes removed, prefixes skipped, program normalised.

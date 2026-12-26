@@ -3,7 +3,7 @@
 The IDE's agent works as a team. Besides the main agent there are agents of your own, each with
 its own instructions, model, mode, effort and access, and you talk to them the way you talk to
 people in a chat app: in channels, in direct messages and in threads. This page covers the team,
-creating and editing agents, the Channels view, channels, threads, group chats, task channels,
+creating and editing agents, the Chats view, channels, threads, group chats, task channels,
 schedules, helpers and subagents, worktree agents, and external agents such as Claude Code, Codex
 and Gemini CLI.
 
@@ -237,7 +237,7 @@ agents you pick.
   the chat to another agent with a prompt, and **Hand the chat to another agent…** in the command
   palette does it for any agent. To keep the chat as it is, fork it to that agent instead.
 - **Delegating is different:** the other agent does a task on its own and reports back, without
-  joining the conversation. See [Handing work to agents](#handing-work-to-agents).
+  joining the conversation. See [Handing work to each other](#handing-work-to-each-other).
 - **A group chat on an external agent** (Codex, Claude Code…) plays every member with it, except a
   member with its own model: that one answers on its model, and the external agent is told what it
   said.
@@ -283,7 +283,7 @@ messages, or to a new chat with one of your agents, so one agent can leave anoth
 - Schedules run only while the IDE is open. One that came due while it was closed runs once when
   the folder opens again.
 - The chat's details list its schedules (**Run now**, **Cancel**). The chat's **⋯** menu has
-  **Schedule a message…**, and the Channels view's **⋯** has **Scheduled messages** for the
+  **Schedule a message…**, and the Chats view's **⋯** has **Scheduled messages** for the
   whole folder. [Scheduled messages…](command:agent.schedules)
 
 ## Handing work to each other

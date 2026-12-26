@@ -224,7 +224,8 @@ export class MemoryStore {
     if (this.services.settings.peek<boolean>("agent.memory.autoTidyUp") !== false) {
       const since = Date.now() - (await this.stamp());
       const pending = (await this.recentSessions()).length;
-      if (since >= AUTO_AFTER_MS && pending >= AUTO_AFTER_SESSIONS) {
+      // Checked again: two chats ending together both get here after waiting above.
+      if (since >= AUTO_AFTER_MS && pending >= AUTO_AFTER_SESSIONS && !this.suggested) {
         this.suggested = true;
         void this.services.dispatcher
           .execute("agent.dream", { wait: false, background: true }, QUIET_USER)

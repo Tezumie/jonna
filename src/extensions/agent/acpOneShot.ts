@@ -5,7 +5,7 @@
 // it's stopped afterwards. Slower than a model API (the agent starts each time), so only the
 // features that aren't typed against (commit messages, memory) offer it.
 import { AcpClient, type AcpHost } from "../../core/acp/client";
-import { parentCallOf } from "../../core/acp/subagents";
+import { childMarkOf, parentCallOf } from "../../core/acp/subagents";
 import type { UsageSource } from "../../core/agent/usageLog";
 import { scratchIpc } from "../../core/ipc/agent";
 import { startStdioProcess } from "../../core/ipc/process";
@@ -46,7 +46,7 @@ export async function runAgentPrompt(
   const host: AcpHost = {
     update: (_sid, u) => {
       // Its own answer only: not what a subagent of its wrote (D562).
-      if (u.sessionUpdate !== "agent_message_chunk" || parentCallOf(u)) return;
+      if (u.sessionUpdate !== "agent_message_chunk" || parentCallOf(u) || childMarkOf(u)) return;
       const c = (u as { content?: { type?: string; text?: string } }).content;
       if (c?.type === "text" && typeof c.text === "string") answer += c.text;
     },

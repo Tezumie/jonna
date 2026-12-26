@@ -599,6 +599,18 @@ export function isContextOverflow(message: string): boolean {
 }
 
 /**
+ * A provider refusing a request because of the images in it: the model reads text only (most
+ * OpenAI-compatible servers don't say which of their models see images, so one is found out by
+ * asking). Only meaningful for a request that carried images.
+ */
+export function isImageRefusal(message: string): boolean {
+  if (/\b(401|402|403|429)\b|rate.?limit|quota|invalid api key/i.test(message)) return false;
+  return /image|vision|multi-?modal|content must be a string|expected `?text`?|unknown variant/i.test(
+    message,
+  );
+}
+
+/**
  * How long the provider asked to wait before trying again, from an error's text
  * ("… (429), retry after 20s": the backend adds it from the `retry-after` header), or null.
  * A minute at most: a longer wait is the user's to decide, not a retry's.

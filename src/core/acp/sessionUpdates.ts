@@ -128,13 +128,20 @@ export function planEntries(entries: unknown): PlanEntry[] {
 /**
  * A checklist an agent keeps with a to-do step and sends no plan for (D573: OpenCode's
  * `todowrite`, whose input is the whole list each time): that step's entries, or null for a
- * step that isn't one or carries no list yet (its input is still to come).
+ * step that isn't one or carries no list yet (its input is still to come). Null too for a list
+ * none of whose entries can be read (another tool's shape): an agent that also sends a plan
+ * would have it emptied by its own to-do step. An empty list is a cleared plan.
  */
 export function todoCallEntries(call: unknown): PlanEntry[] | null {
   const input = (call as { rawInput?: unknown } | null)?.rawInput as { todos?: unknown } | null;
   if (!Array.isArray(input?.todos)) return null;
+  const entries = todoEntries(input.todos);
+  return input.todos.length && !entries.length ? null : entries;
+}
+
+function todoEntries(todos: unknown[]): PlanEntry[] {
   return planEntries(
-    input.todos.map((t) => {
+    todos.map((t) => {
       const todo = t as { content?: unknown; status?: unknown } | null;
       // A step given up is over too: left as pending the list would never be finished.
       return {

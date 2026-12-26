@@ -7,6 +7,7 @@ import type { Item } from "../../core/agent/conversation";
 import { planFromItems } from "../../core/agent/plan";
 import { agentStoreIpc } from "../../core/ipc/agent";
 import { fsIpc } from "../../core/ipc/fs";
+import { startsWithBom } from "./changeset";
 import { newId } from "./ids";
 import { imagesToResend } from "./previews";
 import type { AgentSession } from "./session";
@@ -230,7 +231,7 @@ async function restoreFiles(
           session.services.events.emit("files.didDelete", { path: f.path });
         } else if (!(await session.services.quickDiff.writeBuffer(f.path, f.content))) {
           const old = await fsIpc.read(f.path).catch(() => null);
-          const bom = old ? new TextDecoder().decode(old.subarray(0, 3)) === "\uFEFF" : false;
+          const bom = old ? startsWithBom(old) : false;
           await fsIpc.write(
             f.path,
             new TextEncoder().encode(bom ? `\uFEFF${f.content}` : f.content),
