@@ -162,6 +162,7 @@ unless noted.
 | · A work line with nothing to open has no chevron and draws no card | D567 |
 | · The external agent's backend is split by what it does | D568 |
 | · The picture viewer's name stays on one line; a capture waits after a size change | D569 |
+| · CI keeps compiled Rust dependencies between runs; releases build from nothing | D570 |
 
 ## Seeded from PLAN §19
 
@@ -20152,3 +20153,23 @@ may be all of it, or WebView2's capture of a heavily scaled frame may need a loo
 
 **Checked.** tsc, biome; the viewer scripts (`agent-images-m7-110`, `agent-m6-55`) read the
 label's text, which is the same as before.
+
+## D570 — CI keeps compiled Rust dependencies between runs; releases build from nothing
+
+**Asked.** The owner asked why builds take so long. In CI and in a release nearly all of the
+time is Rust compiled from nothing: 745 packages each run, and the release profile's full
+LTO on one codegen unit (release 0.1.42: 19 min on Linux, 25 on Windows, 37 on macOS, where
+the universal build compiles twice).
+
+**Decided (the owner's call).** `ci.yml` uses `Swatinem/rust-cache@v2` in both jobs, on
+`src-tauri`. Its key holds the system, the compiler, the job and `Cargo.lock`, so a
+dependency or toolchain change starts fresh. Only runs on `main` save it (`save-if`):
+other branches and pull requests read `main`'s cache and add nothing to the repository's
+10 GB cache quota. `release.yml` is unchanged: a release compiles everything from source, so
+what ships never depends on a cache.
+
+**Not done.** Thin LTO for releases and an Apple Silicon only macOS build would shorten
+releases; both change what ships and were left.
+
+**Checked.** Nothing here can be run locally: the first push to `main` fills the cache and
+the one after shows the gain.

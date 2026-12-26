@@ -31,6 +31,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      # Compiled dependencies are kept between runs (D570): keyed on the system, the compiler and
+      # Cargo.lock. Only runs on main save it, so branches read it without filling the
+      # repository's cache quota. Releases (release.yml) build from nothing on purpose.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Linux system dependencies
         if: runner.os == 'Linux'
         run: |
@@ -68,6 +75,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+      # Its own cache: this job builds with other features than the one above.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Linux system dependencies
         run: |
           sudo apt-get update
