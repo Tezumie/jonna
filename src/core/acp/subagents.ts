@@ -101,6 +101,18 @@ export class ChildLinks {
     }
   }
 
+  /** The agent said which step launched a subagent (Copilot's events, D574). */
+  link(key: string, callId: string): void {
+    this.paired.set(key, callId);
+    const at = this.waiting.findIndex((w) => w.callId === callId);
+    if (at >= 0) this.waiting.splice(at, 1);
+  }
+
+  /** The step that launched the subagent of this key, when it is paired. */
+  callOf(key: string): string | null {
+    return this.paired.get(key) ?? null;
+  }
+
   /** The step that launched the subagent an update comes from, or null. */
   parentOf(update: unknown): string | null {
     const direct = parentCallOf(update);

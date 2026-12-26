@@ -12,6 +12,9 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
   and the list it keeps there is the plan under the message.
 - **Copilot's, OpenCode's and Qwen Code's subagents** have rows of their own in Background
   tasks, with what they wrote and did. Before, a subagent's text ran into the agent's answer.
+- **Copilot's detached commands** are listed in Background tasks and end when Copilot says
+  they have; two subagents it starts at once each keep their own work; its `/compact` shows
+  the summary card. **OpenCode's background subagents** keep reporting after the turn ends.
 - A finished task list from an external agent no longer stays under your next message.
 - Fixed: a chat's tab could show the logo of the agent picked last in another chat.
 - The suggested next prompt is taken with the right arrow, and the hint no longer names a key.

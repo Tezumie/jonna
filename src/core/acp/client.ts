@@ -5,6 +5,7 @@
 
 import { RpcConnection, type Transport } from "../lsp/jsonrpc";
 import { ASYNC_TASK_STOP, ASYNC_TASKS_META } from "./backgroundCommands";
+import { DIALECT_META, DIALECT_NOTIFICATIONS, dialectUpdates } from "./dialects";
 import { type AgentTurnUsage, type ModelTurnUsage, promptModelUsage, promptUsage } from "./display";
 import { type AcpModes, parseModes } from "./modes";
 import {
@@ -234,6 +235,13 @@ export class AcpClient {
       if (update && typeof update === "object") host.update(sessionId, update);
     });
     c.onNotification("quota/status_update", (p) => host.quota?.(p));
+    // What two agents send beside the protocol's own updates (D574), as updates.
+    for (const method of DIALECT_NOTIFICATIONS)
+      c.onNotification(method, (p) => {
+        const told = dialectUpdates(method, p);
+        for (const update of told?.updates ?? [])
+          host.update(told?.sessionId ?? "", update as SessionUpdate);
+      });
     c.onRequest("session/request_permission", (p) =>
       host
         .requestPermission(p as Parameters<AcpHost["requestPermission"]>[0])
@@ -315,7 +323,8 @@ export class AcpClient {
           session: sessionCapabilities({ suggestions: options.suggestions === true }),
           // An agent that reports its own background tasks does to a client that says so (D525);
           // a subagent's own words come with its steps (D562).
-          _meta: { ...ASYNC_TASKS_META, "subagent-transcript": true },
+          // And what OpenCode and Copilot send only when asked (D574, dialects.ts).
+          _meta: { ...ASYNC_TASKS_META, "subagent-transcript": true, ...DIALECT_META },
         },
         clientInfo: { name: clientName, version: "1" },
       },

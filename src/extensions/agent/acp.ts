@@ -22,6 +22,7 @@ import {
   type SessionUpdate,
   type ToolCallFields,
 } from "../../core/acp/client";
+import { dialectUpdate } from "../../core/acp/dialects";
 import { mcpToolOf, packageRunner, prettyCommand, updateCost } from "../../core/acp/display";
 import { writesWithoutAsking } from "../../core/acp/modes";
 import { isTodoCall, planEntries, todoCallEntries } from "../../core/acp/sessionUpdates";
@@ -356,6 +357,20 @@ export class AcpBackend {
     }
     if (u.sessionUpdate === "usage_update") {
       this.onUsage(u);
+      return;
+    }
+    // What OpenCode and Copilot say beside the protocol (D574): which step launched a
+    // subagent, a subagent's end, a detached command's end.
+    const said = dialectUpdate(u);
+    if (said) {
+      if (this.replaying || this.loading) return;
+      if (said.sessionUpdate === "child_link") this.links.link(said.child, said.toolCallId);
+      else if (said.sessionUpdate === "background_ended")
+        this.background.ended(said.id, said.status);
+      else {
+        const launch = this.links.callOf(said.child);
+        if (launch) this.subagents.finish(this.subagentOf(launch), said.status);
+      }
       return;
     }
     // A background task of its own that it reports (D525).

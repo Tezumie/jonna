@@ -9,6 +9,7 @@ import {
   parseSettings,
   type SessionUpdate,
 } from "./client";
+import { DIALECT_META } from "./dialects";
 
 function pipe() {
   const a = new Emitter<string>();
@@ -303,6 +304,8 @@ test("initialize: what the client declares, and the agent's session abilities (D
     _meta: {
       jetbrains: { air: { version: 1, capabilities: ["asyncTasks"] } },
       "subagent-transcript": true,
+      // What OpenCode and Copilot send only when asked (D574).
+      ...DIALECT_META,
     },
   });
 

@@ -14,7 +14,10 @@ export function backgroundCommand(
 ): { command: string; description: string } | null {
   const input = record(rawInput);
   if (!input) return null;
-  if (input.run_in_background !== true && input.runInBackground !== true) return null;
+  // Claude Code's flag, or Copilot's `mode: "async"` (D574).
+  const background =
+    input.run_in_background === true || input.runInBackground === true || input.mode === "async";
+  if (!background) return null;
   const command = text(input.command);
   // A subagent started in the background has a prompt, not a command: not this.
   return command ? { command, description: text(input.description) } : null;
@@ -22,14 +25,25 @@ export function backgroundCommand(
 
 /** The id the agent gave a command it started ("… running in background with ID: b8c6"). */
 export function backgroundId(output: string): string | null {
-  return /running in (?:the )?background with ID:\s*([\w-]+)/i.exec(output)?.[1] ?? null;
+  return (
+    /running in (?:the )?background with ID:\s*([\w-]+)/i.exec(output)?.[1] ??
+    // Copilot: "<command started in detached background with shellId: 0>".
+    /started in (?:detached )?background with shellId:\s*([\w-]+)/i.exec(output)?.[1] ??
+    null
+  );
 }
 
 /** The background command a later step reads or stops, by the id in its input. */
 export function backgroundReference(rawInput: unknown): string | null {
   const input = record(rawInput);
   if (!input) return null;
-  return text(input.bash_id) || text(input.shell_id) || text(input.task_id) || null;
+  return (
+    text(input.bash_id) ||
+    text(input.shell_id) ||
+    text(input.shellId) ||
+    text(input.task_id) ||
+    null
+  );
 }
 
 export type BackgroundEnd = "done" | "failed" | "stopped";

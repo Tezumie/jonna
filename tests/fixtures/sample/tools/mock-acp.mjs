@@ -611,6 +611,126 @@ async function d573Prompt(id, sessionId, blocks) {
     send({ id, result: { stopReason: "end_turn" } });
     return true;
   };
+  // D574 (acp-dialects-d574.jsonc): what two agents send beside the protocol when asked.
+  // "d574-events": two subagents at once, the second speaking first, with the agent's event
+  // saying which step launched it (as Copilot's), and a detached command whose end comes as an
+  // event after the turn. "d574-after": a subagent started to run on, whose words and end come
+  // after the turn in a notification of the agent's own (as OpenCode's).
+  if (text.includes("d574-events")) {
+    const event = (type, data, agentId) =>
+      send({
+        method: "github.com/copilot/sessionEvent",
+        params: { sessionId, type, data, ...(agentId && { agentId }) },
+      });
+    for (const [toolCallId, description] of [
+      ["ev1", "First haiku"],
+      ["ev2", "Second haiku"],
+    ])
+      update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId,
+        title: description,
+        kind: "other",
+        status: "pending",
+        rawInput: { description, prompt: "Write one haiku.", agent_type: "general-purpose" },
+      });
+    const second = { "github.com/copilot": { agentId: "ev-b" } };
+    event("subagent.started", { toolCallId: "ev2", agentName: "general-purpose" }, "ev-b");
+    say("EVENT-SECOND-WORDS snow on the gate.", second);
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "ev2-a",
+      title: "EVENT-SECOND-STEP count syllables",
+      kind: "other",
+      status: "completed",
+      _meta: second,
+    });
+    update(sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "ev1",
+      status: "completed",
+    });
+    await new Promise((r) => setTimeout(r, 300));
+    update(sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "ev2",
+      status: "completed",
+    });
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "evsh",
+      title: "node mock-detached.js",
+      kind: "execute",
+      status: "pending",
+      rawInput: { command: "node mock-detached.js", mode: "async", detach: true },
+    });
+    update(sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "evsh",
+      status: "completed",
+      content: [
+        {
+          type: "content",
+          content: {
+            type: "text",
+            text: "<command started in detached background with shellId: 7>",
+          },
+        },
+      ],
+    });
+    say("MOCK events done.");
+    setTimeout(
+      () =>
+        event("system.notification", {
+          content: "Detached shell has completed.",
+          kind: { type: "shell_detached_completed", shellId: "7" },
+        }),
+      4000,
+    );
+    return done();
+  }
+  if (text.includes("d574-after")) {
+    const child = (rest) =>
+      send({
+        method: "opencode/session/child_update",
+        params: {
+          rootSessionId: sessionId,
+          childSessionId: "ses_late",
+          parentSessionId: sessionId,
+          depth: 1,
+          title: "Late haiku",
+          ...rest,
+        },
+      });
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "late1",
+      name: "subagent",
+      title: "subagent",
+      kind: "think",
+      status: "completed",
+      rawInput: {
+        agent: "general",
+        description: "Late haiku",
+        prompt: "Write later.",
+        background: true,
+      },
+    });
+    say("MOCK after started.");
+    setTimeout(
+      () =>
+        child({
+          type: "update",
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "LATE-CHILD-WORDS frost on the pane." },
+          },
+        }),
+      3000,
+    );
+    setTimeout(() => child({ type: "status", status: "completed" }), 4500);
+    return done();
+  }
   if (text.includes("d573-todo")) {
     const list = (status, statuses) =>
       update(sessionId, {

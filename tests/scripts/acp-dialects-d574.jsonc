@@ -1,0 +1,125 @@
+// D574: what two agents send beside the protocol's own updates, when the client asks for it,
+// against the mock ACP agent started with --d573. An event of the agent's own says which step
+// launched a subagent, so two started at once aren't mixed up when the second speaks first; a
+// detached command's end comes as an event after the turn; a subagent started to run on sends
+// its words and its end after the turn, in a notification of the agent's own.
+{
+  "name": "acp-dialects-d574",
+  "startLayout": "agent",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Dialects agent": {
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/mock-acp.mjs", "--d573"]
+          }
+        }
+      }
+    },
+    { "run": "agent.newSession", "save": "main" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Dialects agent" },
+      "expect": { "model": "acp/Dialects agent" },
+      "timeoutMs": 30000
+    },
+
+    // ---- 1. The agent's event names the launching step; a detached command's end ----
+    {
+      "name": "the answer is the agent's own words only",
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "Please run d574-events", "wait": true },
+      "expect": {
+        "answer": { "$contains": "MOCK events done.", "$not": { "$contains": "EVENT-SECOND" } }
+      }
+    },
+    {
+      "name": "the second subagent has the step, the first none; the command still runs",
+      "state": "ide://agent/background",
+      "expect": {
+        "session": "${main.session}",
+        "running": { "$contains": "mock-detached" },
+        "finished": [
+          { "kind": "subagent", "title": "Second haiku", "status": "done", "steps": 1 },
+          { "kind": "subagent", "title": "First haiku", "status": "done", "steps": 0 },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 3000,
+      "save": "events"
+    },
+    {
+      "run": "agent.showBackgroundTasks",
+      "input": { "session": "${main.session}", "task": "${events.finished.0.id}" }
+    },
+    {
+      "name": "the second subagent's words are in its own run",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask-transcript", "limit": 5, "html": 20000 },
+      "expect": { "$contains": "EVENT-SECOND-WORDS snow" },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the agent's event ends the detached command",
+      "state": "ide://agent/background",
+      "expect": {
+        "running": { "$length": 0 },
+        "finished": { "$contains": "mock-detached" }
+      },
+      "timeoutMs": 10000
+    },
+
+    // ---- 2. A subagent that runs on: its words and its end come after the turn ----
+    {
+      "name": "the turn ends with the subagent still running",
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "Please run d574-after", "wait": true },
+      "expect": { "answer": { "$contains": "MOCK after started." } }
+    },
+    {
+      "name": "its run goes on after the turn",
+      "state": "ide://agent/background",
+      "expect": {
+        "running": [{ "kind": "subagent", "title": "Late haiku" }, { "$exists": false }]
+      },
+      "timeoutMs": 2000,
+      "save": "late"
+    },
+    {
+      "name": "the agent's notification ends it",
+      "state": "ide://agent/background",
+      "expect": {
+        "running": { "$length": 0 },
+        "finished": [{ "kind": "subagent", "title": "Late haiku", "status": "done" }]
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "name": "what it wrote after the turn stays out of the chat",
+      "state": "ide://agent/session",
+      "expect": { "items": { "$not": { "$contains": "LATE-CHILD" } } },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "agent.showBackgroundTasks",
+      "input": { "session": "${main.session}", "task": "${late.running.0.id}" }
+    },
+    {
+      "name": "and is in the subagent's run",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask-transcript", "limit": 5, "html": 20000 },
+      "expect": { "$contains": "LATE-CHILD-WORDS frost" },
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

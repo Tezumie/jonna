@@ -5636,3 +5636,16 @@ Use Claude Code as the chat's agent, with a folder open.
    the plan shows as before, and the subagent has its own row instead of writing into the
    answer.
 4. Claude Code and Codex chats behave as in D571 and D572.
+
+## OpenCode's and Copilot's own notifications (D574)
+
+1. In a Copilot chat: "Start two subagents at the same time: one writes a haiku about rain,
+   the other about snow. Then show both." Background tasks has two rows, each with its own
+   haiku (not swapped, not both in one).
+2. In the same chat: "Start a detached background shell that prints 1 to 5, one per second,
+   and reply at once without waiting." A command row shows as running in Background tasks
+   and ends by itself a few seconds later.
+3. `/compact` in that chat: the chat shows the summary card.
+4. In an OpenCode chat: "Start a subagent in the background to write a haiku about frost.
+   Don't wait for it; reply STARTED." The turn ends; the subagent's row stays running, gets
+   its haiku, then shows as done.

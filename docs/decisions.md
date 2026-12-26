@@ -166,6 +166,7 @@ unless noted.
 | · The Claude Code adapter starts with its to-do tools on, so its plan shows | D571 |
 | · Codex's plan tool on too; a finished plan leaves with the next message; the right arrow takes a suggestion | D572 |
 | · Other agents' plans and subagents: OpenCode's to-do tool on and read as the plan; Copilot's, OpenCode's and Qwen Code's subagents get rows of their own | D573 |
+| · OpenCode's and Copilot's own notifications, asked for: a subagent's work after the turn, which step launched which subagent, a detached command's end, Copilot's summary | D574 |
 
 ## Seeded from PLAN §19
 
@@ -20314,3 +20315,56 @@ the table are from reading, not from a run.
 **Checked.** Unit tests for the marks, the launches, the pairing, the to-do reading and the
 launch environment; tsc and biome; `acp-dialects-d573` in the test app against the mock.
 With the real agents: by the owner in the dev build.
+
+## D574 — OpenCode's and Copilot's own notifications, asked for at the start
+
+D573 left two things: a subagent OpenCode starts to run on wasn't heard of after the turn,
+and Copilot's subagents were paired with their launching steps by order, which can be wrong
+when two start at once. Both agents send more to a client that asks. The IDE now asks, in
+`clientCapabilities._meta` (`DIALECT_META`, `core/acp/dialects.ts`), for every agent: one
+that knows neither key ignores them.
+
+**OpenCode: `opencode/child-session-updates`.** A subagent's updates and its state then
+come as `opencode/session/child_update` and not in the parent's stream, and go on after
+the turn that started it. Run against OpenCode 2.2.5: a subagent started in the background
+sent its steps, its words and `status: completed` after `end_turn`.
+
+**Copilot: `github.com/copilot.events`.** Six event names: `subagent.started`,
+`subagent.completed`, `subagent.failed`, `system.notification`,
+`session.compaction_start`, `session.compaction_complete`. They come as
+`github.com/copilot/sessionEvent`. Run against Copilot CLI 1.0.129 with exactly this list:
+two subagents started in one message were each named with their launching step
+(`data.toolCallId` + `agentId`); a detached shell's end came as a `system.notification` of
+kind `shell_detached_completed` with its `shellId`; `/compact` sent a start and a complete
+with `summaryContent`.
+
+**How they are read.** `dialectUpdates` turns both notifications into session updates the
+chat already reads, so nothing new runs beside `onUpdate`:
+- a child session's update is passed on with its mark (D573 routes it to the subagent);
+- Copilot's compaction events become `compaction_update`, the card the chat has (D562);
+- three kinds of our own: `child_link` (this subagent was launched by this step:
+  `ChildLinks.link`, which beats the pairing by order), `child_ended` (ends a run started
+  to run on, which no step's end does) and `background_ended` (ends a background command
+  by the id the agent gave it).
+
+**Copilot's detached commands are background commands.** A step whose input says
+`mode: "async"` is one (as Claude Code's `run_in_background`), its id is read from
+"started in detached background with shellId: N", and a later step naming `shellId` reads
+it. So it has a row in Background tasks that ends when Copilot says so.
+
+**Still not possible.** OpenCode says nothing when a background shell of its own ends, with
+or without the capability, and the next message doesn't bring what it wrote meanwhile
+(probed: the reply to the next prompt was the only thing sent). Its background shells are
+therefore not listed as background commands: a row that could never end would be worse.
+Copilot's detached shell has no live output: what it printed shows when the agent reads it.
+
+**Worries.** The capability changes where OpenCode sends a child's updates; an OpenCode
+older than the notification would ignore the key and keep the marked updates D573 reads.
+Copilot's `/compact` also answers with a plain message, so the chat shows that and the
+card. Event names Copilot doesn't know were accepted in the probe (`subagent.failed` was
+never seen sent).
+
+**Checked.** Unit tests for the notifications, the link and the detached command; tsc and
+biome; `acp-dialects-d574` in the test app against the mock, with `acp-dialects-d573`,
+`acp-sessions-d562`, `acp-parity-d489` and `acp-live-output-d561` rerun. Both agents by
+themselves with the IDE's own capabilities; in the IDE: by the owner in the dev build.

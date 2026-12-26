@@ -132,6 +132,13 @@ export class AgentBackgroundCommands {
     if (how) entry.end(how);
   }
 
+  /** The agent said the command it gave this id is over (Copilot's detached shell, D574). */
+  ended(agentId: string, how: BackgroundEnd): void {
+    this.running()
+      .find((e) => e.agentId === agentId)
+      ?.end(how);
+  }
+
   /** The agent's own report of a task: its start, what changed, its end. */
   reported(u: AsyncTaskUpdate): void {
     this.reports = true;

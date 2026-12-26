@@ -132,6 +132,11 @@ export class AgentSubagents {
     subagentRuns.changed();
   }
 
+  /** The agent said a subagent is over (D574): one started to run on ends here. */
+  finish(child: Child, status: Exclude<TaskStatus, "running">): void {
+    if (child.run.status === "running") this.end(child, status);
+  }
+
   /** A subagent of the agent's still runs. */
   anyRunning(): boolean {
     return [...this.children.values()].some((c) => c.run.status === "running");

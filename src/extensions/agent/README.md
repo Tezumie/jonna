@@ -560,7 +560,8 @@ Agent ergonomics (D191):
   D573). Agents differ in how they mark a subagent's updates and keep a checklist:
   `core/acp/subagents.ts` (`parentCallOf`, `childMarkOf`, `ChildLinks`) and
   `todoCallEntries` in `core/acp/sessionUpdates.ts` read each one's way (D573 lists what
-  each agent sends).
+  each agent sends). `core/acp/dialects.ts` asks OpenCode and Copilot for their own
+  notifications and turns them into session updates (D574).
 - `mcp.ts`: servers from `agent.mcpServers`, the user's `mcp.json`, the folder's mcp.json files
   (trusted folders, approved once), other tools' configs (`agent.mcp.discovery`) and extensions
   (`core/mcp/config.ts` merges them). Password inputs live in Rust's secret store; remote
