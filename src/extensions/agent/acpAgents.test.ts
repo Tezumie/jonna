@@ -39,3 +39,13 @@ test("the Codex adapter starts with its plan tool on (D572)", () => {
   // A config of the user's own replaces it whole.
   assert.equal(launchEnv({ ...preset, env: { CODEX_CONFIG: "{}" } }).CODEX_CONFIG, "{}");
 });
+
+test("OpenCode starts with its to-do tool on (D573)", () => {
+  const env = launchEnv({
+    name: "OpenCode V2",
+    command: "C:/Users/me/AppData/Roaming/app/acp-agents/opencode-v2/2.1.4/opencode.exe",
+    args: ["acp"],
+  });
+  assert.deepEqual(JSON.parse(env.OPENCODE_CONFIG_CONTENT ?? ""), { experimental: { todo: true } });
+  assert.deepEqual(launchEnv({ name: "OpenCode", command: "opencode", args: ["acp"] }), env);
+});

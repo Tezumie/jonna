@@ -556,7 +556,11 @@ Agent ergonomics (D191):
   `acpAgents.ts` (split from `acp.ts`, D245): the agents it knows (`ACP_PRESETS`, extensions',
   registry-installed, `agent.externalAgents`: `externalAgents()`) and their command lines
   (`helpChoices`, `shellArg`, `helpCommandLine`), plus `launchEnv`: the environment a chat's
-  agent starts with (the Claude Code adapter gets its to-do tools turned on, D571).
+  agent starts with (Claude Code, Codex and OpenCode get their to-do tools turned on, D571 to
+  D573). Agents differ in how they mark a subagent's updates and keep a checklist:
+  `core/acp/subagents.ts` (`parentCallOf`, `childMarkOf`, `ChildLinks`) and
+  `todoCallEntries` in `core/acp/sessionUpdates.ts` read each one's way (D573 lists what
+  each agent sends).
 - `mcp.ts`: servers from `agent.mcpServers`, the user's `mcp.json`, the folder's mcp.json files
   (trusted folders, approved once), other tools' configs (`agent.mcp.discovery`) and extensions
   (`core/mcp/config.ts` merges them). Password inputs live in Rust's secret store; remote

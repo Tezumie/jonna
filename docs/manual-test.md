@@ -5622,3 +5622,17 @@ Use Claude Code as the chat's agent, with a folder open.
    Tab does not.
 4. Open a Claude Code chat and a Codex chat as two tabs, and switch between them: each tab
    keeps its own agent's logo.
+
+## Other agents' plans and subagents (D573)
+
+1. In a new OpenCode chat: "Make a three-step to-do list for writing a haiku about rain,
+   then do the steps and tick them off as you go." A plan shows under the message and ticks
+   off; no "todowrite" steps show in the chat.
+2. In the same chat: "Use a subagent to write a haiku about snow, then tell me which line
+   you like best." The launching step shows in the chat; the subagent has a row in
+   Background tasks with its task and what it wrote; the chat's answer is the agent's own
+   words only.
+3. The same two prompts in a Copilot chat (signed in with `copilot` in a terminal first):
+   the plan shows as before, and the subagent has its own row instead of writing into the
+   answer.
+4. Claude Code and Codex chats behave as in D571 and D572.

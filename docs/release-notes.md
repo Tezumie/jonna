@@ -8,6 +8,10 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - Fixed: Claude Code's task list never showed under its message. Its sessions had no to-do
   tool; the IDE now starts it with that tool on. The same for Codex, which wrote its
   checklist into the message again at every change.
+- **OpenCode's task list shows** as the chat's plan: its to-do tool is turned on at launch,
+  and the list it keeps there is the plan under the message.
+- **Copilot's, OpenCode's and Qwen Code's subagents** have rows of their own in Background
+  tasks, with what they wrote and did. Before, a subagent's text ran into the agent's answer.
 - A finished task list from an external agent no longer stays under your next message.
 - Fixed: a chat's tab could show the logo of the agent picked last in another chat.
 - The suggested next prompt is taken with the right arrow, and the hint no longer names a key.

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   blocksText,
+  isTodoCall,
   MessageCursors,
   noticeLine,
   parseCompaction,
@@ -15,6 +16,7 @@ import {
   planOwner,
   type SessionCursor,
   sessionCapabilities,
+  todoCallEntries,
 } from "./sessionUpdates";
 
 /** What no parser may throw on: an agent's bug, or a draft that changed. */
@@ -931,4 +933,33 @@ test("what the agent can do with sessions", () => {
   for (const sessionCapabilities of [undefined, null, 5, "fork", true, [], {}])
     assert.deepEqual(parseSessionAbilities({ sessionCapabilities }), none);
   for (const g of GARBAGE) assert.deepEqual(parseSessionAbilities(g), none);
+});
+
+test("a to-do step's list is a plan's entries (D573)", () => {
+  assert.equal(isTodoCall({ name: "todowrite", title: "todowrite" }), true);
+  assert.equal(isTodoCall({ title: "todo_write" }), true);
+  assert.equal(isTodoCall({ title: "Set 3 todo(s)" }), false);
+  assert.equal(isTodoCall({ title: "Write todowrite notes" }), false);
+  // The step's start has no list yet.
+  assert.equal(todoCallEntries({ rawInput: {} }), null);
+  assert.equal(todoCallEntries({}), null);
+  assert.deepEqual(
+    todoCallEntries({
+      rawInput: {
+        todos: [
+          { content: "Draft the haiku", status: "completed" },
+          { content: "Review", status: "in_progress" },
+          { content: "Polish", status: "pending" },
+          { content: "Skipped", status: "cancelled" },
+          { content: "  ", status: "pending" },
+        ],
+      },
+    }),
+    [
+      { text: "Draft the haiku", status: "done" },
+      { text: "Review", status: "in_progress" },
+      { text: "Polish", status: "pending" },
+      { text: "Skipped", status: "done" },
+    ],
+  );
 });

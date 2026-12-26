@@ -165,6 +165,7 @@ unless noted.
 | · CI keeps compiled Rust dependencies between runs; releases build from nothing | D570 |
 | · The Claude Code adapter starts with its to-do tools on, so its plan shows | D571 |
 | · Codex's plan tool on too; a finished plan leaves with the next message; the right arrow takes a suggestion | D572 |
+| · Other agents' plans and subagents: OpenCode's to-do tool on and read as the plan; Copilot's, OpenCode's and Qwen Code's subagents get rows of their own | D573 |
 
 ## Seeded from PLAN §19
 
@@ -20236,3 +20237,80 @@ the agent's process.
 **Checked.** Unit tests for `launchEnv`; the Codex adapter by itself with and without the
 config; tsc and biome. `agent-suggest-next-d563` is updated for the key but was not rerun
 (the test app was not rebuilt); in the IDE: by the owner in the dev build.
+
+## D573 — Other agents' plans and subagents: what each one sends, and what the IDE now reads
+
+After D571 and D572 the owner asked for the same check on the other agents: which of them
+show a plan, subagents and background work, and what is missing. Copilot CLI 1.0.129 and
+OpenCode 2.1.4 / 2.2.5 were run on the owner's machine; Gemini CLI 0.74.1 and Qwen Code
+0.32.0 were started as far as `initialize` (no sign-in) and otherwise read from their
+packages; eleven more were read from source, binaries and other clients' code, and not run.
+
+**What each sends.**
+
+| Agent | Plan | Subagents | Needs |
+|---|---|---|---|
+| Claude Code | `plan` | marked with the launching step | its switch (D571) |
+| Codex | `plan_update` | none over ACP | its switch (D572) |
+| Copilot | `plan`, unasked | in the same session, marked with the subagent's id | reading the mark (here) |
+| OpenCode | a `todowrite` step, no plan | marked with the child session | its switch and both readings (here) |
+| Kilo | a `todowrite` step, on by default | a `task` step; the child's updates are dropped by Kilo | the to-do reading (here) |
+| Qwen Code | `plan`, with `tools.todoWrite.enabled` | marked with the launching step | the mark (here); the switch is not set |
+| Gemini CLI | nothing: a to-do call arrives as a step with no content | one flat step | nothing helps |
+| Amp (amp-acp), Grok, Mistral Vibe, Kimi Code | `plan`, unasked (from source) | one step | nothing |
+| Cursor | `plan` (from other clients' code) | needs `_meta.subagents` and two update kinds of its own | not done |
+| Goose | none; its to-do tool is free text | a `delegate` step | not done |
+| Cline, Auggie 1.x | none: no to-do tool | one step | nothing possible |
+| Droid, Junie | unknown | one step | unknown |
+
+**OpenCode's switch.** Its `todowrite` tool is off unless config says `experimental.todo`.
+`launchEnv` adds `OPENCODE_CONFIG_CONTENT` (config as text, on top of the user's own files)
+for a command or argument naming `opencode`. With it the model keeps a list (four to-do
+steps in the probe, none without).
+
+**A to-do step is the plan.** OpenCode and Kilo send no plan update: the list is the
+step's input, whole each time (`rawInput.todos`). A step named or titled `todowrite` /
+`todo_write` is now read as the chat's plan (`todoCallEntries`), or the subagent's own when
+a subagent made it, and is not shown as a step. A cancelled entry counts as done, so a list
+can finish (D572 drops a finished one).
+
+**Whose update it is.** Until now only Claude Code's mark was read
+(`_meta.claudeCode.parentToolUseId`), so another agent's subagent wrote into the agent's
+answer. Now also:
+- Qwen Code names the launching step: `_meta.parentToolCallId`.
+- Copilot names the subagent, not the step: `_meta["github.com/copilot"].agentId`.
+- OpenCode names the child session: `_meta["opencode/child-session"]` (`id`, `title`).
+
+The last two need pairing with a launch, which `ChildLinks` does: by the title when the
+mark has one (OpenCode's is the launch's description), else the oldest launch still running
+with no subagent yet, else the latest one started to run on. A subagent with no launch to
+take stays the agent's own, as before. A launch is also read from Copilot's `agent_type`
+and OpenCode's `agent` + `prompt` (with `background`).
+
+**Not done, and why.**
+- Qwen Code's switch is a settings key with no flag or variable: it needs a settings file
+  written somewhere and `QWEN_CODE_SYSTEM_DEFAULTS_PATH` pointed at it. Not built without a
+  signed-in Qwen to prove it; a user can set `tools.todoWrite.enabled` in their own Qwen
+  settings and the plan shows.
+- OpenCode's cleaner route (the `opencode/child-session-updates` capability and its
+  `opencode/session/child_update` notification) and Copilot's events opt-in: the marks do
+  the job without them.
+- Background work that ends after the turn: OpenCode doesn't tell the client (a later
+  `session/load` shows the agent did go on); Copilot's detached shells are its own and only
+  their start and a later read show. Nothing to switch on in either.
+- Cursor's `_meta.subagents` and its own requests (`cursor/create_plan` waits for an
+  answer; unknown requests get "method not found" at once, as before): known only from two
+  other clients' code, so not built blind.
+- Gemini CLI: its ACP layer sends no plan and drops the to-do call's content. Upstream's.
+- Goose: `--with-builtin developer,todo` gives a free-text note its own instructions say
+  needn't be ticked off. Not worth a plan.
+
+**Worries.** The pairing by order can be wrong when an agent starts two subagents at once
+and the second speaks first (Copilot; OpenCode's has the title). Then one row has the
+other's text; both still stay out of the answer. A step some other tool titles exactly
+`todowrite` would be taken for a plan. Kilo, Qwen Code and everything in the lower half of
+the table are from reading, not from a run.
+
+**Checked.** Unit tests for the marks, the launches, the pairing, the to-do reading and the
+launch environment; tsc and biome; `acp-dialects-d573` in the test app against the mock.
+With the real agents: by the owner in the dev build.

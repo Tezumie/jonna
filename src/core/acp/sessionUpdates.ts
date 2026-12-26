@@ -125,6 +125,33 @@ export function planEntries(entries: unknown): PlanEntry[] {
   });
 }
 
+/**
+ * A checklist an agent keeps with a to-do step and sends no plan for (D573: OpenCode's
+ * `todowrite`, whose input is the whole list each time): that step's entries, or null for a
+ * step that isn't one or carries no list yet (its input is still to come).
+ */
+export function todoCallEntries(call: unknown): PlanEntry[] | null {
+  const input = (call as { rawInput?: unknown } | null)?.rawInput as { todos?: unknown } | null;
+  if (!Array.isArray(input?.todos)) return null;
+  return planEntries(
+    input.todos.map((t) => {
+      const todo = t as { content?: unknown; status?: unknown } | null;
+      // A step given up is over too: left as pending the list would never be finished.
+      return {
+        content: todo?.content,
+        status: todo?.status === "cancelled" ? "completed" : todo?.status,
+      };
+    }),
+  );
+}
+
+/** Whether a step is an agent's to-do tool, by the name it shows. */
+export function isTodoCall(call: unknown): boolean {
+  const c = call as { name?: unknown; title?: unknown } | null;
+  const named = (v: unknown) => typeof v === "string" && /^todo_?write$/i.test(v.trim());
+  return named(c?.name) || named(c?.title);
+}
+
 export type PlanChange =
   | { kind: "items"; planId: string; entries: PlanEntry[] }
   | { kind: "markdown"; planId: string; content: string }

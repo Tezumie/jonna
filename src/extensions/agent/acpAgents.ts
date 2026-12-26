@@ -83,9 +83,20 @@ const CODEX_ADAPTER_ENV: Record<string, string> = {
   CODEX_CONFIG: JSON.stringify({ tools: { update_plan: { enabled: true } } }),
 };
 
+/**
+ * And for OpenCode (D573): its `todowrite` tool is an experiment, off unless its config says
+ * `experimental.todo`. `OPENCODE_CONFIG_CONTENT` is config given as text, on top of the user's
+ * own files, which stay as they are. Checked against OpenCode 2.1.4 and 2.2.5: four to-do
+ * steps with it, none without. It sends them as steps, not plans (`todoCallEntries`).
+ */
+const OPENCODE_ENV: Record<string, string> = {
+  OPENCODE_CONFIG_CONTENT: JSON.stringify({ experimental: { todo: true } }),
+};
+
 const ADAPTER_ENV: readonly (readonly [RegExp, Record<string, string>])[] = [
   [/claude-(agent|code)-acp/, CLAUDE_ADAPTER_ENV],
   [/codex-acp/, CODEX_ADAPTER_ENV],
+  [/opencode/i, OPENCODE_ENV],
 ];
 
 /**

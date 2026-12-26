@@ -24,8 +24,8 @@ import {
 } from "../../core/acp/client";
 import { mcpToolOf, packageRunner, prettyCommand, updateCost } from "../../core/acp/display";
 import { writesWithoutAsking } from "../../core/acp/modes";
-import { planEntries } from "../../core/acp/sessionUpdates";
-import { parentCallOf } from "../../core/acp/subagents";
+import { isTodoCall, planEntries, todoCallEntries } from "../../core/acp/sessionUpdates";
+import { ChildLinks, subagentLaunch } from "../../core/acp/subagents";
 import { nextImageId } from "../../core/agent/chatImages";
 import type { Item } from "../../core/agent/conversation";
 import { scratchIpc } from "../../core/ipc/agent";
@@ -171,6 +171,10 @@ export class AcpBackend {
   private readonly changes: TurnChanges;
   /** The launching step of each subagent's step: an update of one can come without its mark. */
   private readonly childSteps = new Map<string, string>();
+  /** Which step launched each subagent, for agents that name the subagent only (D573). */
+  private readonly links = new ChildLinks();
+  /** The steps that are an agent's to-do tool: the chat's plan, not steps of their own (D573). */
+  private readonly todoCalls = new Set<string>();
   /** This agent among those the Usage page can ask for plan usage, while it runs. */
   private quotaReader: { dispose(): void } | undefined;
   /** This turn's look at the folder before it began (D208), for the files the agent changed. */
@@ -379,7 +383,7 @@ export class AcpBackend {
         : "";
     if (this.replaying) {
       // What a subagent did isn't replayed as a run of its own: the launching step stands for it.
-      if (parentCallOf(u)) return;
+      if (this.links.parentOf(u)) return;
       if (u.sessionUpdate === "user_message_chunk") {
         const chunk = text((u as { content: unknown }).content);
         if (!chunk) return;
@@ -397,8 +401,8 @@ export class AcpBackend {
     // A subagent's own words go to its run, not into the agent's answer (D498).
     const parent =
       u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update"
-        ? (parentCallOf(u) ?? this.childSteps.get((u as ToolCallFields).toolCallId) ?? null)
-        : parentCallOf(u);
+        ? (this.links.parentOf(u) ?? this.childSteps.get((u as ToolCallFields).toolCallId) ?? null)
+        : this.links.parentOf(u);
     if (
       parent &&
       (u.sessionUpdate === "agent_message_chunk" || u.sessionUpdate === "agent_thought_chunk")
@@ -458,6 +462,16 @@ export class AcpBackend {
       // Codex's Guardian reviewing a step: one line on that step (D208).
       if (this.reviews.isReview(f)) {
         this.reviews.take(f);
+        this.bump();
+        return;
+      }
+      // Its to-do tool (D573): the list is the chat's plan, or the subagent's own, as a plan
+      // update's would be, and the step isn't shown beside it.
+      if (this.todoCalls.has(f.toolCallId) || isTodoCall(f)) {
+        this.todoCalls.add(f.toolCallId);
+        const entries = todoCallEntries(f);
+        if (entries && parent) this.subagents.plan(this.subagentOf(parent), entries);
+        else if (entries) s.plan.value = entries;
         this.bump();
         return;
       }
@@ -531,6 +545,7 @@ export class AcpBackend {
           named.add(c.path);
         }
       if (f.rawInput !== undefined) args.input = f.rawInput;
+      if (!parent) this.links.step(f.toolCallId, subagentLaunch(args.input), ran);
       const wasRunning = item.status === "running";
       if (f.status === "completed") item.status = "done";
       else if (f.status === "failed") item.status = "error";

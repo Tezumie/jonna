@@ -12,6 +12,8 @@
 // permission request with its own three answers and a plan, one with a diff, a step that returns
 // a picture, work it does by itself after its turn ended, a name for its session, and calls of
 // the IDE's lent commands (the connectors' tools, the chat's own tools).
+// D573 (acp-dialects-d573.jsonc), with --d573: what other agents send in their own way: a to-do
+// step in place of a plan, and subagents marked by the subagent's id or by its child session.
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -585,8 +587,143 @@ async function d562Prompt(id, sessionId, blocks) {
   return done();
 }
 
+// ---- D573 (acp-dialects-d573.jsonc), with --d573: other agents' ways of saying things ----
+// "d573-todo": a checklist kept with a to-do step and no plan (as OpenCode's `todowrite`): the
+// step first with no input, then the whole list in each update, with a pause for the test to
+// see the list half done. "d573-tagged": a subagent whose words and steps are marked with the
+// subagent's own id (as Copilot's). "d573-child": one marked with its child session (as
+// OpenCode's), whose launching step gets its input in an update. Everything here is behind the
+// flag: without it nothing below runs.
+const d573 = process.argv.includes("--d573");
+
+/** A prompt of a --d573 session. True: answered here. */
+async function d573Prompt(id, sessionId, blocks) {
+  // The user's own text is the last text block: what the client adds comes before it.
+  const texts = (blocks ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "");
+  const text = texts[texts.length - 1] ?? "";
+  const say = (said, meta) =>
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: said },
+      ...(meta && { _meta: meta }),
+    });
+  const done = () => {
+    send({ id, result: { stopReason: "end_turn" } });
+    return true;
+  };
+  if (text.includes("d573-todo")) {
+    const list = (status, statuses) =>
+      update(sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId: "todo1",
+        status,
+        rawInput: {
+          todos: ["Draft the haiku", "Count the syllables"].map((content, i) => ({
+            content,
+            status: statuses[i],
+          })),
+        },
+      });
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "todo1",
+      name: "todowrite",
+      title: "todowrite",
+      kind: "other",
+      status: "pending",
+      rawInput: {},
+    });
+    list("in_progress", ["in_progress", "pending"]);
+    await new Promise((r) => setTimeout(r, 2500));
+    list("completed", ["completed", "completed"]);
+    say("MOCK todo done.");
+    return done();
+  }
+  if (text.includes("d573-tagged")) {
+    const child = { "github.com/copilot": { agentId: "sub-1" } };
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "tagged1",
+      title: "Write a rain haiku",
+      kind: "other",
+      status: "pending",
+      rawInput: {
+        description: "Write a rain haiku",
+        prompt: "Write one haiku.",
+        agent_type: "general-purpose",
+        name: "rain-haiku",
+      },
+    });
+    say("TAGGED-CHILD-WORDS rain taps ", child);
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "tagged1-a",
+      title: "TAGGED-CHILD-STEP count syllables",
+      kind: "other",
+      status: "completed",
+      _meta: child,
+    });
+    say("on the tin roof.", child);
+    update(sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "tagged1",
+      status: "completed",
+    });
+    say("MOCK tagged done.");
+    return done();
+  }
+  if (text.includes("d573-child")) {
+    const child = {
+      "opencode/child-session": {
+        id: "ses_child",
+        parentID: "ses_parent",
+        depth: 1,
+        title: "Write rain haiku",
+      },
+    };
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "child1",
+      title: "subagent",
+      kind: "think",
+      status: "pending",
+      rawInput: {},
+    });
+    update(sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "child1",
+      status: "in_progress",
+      rawInput: {
+        agent: "general",
+        description: "Write rain haiku",
+        prompt: "Write one haiku.",
+        background: false,
+      },
+    });
+    say("SESSION-CHILD-WORDS clouds lean ", child);
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "child1-a",
+      title: "SESSION-CHILD-STEP count syllables",
+      kind: "other",
+      status: "completed",
+      _meta: child,
+    });
+    say("over the hill.", child);
+    update(sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "child1",
+      status: "completed",
+    });
+    say("MOCK child done.");
+    return done();
+  }
+  return false;
+}
+
 async function prompt(id, { sessionId, prompt: blocks }) {
   if (d562 && (await d562Prompt(id, sessionId, blocks))) return;
+  if (d573 && (await d573Prompt(id, sessionId, blocks))) return;
   // "just answer": no edit, no permission prompt (the model-choice test, D193).
   const said = (word) => (blocks ?? []).some((b) => b.type === "text" && b.text.includes(word));
   const say = (text) =>

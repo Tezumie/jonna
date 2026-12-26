@@ -1,0 +1,242 @@
+// D573: what other external agents say in their own way reads as Claude Code's does, against the
+// mock ACP agent started with --d573. A checklist kept with a to-do step (no plan update) is the
+// chat's plan, and that step isn't a step in the chat; a subagent whose words and steps are
+// marked with the subagent's own id, and one marked with its child session (its launching step
+// gets its input in an update), are runs in Background tasks: what they said and did is there,
+// the chat keeps the launching step and the agent's own answer.
+{
+  "name": "acp-dialects-d573",
+  "startLayout": "agent",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Dialects agent": {
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/mock-acp.mjs", "--d573"]
+          }
+        }
+      }
+    },
+    { "run": "agent.newSession", "save": "main" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Dialects agent" },
+      "expect": { "model": "acp/Dialects agent" },
+      "timeoutMs": 30000
+    },
+
+    // ---- 1. A to-do step is the chat's plan, not a step ----
+    // A send is never retried here (no timeoutMs on it): each one is a turn of the agent's.
+    // Not waited for: the mock pauses 2.5 s with the list half done.
+    {
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "Please run d573-todo", "wait": false }
+    },
+    {
+      "name": "the to-do step's list is the chat's plan while the agent works",
+      "state": "ide://agent/session",
+      "expect": {
+        "id": "${main.session}",
+        "plan": [
+          { "text": "Draft the haiku", "status": "in_progress" },
+          { "text": "Count the syllables", "status": "pending" },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "name": "the next whole list replaces it: completed is done",
+      "state": "ide://agent/session",
+      "expect": {
+        "status": "idle",
+        "plan": [
+          { "text": "Draft the haiku", "status": "done" },
+          { "text": "Count the syllables", "status": "done" },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 20000
+    },
+    {
+      "name": "the to-do step is not a step in the chat",
+      "state": "ide://agent/session",
+      "expect": {
+        "items": {
+          "$contains": "MOCK todo done.",
+          "$not": { "$contains": "\"type\":\"tool\"" }
+        }
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "nor named anywhere in it",
+      "state": "ide://agent/session",
+      "expect": { "items": { "$not": { "$contains": "todowrite" } } },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the plan card shows the two steps",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-plan li", "limit": 5 },
+      "expect": { "$length": 2 },
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // ---- 2. A subagent marked with the subagent's own id ----
+    {
+      "name": "the answer is the agent's own words only",
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "Please run d573-tagged", "wait": true },
+      "expect": {
+        "answer": { "$contains": "MOCK tagged done.", "$not": { "$contains": "TAGGED-CHILD" } }
+      }
+    },
+    {
+      "name": "the subagent's run: named after the launch, one step, done",
+      "state": "ide://agent/background",
+      "expect": {
+        "session": "${main.session}",
+        "running": { "$length": 0 },
+        "finished": [
+          {
+            "kind": "subagent",
+            "id": { "$exists": true },
+            "title": "Write a rain haiku",
+            "detail": "general-purpose",
+            "status": "done",
+            "steps": 1,
+            "failedSteps": 0
+          },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 5000,
+      "save": "tagged"
+    },
+    {
+      "name": "the launching step is in the chat, done",
+      "state": "ide://agent/session",
+      "expect": {
+        "status": "idle",
+        "items": {
+          "$contains": "\"name\":\"acp:other\",\"args\":{\"title\":\"Write a rain haiku\""
+        }
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the chat's answer has only the agent's own words",
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "\"text\":\"MOCK tagged done.\"" } },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the subagent's words and step stay out of the chat",
+      "state": "ide://agent/session",
+      "expect": { "items": { "$not": { "$contains": "TAGGED-CHILD" } } },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "a finished plan left with the next message, and the subagent set none",
+      "state": "ide://agent/session",
+      "expect": { "plan": { "$length": 0 } },
+      "timeoutMs": 5000
+    },
+    // Its transcript has what it said.
+    {
+      "run": "agent.showBackgroundTasks",
+      "input": { "session": "${main.session}", "task": "${tagged.finished.0.id}" }
+    },
+    {
+      "name": "the tagged words are in the subagent's run",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask-transcript", "limit": 5, "html": 20000 },
+      "expect": { "$contains": "TAGGED-CHILD-WORDS rain taps" },
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+
+    // ---- 3. A subagent marked with its child session; the launch's input comes in an update ----
+    {
+      "name": "the answer is the agent's own words only (child session)",
+      "run": "agent.send",
+      "input": { "session": "${main.session}", "message": "Please run d573-child", "wait": true },
+      "expect": {
+        "answer": { "$contains": "MOCK child done.", "$not": { "$contains": "SESSION-CHILD" } }
+      }
+    },
+    {
+      "name": "the child session's run, newest first, then the tagged one",
+      "state": "ide://agent/background",
+      "expect": {
+        "session": "${main.session}",
+        "running": { "$length": 0 },
+        "finished": [
+          {
+            "kind": "subagent",
+            "id": { "$exists": true },
+            "title": "Write rain haiku",
+            "detail": "general",
+            "status": "done",
+            "steps": 1,
+            "failedSteps": 0
+          },
+          { "kind": "subagent", "title": "Write a rain haiku", "steps": 1 },
+          { "$exists": false }
+        ]
+      },
+      "timeoutMs": 5000,
+      "save": "child"
+    },
+    {
+      "name": "the launching step is in the chat with the input its update brought",
+      "state": "ide://agent/session",
+      "expect": {
+        "status": "idle",
+        "items": { "$contains": "\"name\":\"acp:think\",\"args\":{\"title\":\"subagent\"" }
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the launch's input is on its step",
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "\"description\":\"Write rain haiku\"" } },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the chat's answer has only the agent's own words (child session)",
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "\"text\":\"MOCK child done.\"" } },
+      "timeoutMs": 5000
+    },
+    {
+      "name": "the child session's words and step stay out of the chat",
+      "state": "ide://agent/session",
+      "expect": { "items": { "$not": { "$contains": "SESSION-CHILD" } } },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "agent.showBackgroundTasks",
+      "input": { "session": "${main.session}", "task": "${child.finished.0.id}" }
+    },
+    {
+      "name": "the child session's words are in the subagent's run",
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtask-transcript", "limit": 5, "html": 20000 },
+      "expect": { "$contains": "SESSION-CHILD-WORDS clouds lean" },
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}
