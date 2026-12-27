@@ -36,8 +36,8 @@
     { "wait": 300 },
     {
       "run": "agent.toggleNewChatEffect",
-      "input": { "effect": "drift" },
-      "expect": { "effect": "drift" }
+      "input": { "effect": "dots" },
+      "expect": { "effect": "dots" }
     },
     {
       "run": "agent.toggleNewChatEffect",

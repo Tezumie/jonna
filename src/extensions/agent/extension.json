@@ -687,7 +687,7 @@
         "type": "string",
         "default": "auto",
         "title": "New chat effect: which one",
-        "description": "Which effect a new chat plays: \"auto\" follows the season (drift most of the year, snow and fireworks in their weeks), or an effect's id (\"drift\", \"snow\", \"fireworks\"). The title bar button's menu changes this.",
+        "description": "Which effect a new chat plays: \"auto\" follows the season (a quiet grid of dots most of the year, snow and fireworks in their weeks), or an effect's id (\"dots\", \"snow\", \"fireworks\"). The title bar button's menu changes this.",
         "scope": "user",
         "section": "Conversation",
         "order": 16

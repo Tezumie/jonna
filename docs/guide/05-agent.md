@@ -151,8 +151,8 @@ on there, in the same chat. This works with the IDE's own agent and with externa
 folder already open, another one opens in a new window.
 
 A new chat plays a small effect behind the greeting, and which one follows the season: a
-quiet drift of pixels most of the year, snow from two days after Thanksgiving until
-December 28 (it flutters around the pointer), fireworks from December 28 to January 12 and
+quiet grid of faint dots most of the year, snow from two days after Thanksgiving through
+December 29 (it flutters around the pointer), fireworks from December 30 to January 12 and
 in the first week of July. A click on empty space answers in each. The button in the title
 bar opens a menu: pick another effect (it plays until the season next changes) or Off, which
 stays off. The setting `agent.newChatEffect.enabled` removes the effect and the button. The
@@ -1044,7 +1044,7 @@ The agent's settings are under Settings → **Agent**. The ones that matter most
 | `agent.deniedCommands` | `[]` | Commands that still ask under `auto`. |
 | `agent.whileWorking` | `queue` | What a message sent while the agent works does (`queue`, `interrupt`). |
 | `agent.promptSuggestions.enabled` | `true` | After each turn, show what you might ask next as the message box's hint (the right arrow takes it). One more short model request a turn. |
-| `agent.newChatEffect.enabled` | `true` | A small background effect in a new, empty chat that follows the season (drift, snow, fireworks), with a button in the title bar to pick another or turn it off. Off removes both. |
+| `agent.newChatEffect.enabled` | `true` | A small background effect in a new, empty chat that follows the season (dots, snow, fireworks), with a button in the title bar to pick another or turn it off. Off removes both. |
 | `agent.maxSteps` | `150` | Most model calls per message before the agent pauses (with Continue). |
 | `agent.verify` | `auto` | Check the agent's work with the project's tests before it's done. |
 | `agent.formatOnFinish` | `false` | Run the formatter on the files the agent changed. |

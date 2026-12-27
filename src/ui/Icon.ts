@@ -30,7 +30,7 @@ export type IconName =
   | "sparkles"
   | "rocket-firework"
   | "snowflake"
-  | "orbit"
+  | "grip"
   | "mic"
   | "volume-2"
   | "puzzle"

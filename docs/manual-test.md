@@ -5749,3 +5749,8 @@ Use Claude Code as the chat's agent, with a folder open.
 5. Pick an effect that isn't the season's, change the date into another season, restart: the
    season's effect plays, not the pick.
 6. With "reduce motion" on in the system: snow and drift are a still picture until a click.
+
+After D587's change the same day: where the steps above say drift, the effect is Dots (a
+still grid of faint dots, a slow wave of light, brighter near the pointer, a ring from a
+click; icon: a grid of dots), and snow is one-pixel specks, dim.
+Snow runs through December 29 and fireworks start on December 30, not the 28th.

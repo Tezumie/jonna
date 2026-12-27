@@ -20843,3 +20843,12 @@ icon, and the IDE changing between them by date.
 app's snow: this was built from their description, since the video could not be opened here.
 
 **Checked.** `calendar.test.ts`; `new-chat-effect-d585` in the test app.
+
+After the owner tried it (the same day): drift is gone. It read as more particles, like the
+snow, and its icon looked odd. The effect for most of the year is now **dots**: a still grid
+of faint dots with a slow wave of light across it, a lift near the pointer and one ring from
+a click (`core/effects/dots.ts`, icon: grip). Snow is smaller and dimmer: one-pixel specks,
+a few two, at a fraction of the text color, more of them, falling more slowly.
+
+And the dates: snow runs through December 29, fireworks start on December 30 (the owner's
+change; the entry above says December 28).

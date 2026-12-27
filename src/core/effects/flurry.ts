@@ -1,6 +1,6 @@
-// A field of small drifting specks, as numbers (D587): snow that falls and flutters around
-// the pointer, or a few quiet motes that float. No DOM and no clock: the caller steps it and
-// draws what it holds. Two of a new chat's effects are this with different settings
+// A field of small specks, as numbers (D587): snow that falls and flutters around
+// the pointer. No DOM and no clock: the caller steps it and
+// draws what it holds. A new chat's snow is this
 // (`extensions/agent/chatEffectScenes.ts`).
 
 export interface Mote {
@@ -11,7 +11,7 @@ export interface Mote {
   /** The speed it settles back to when nothing pushes it. */
   baseX: number;
   baseY: number;
-  /** Cells wide (1 or 2): nearer ones are larger and faster. */
+  /** Pixels wide (1, a few 2): nearer ones are larger and faster. */
   size: number;
   /** 0 to 1: how strongly it is drawn now. */
   glow: number;
@@ -46,29 +46,16 @@ export interface FlurrySettings {
 }
 
 export const SNOW: FlurrySettings = {
-  density: 1.1,
-  max: 170,
-  fall: [16, 58],
-  wander: 9,
-  gust: 16,
-  twinkle: 0.25,
-  hop: 2.4,
+  density: 2.1,
+  max: 420,
+  fall: [9, 34],
+  wander: 6,
+  gust: 11,
+  twinkle: 0.3,
+  hop: 3.2,
   reach: 150,
   stir: 95,
   tinted: 0,
-};
-
-export const DRIFT: FlurrySettings = {
-  density: 0.32,
-  max: 60,
-  fall: [-7, -2],
-  wander: 5,
-  gust: 3,
-  twinkle: 0.85,
-  hop: 0,
-  reach: 130,
-  stir: 30,
-  tinted: 0.2,
 };
 
 const between = (min: number, max: number): number => min + Math.random() * (max - min);
@@ -95,8 +82,8 @@ export class Flurry {
       vy: fall,
       baseX: between(-s.wander, s.wander),
       baseY: fall,
-      size: near > 0.72 ? 2 : 1,
-      glow: 0.35 + near * 0.55,
+      size: near > 0.88 ? 2 : 1,
+      glow: 0.14 + near * 0.4,
       phase: Math.random() * Math.PI * 2,
       pace: between(0.5, 1.8),
       hop: s.hop ? between(0.2, s.hop * 2) : Number.POSITIVE_INFINITY,
@@ -176,7 +163,7 @@ export class Flurry {
       m.y += m.vy * step;
       m.hop -= step;
       if (m.hop <= 0) {
-        m.x += (Math.random() < 0.5 ? -1 : 1) * between(3, 7);
+        m.x += (Math.random() < 0.5 ? -1 : 1) * between(1, 3);
         m.hop = between(s.hop * 0.4, s.hop * 1.8);
       }
       m.phase += step * m.pace * 0.6;

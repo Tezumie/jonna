@@ -5,7 +5,7 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 
 ## Next
 
-- **A new chat's effect follows the season**: a quiet drift of pixels most of the year, snow
+- **A new chat's effect follows the season**: a quiet grid of dots most of the year, snow
   from late November (it flutters around the pointer), fireworks around the new year and in
   early July. The title bar's button now opens a menu to pick another or turn it off; a pick
   plays until the season next changes, and off stays off.

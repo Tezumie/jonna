@@ -3,7 +3,7 @@
 // screen somewhere). An effect is an entry in
 // CHAT_EFFECTS: an id, a label, an icon for the button, and `start`, which draws on a canvas
 // and may answer a click on empty space and follow the pointer. Adding one is adding an entry.
-// Which one plays (D587): the calendar's (`core/effects/calendar.ts`: drift most of the year,
+// Which one plays (D587): the calendar's (`core/effects/calendar.ts`: dots most of the year,
 // snow and fireworks in their weeks), or the one the person picked in the button's menu, which
 // holds until the calendar next moves on. Off in that menu stays off whatever the calendar
 // does. `agent.newChatEffect.enabled` off removes the effect and the button altogether.
@@ -22,7 +22,7 @@ import type { IconName } from "../../ui/Icon";
 import { type MenuItem, showMenu } from "../../ui/Menu";
 import type { WorkbenchServices } from "../../workbench/services";
 import { setTitlebarAction } from "../../workbench/titlebarActions";
-import { drift, snow } from "./chatEffectScenes";
+import { dots, snow } from "./chatEffectScenes";
 
 export const EFFECT_ENABLED = "agent.newChatEffect.enabled";
 export const EFFECT_PLAYING = "agent.newChatEffect.playing";
@@ -185,7 +185,7 @@ const fireworks: ChatEffect = {
 };
 
 /** Every effect the IDE has; the first is the one for most of the year. */
-export const CHAT_EFFECTS: readonly ChatEffect[] = [drift, snow, fireworks];
+export const CHAT_EFFECTS: readonly ChatEffect[] = [dots, snow, fireworks];
 const EFFECT_IDS = CHAT_EFFECTS.map((e) => e.id);
 
 /** The calendar's effect today; looked at again every hour (registerChatEffects). */
@@ -381,7 +381,7 @@ export function registerChatEffects(sub: DisposableStore, services: WorkbenchSer
       title: "Toggle the new chat effect",
       category: "Agent",
       description:
-        'Turns the background effect of a new, empty chat on or off (default: toggle), and with `effect` chooses which plays: an id from ide://agent/newChatEffect (drift, snow, fireworks), or "auto" for the one of the season. A chosen effect plays until the season next changes, then the season\'s is back; off stays off. To remove the effect and its title bar button altogether, set agent.newChatEffect.enabled to false.',
+        'Turns the background effect of a new, empty chat on or off (default: toggle), and with `effect` chooses which plays: an id from ide://agent/newChatEffect (dots, snow, fireworks), or "auto" for the one of the season. A chosen effect plays until the season next changes, then the season\'s is back; off stays off. To remove the effect and its title bar button altogether, set agent.newChatEffect.enabled to false.',
       input: s.object({
         on: s.boolean().optional(),
         effect: s.string({ maxLength: 40 }).optional(),
