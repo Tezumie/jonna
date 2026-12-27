@@ -3,7 +3,7 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
-## Next
+## 0.1.44
 
 - Fixed: before a model is connected, a click on **Set up AI models** or **Start free with
   OpenCode** could do nothing the first time.
