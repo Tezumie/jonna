@@ -1,0 +1,510 @@
+/* A doc's tab (extensions/docs): a header, a centered page of blocks with comments beside it,
+   and a floating toolbar at the bottom. Unfinished: only builds with the dev features show it. */
+@layer extensions {
+  .doc-view {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    background: var(--bg-app);
+    color: var(--fg-default);
+    outline: none;
+  }
+  .doc-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: none;
+    padding: var(--space-3) var(--space-5);
+    min-width: 0;
+  }
+  .doc-header-space {
+    flex: 1;
+    min-width: 0;
+  }
+  .doc-header-button,
+  .doc-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: none;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--fg-default);
+    font: inherit;
+    cursor: pointer;
+  }
+  .doc-header-button:hover,
+  .doc-mode:hover {
+    background: var(--bg-hover);
+  }
+  .doc-count {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+  }
+  .doc-tabs {
+    display: flex;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .doc-tab {
+    flex: none;
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--fg-muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .doc-tab:hover {
+    background: var(--bg-hover);
+  }
+  .doc-tab.is-active {
+    background: var(--bg-selected);
+    color: var(--fg-default);
+  }
+
+  .doc-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .doc-columns {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--space-8);
+    padding: var(--space-10) var(--space-8) calc(var(--space-12) * 3);
+  }
+  .doc-page {
+    flex: 0 1 720px;
+    min-width: 0;
+    font-size: var(--text-xl);
+    line-height: 1.6;
+  }
+  .doc-view[data-font="serif"] .doc-page {
+    font-family: var(--font-doc-serif);
+  }
+  .doc-view[data-font="sans"] .doc-page {
+    font-family: var(--font-ui);
+  }
+  .doc-title {
+    margin: 0 0 var(--space-4);
+    font-size: calc(var(--text-3xl) * 1.5);
+    line-height: 1.15;
+    font-weight: 500;
+    outline: none;
+    overflow-wrap: anywhere;
+  }
+  .doc-byline {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-bottom: var(--space-8);
+    font-family: var(--font-ui);
+    font-size: var(--text-lg);
+  }
+  .doc-byline-dot,
+  .doc-muted {
+    color: var(--fg-muted);
+  }
+  .doc-chip {
+    display: inline-block;
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-full);
+    background: var(--bg-chip);
+    color: var(--fg-default);
+    font-family: var(--font-ui);
+    font-size: 0.85em;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .doc-text .doc-chip {
+    cursor: pointer;
+  }
+  .doc-note-mark {
+    color: var(--fg-muted);
+    user-select: none;
+  }
+  .doc-missing {
+    color: var(--fg-muted);
+  }
+
+  .doc-block {
+    position: relative;
+    margin: var(--space-3) 0;
+    padding-left: calc(var(--doc-indent, 0) * var(--space-8));
+    border-radius: var(--radius-sm);
+  }
+  .doc-block.is-revealed {
+    background: var(--bg-selected);
+  }
+  .doc-line {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+  .doc-text {
+    flex: 1;
+    min-width: 0;
+    outline: none;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .doc-text:empty::before,
+  .doc-caption:empty::before,
+  .doc-toggle-body:empty::before {
+    content: attr(data-placeholder);
+    color: var(--fg-disabled);
+    pointer-events: none;
+  }
+  .doc-text code {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-sunken);
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+  }
+  .doc-text a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .doc-marker {
+    flex: none;
+    min-width: var(--space-6);
+    color: var(--fg-muted);
+    text-align: right;
+    user-select: none;
+  }
+  .doc-check {
+    flex: none;
+    align-self: center;
+    margin: 0;
+  }
+  .doc-block[data-kind="check"]:has(.doc-check:checked) .doc-text {
+    color: var(--fg-muted);
+    text-decoration: line-through;
+  }
+  .doc-toggle {
+    display: inline-flex;
+    flex: none;
+    align-self: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--fg-muted);
+    cursor: pointer;
+    transition: transform var(--motion-fast) var(--ease-standard);
+  }
+  .doc-toggle.is-open {
+    transform: rotate(90deg);
+  }
+  .doc-toggle-body {
+    margin: var(--space-2) 0 0 var(--space-9);
+    color: var(--fg-muted);
+    outline: none;
+    white-space: pre-wrap;
+  }
+  .doc-block[data-kind="heading"] {
+    margin-top: var(--space-8);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .doc-block[data-kind="heading"][data-level="1"] {
+    font-size: 1.75em;
+  }
+  .doc-block[data-kind="heading"][data-level="2"] {
+    font-size: 1.4em;
+  }
+  .doc-block[data-kind="heading"][data-level="3"] {
+    font-size: 1.15em;
+  }
+  .doc-block[data-kind="quote"] .doc-line {
+    padding-left: var(--space-6);
+    border-left: 2px solid var(--border-strong);
+    color: var(--fg-muted);
+  }
+  .doc-block[data-kind="footnote"] {
+    color: var(--fg-muted);
+    font-size: 0.85em;
+  }
+  .doc-pending {
+    color: var(--fg-disabled);
+  }
+  .doc-writer {
+    display: inline-block;
+    margin-bottom: var(--space-1);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--fg-on-accent);
+    font: 600 var(--text-xs) / var(--text-xs-lh) var(--font-ui);
+  }
+  .doc-plain {
+    outline: none;
+    border-radius: var(--radius-sm);
+  }
+  .doc-plain:focus-visible {
+    box-shadow: 0 0 0 1px var(--border-input-focus);
+  }
+  .doc-divider {
+    margin: var(--space-6) 0;
+    border: 0;
+    border-top: 1px solid var(--border-default);
+  }
+  .doc-toc {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    font-family: var(--font-ui);
+    font-size: var(--text-lg);
+  }
+  .doc-toc-link {
+    padding: 0 0 0 calc(var(--doc-indent, 0) * var(--space-6));
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .doc-toc-link:hover {
+    text-decoration: underline;
+  }
+  .doc-code-wrap {
+    position: relative;
+  }
+  .doc-code {
+    margin: 0;
+    padding: var(--space-5);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-sunken);
+    font: var(--text-md) / var(--text-md-lh) var(--font-mono);
+    overflow-x: auto;
+    outline: none;
+    white-space: pre;
+    min-height: var(--text-md-lh);
+  }
+  .doc-code-lang {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-4);
+    color: var(--fg-muted);
+    font: var(--text-xs) / var(--text-xs-lh) var(--font-ui);
+  }
+  .doc-table-wrap {
+    overflow-x: auto;
+  }
+  .doc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-ui);
+    font-size: var(--text-lg);
+  }
+  .doc-table th,
+  .doc-table td {
+    min-width: var(--space-12);
+    height: calc(var(--text-lg-lh) + var(--space-4));
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--border-default);
+    text-align: left;
+    vertical-align: top;
+    outline: none;
+  }
+  .doc-table th {
+    background: var(--bg-surface);
+    font-weight: 600;
+  }
+  .doc-table th:focus,
+  .doc-table td:focus {
+    box-shadow: inset 0 0 0 1px var(--border-input-focus);
+  }
+  .doc-table-actions {
+    display: none;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+    font-family: var(--font-ui);
+  }
+  .doc-table-wrap:hover .doc-table-actions,
+  .doc-table-wrap:focus-within .doc-table-actions {
+    display: flex;
+  }
+  .doc-figure {
+    margin: var(--space-4) 0;
+  }
+  .doc-media {
+    display: block;
+    max-width: 100%;
+    border-radius: var(--radius-md);
+  }
+  .doc-caption {
+    margin-top: var(--space-2);
+    color: var(--fg-muted);
+    font-family: var(--font-ui);
+    font-size: var(--text-md);
+    outline: none;
+  }
+
+  /* Suggestions: quiet marks, colored only as far as they mean something. */
+  .doc-block.is-suggested {
+    background: var(--status-info-bg);
+  }
+  .doc-block.is-suggest-insert {
+    background: var(--status-success-bg);
+  }
+  .doc-block.is-suggest-delete {
+    background: var(--status-danger-bg);
+  }
+  .doc-block.is-suggest-delete .doc-text {
+    text-decoration: line-through;
+  }
+  .doc-block-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: none;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-raised);
+    box-shadow: var(--shadow-1);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    transform: translateY(-60%);
+  }
+  .doc-block:hover > .doc-block-actions,
+  .doc-block.is-suggested > .doc-block-actions {
+    display: flex;
+  }
+  .doc-suggested-by {
+    padding: 0 var(--space-2);
+    color: var(--fg-muted);
+    white-space: nowrap;
+  }
+  .doc-block-action {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--fg-muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .doc-block-action:hover {
+    background: var(--bg-hover);
+    color: var(--fg-default);
+  }
+
+  /* Comments beside the page; in a narrow tab only when asked for, over the page's edge. */
+  .doc-margin {
+    display: flex;
+    flex: 0 0 260px;
+    flex-direction: column;
+    gap: var(--space-4);
+    font-size: var(--text-md);
+  }
+  .doc-margin[hidden] {
+    display: none;
+  }
+  .doc-view.is-narrow .doc-margin:not(.is-forced) {
+    display: none;
+  }
+  .doc-view.is-narrow .doc-columns {
+    flex-direction: column;
+    align-items: stretch;
+    padding-inline: var(--space-6);
+  }
+  .doc-view.is-narrow .doc-page,
+  .doc-view.is-narrow .doc-margin {
+    flex-basis: auto;
+  }
+  .doc-comment {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    cursor: pointer;
+  }
+  .doc-comment.is-resolved {
+    opacity: 0.6;
+  }
+  .doc-comment-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .doc-comment-by {
+    font-weight: 600;
+  }
+  .doc-comment-text {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .doc-comment-reply {
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .doc-reply {
+    width: 100%;
+    background: var(--bg-input);
+  }
+
+  /* The floating toolbar. */
+  .doc-toolbar {
+    position: absolute;
+    left: 50%;
+    bottom: var(--space-6);
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    max-width: calc(100% - var(--space-6));
+    padding: var(--space-1);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface-raised);
+    box-shadow: var(--shadow-2);
+    transform: translateX(-50%);
+    overflow-x: auto;
+  }
+  .doc-toolbar[hidden] {
+    display: none;
+  }
+  .doc-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: none;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--fg-default);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .doc-tool:hover {
+    background: var(--bg-hover);
+  }
+  .doc-tool-ask {
+    gap: var(--space-2);
+    background: var(--bg-chip);
+  }
+}

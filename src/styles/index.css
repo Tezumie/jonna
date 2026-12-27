@@ -58,6 +58,7 @@
 @import "./devtools-performance.css";
 @import "./reference.css";
 @import "./help.css";
+@import "./docs.css";
 @import "./sync.css";
 @import "./thirdparty.css";
 /* Unlayered on purpose (see the files). */

@@ -41,6 +41,8 @@
     --annotate-white: #ffffff;
 
     /* ---------- type ---------- */
+    /* A doc's reading font (extensions/docs): the system's serif faces. */
+    --font-doc-serif: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
     --font-ui:
       "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter,
       Ubuntu, "Noto Sans", sans-serif;

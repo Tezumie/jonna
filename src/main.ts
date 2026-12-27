@@ -213,6 +213,8 @@ async function boot(): Promise<void> {
   // ---- 2. Extensions ----------------------------------------------------------
   const builtins = builtinExtensions(createWorkbenchExtension(workbench));
   if (__DEV__) builtins.push((await import("./extensions/dev/index")).devExtension);
+  // Docs are unfinished: a release build leaves them out altogether (extensions/docs/README.md).
+  if (__DEV__) builtins.push((await import("./extensions/docs/index")).docsExtension);
   const extensionHost = new ExtensionHost(services, (id) => dispatcher.has(id));
   keyboard.setRules(extensionHost.keybindings(builtins));
   for (const contributed of extensionHost.settings(builtins)) settings.register(contributed);

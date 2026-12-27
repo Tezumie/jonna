@@ -1,0 +1,15 @@
+{
+  "id": "builtin.docs",
+  "version": "0.1.0",
+  "displayName": "Docs",
+  "description": "Documents the person and agents write together: blocks, comments and suggestions, each in a tab. Unfinished: only in builds with the dev features.",
+  "activation": ["*"],
+  "permissions": ["fs.read", "fs.write"],
+  "contributes": {
+    "commands": [
+      { "id": "docs.create", "title": "New doc\u2026", "category": "Docs" },
+      { "id": "docs.open", "title": "Open a doc\u2026", "category": "Docs" },
+      { "id": "docs.export", "title": "Export a doc\u2026", "category": "Docs" }
+    ]
+  }
+}

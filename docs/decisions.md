@@ -178,6 +178,7 @@ unless noted.
 | · Sharing: a copy that needs the clone says so and leaves nothing behind; an untrusted folder is refused in a snapshot's own words | D583 |
 | · Permission buttons without key chips, the Environment card's model row, the model pill with no model | D584 |
 | · A new chat's background effect (fireworks), with a title-bar button and settings | D585 |
+| · Docs: documents written with agents (blocks, comments, suggestions), built but only in dev builds | D586 |
 
 ## Seeded from PLAN §19
 
@@ -20780,3 +20781,35 @@ straight. Bursts are spread across the width and aim outside the box that holds 
 greeting, the cards and the message box when there is room. The canvas sits behind the whole
 chat view, and a new chat's side panel is see-through, so its background no longer covers
 the sparks.
+
+## D586 — Docs, built and left off
+
+The owner saw another agent app write a report into a shared document (an outline that fills
+in, comments, suggestions, a floating toolbar) and asked for the same here, built now and
+kept out of releases until it is finished.
+
+- **What a doc is.** A title, tabs of blocks, comments on blocks and suggestions. Blocks:
+  paragraph, heading, bulleted / numbered / check / toggle items, quote, code, divider, table
+  of contents, table, picture, video, footnote, and "pending" (a line that says what a section
+  will hold until an agent fills it). Inline: Markdown marks, date and dropdown chips,
+  footnote marks. The model is plain data and pure functions (`core/docs`), tested.
+- **The tab.** Header: copy and tabs, Editing / Suggesting / Viewing, comments (show all, hide
+  beside the text), Share (export Markdown or a web page). A floating toolbar: table, picture
+  or video, lists, more to insert, counts and font, Ask the agent. Comments sit beside the
+  page, and in a narrow tab only when asked for.
+- **Agents.** `docs.create` with sections first, so the outline shows at once; `docs.read`
+  gives Markdown with block ids; `docs.write` fills a block and can name the next one, which
+  shows a tag with the agent's name there. The three are core tools. External agents get them
+  like every other command.
+- **Off in releases.** `main.ts` loads the extension only when `__DEV__` is set, like the dev
+  extension: a release has no tab, command or `ide://docs`. The style sheet is in every build
+  and matches nothing there.
+- **Docs are saved with the workspace's state**, not as files. That is the quickest thing that
+  works and is the first open question.
+
+**Not tried in the app.** The owner asked for it built, not tested: it type-checks and the
+model's tests pass, the view has never been run. `src/extensions/docs/README.md` lists what is
+left: a first run and a UI script, when agents reach for it (the guide, external agents'
+note, comments that start a turn), a setting and a list of docs, where docs live, sharing and
+more export formats, finer suggestions, undo. Artifacts (pages an agent publishes) are the
+wider goal and are not started.
