@@ -3,7 +3,7 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
-## Next
+## 0.1.45
 
 - **A new chat's effect follows the season**: snow from late November (it flutters around
   the pointer), fireworks around the new year and in early July, nothing the rest of the
