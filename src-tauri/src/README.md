@@ -807,7 +807,10 @@ taking the accounts server as `base`.
   list); files and bundles are written to disk a chunk at a time. `CreateOptions::head_only`
   is a share's capture (only what the commit checked out needs, no stash, key files in
   those commits refuse it); `RestoreOptions::network` false is a copy of a share (nothing
-  is asked of the snapshot's remote).
+  is asked of the snapshot's remote; a commit that is then in neither the folder nor the
+  bundles refuses it as `SyncNeedsRemote`). In a folder that isn't trusted yet
+  (`git::trust`) a git project's capture, and a restore through git, are refused up front
+  as `SyncUntrusted`, in a snapshot's own words; a folder without git isn't.
 - `share/` — sharing a project with a team (`docs/sync.md`): `keys` (fingerprints, wraps),
   `pins` (teammates' keys, anchored by a marker in `sys/member`), `plan` (key files, a
   shown remote, what to do about a share's keys, the floor a reader keeps), `sharer`,
@@ -817,8 +820,10 @@ taking the accounts server as `base`.
   Whom a share is for (D453, D457) is the sealed record `sys/readers-<project>`
   (`Audience`), and keys go by it alone (`plan::audience`, `plan::allowed`); a shared or
   copied chat is built from a whitelist (`chats::conversation`). The proof of holding a key
-  names its purpose where the service knows that form (`Vault::proof`, D458). Commands in
-  `ipc/share.rs`.
+  names its purpose where the service knows that form (`Vault::proof`, D458). A copy whose
+  snapshot names a commit and carries none can only be made of a clone (`plan::needs_clone`,
+  `CopyPlan::needs_clone`): without one, or when the clone fails, it is refused as
+  `ShareNeedsClone` and the copy's folder is left empty. Commands in `ipc/share.rs`.
 - `incoming.rs` — which of those files are here as a sync download wrote them and weren't
   accepted on this computer (`<data>/sync-incoming.json`, never synced, kept when sync goes
   off): `downloading` (before the write), `list` (drops what was edited here since), `accept`,

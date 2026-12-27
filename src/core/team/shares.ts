@@ -131,22 +131,54 @@ export function fingerprintGroups(fingerprint: string | null | undefined): strin
   return digits.match(/.{1,5}/g)?.join(" ") ?? digits;
 }
 
-/** What asking before a copy is cloned says: where from, and whose address it is. */
+/**
+ * What asking before a copy is cloned says: where from, and whose address it is. With
+ * `needsClone` (the snapshot carries none of its commits: they are all on the remote) the
+ * copy can't be made any other way, and it says so.
+ */
 export function cloneQuestion(
   remote: string,
   sharer: string,
   name: string,
   mine = false,
+  needsClone = false,
 ): { title: string; message: string } {
   const who = sharer.trim() || "the teammate who shares it";
+  const asks =
+    "Your computer then asks that address for the repository, with the access to it you already have: nothing asks you to sign in, and it gives up when the address doesn't answer.";
   return {
     title: `Clone ${name.trim() || "the project"} first?`,
     message: [
       `Clone from ${remote} first? It is the address ${mine ? "you work" : `${who} works`} from.`,
-      "Your computer then asks that address for the repository, with the access to it you already have: nothing asks you to sign in, and it gives up when the address doesn't answer. Choose No to copy without cloning: the copy then holds only what the snapshot itself carries.",
+      needsClone
+        ? `${asks} This copy can't be made without cloning: the snapshot holds only the changes on top of commits that are on that address. Choose Cancel and nothing is written.`
+        : `${asks} Choose No to copy without cloning: the copy then holds only what the snapshot itself carries.`,
     ].join("\n\n"),
   };
 }
+
+/** What the person can answer to `cloneQuestion`. "cancel": no copy, nothing written. */
+export type CloneAnswer = "clone" | "copy" | "cancel";
+
+/**
+ * The answers `cloneQuestion` offers, the one to lead with last. A copy that needs the clone
+ * isn't offered without it: the other answer is to not make it.
+ */
+export function cloneAnswers(needsClone: boolean): { label: string; value: CloneAnswer }[] {
+  return [
+    needsClone
+      ? { label: "Cancel", value: "cancel" }
+      : { label: "No, copy without cloning", value: "copy" },
+    { label: "Clone first", value: "clone" },
+  ];
+}
+
+/**
+ * Said in place of a copy that needs the clone when the share names no address to clone
+ * from: nothing was asked and nothing written.
+ */
+export const COPY_NEEDS_CLONE_NO_ADDRESS =
+  "This copy can't be made: the snapshot holds only the changes on top of commits that are on the project's remote, and the share names no address to clone it from.";
 
 /** Whether two fingerprints are the same digits, however they are grouped. */
 export function sameFingerprint(a: string | null | undefined, b: string | null | undefined) {

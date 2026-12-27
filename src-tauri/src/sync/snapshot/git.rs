@@ -31,6 +31,37 @@ pub(super) fn is_git(root: &Path) -> bool {
     root.join(".git").exists() && git(root, &["rev-parse", "--is-inside-work-tree"]).is_ok()
 }
 
+/// Git is off in a folder that isn't trusted yet (`crate::git::trust`), and a snapshot of a
+/// git project asks git at every step. Refused up front, before any work, in a snapshot's
+/// own words (git's general message says nothing of snapshots or sharing). A folder without
+/// git is captured without asking git, and isn't refused. The gate itself is untouched: this
+/// only says sooner what it would say.
+pub(super) fn trusted_to_capture(root: &Path) -> Result<()> {
+    if crate::git::trust::is_held(root) && is_git(root) {
+        return Err(Error::Sync(
+            "SyncUntrusted",
+            "This folder isn't trusted yet, so a snapshot of it can't be taken. Trust the folder (Manage workspace trust), then try again."
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
+/// The same for bringing a folder to a snapshot, where git would be asked: `with_git` says
+/// whether it would (the snapshot is of a git project, and git is then asked whatever the
+/// folder holds, an empty one becoming a repository; or the folder's own changes are asked
+/// of git). A snapshot without git is written into a folder without asking git.
+pub(super) fn trusted_to_restore(root: &Path, with_git: bool) -> Result<()> {
+    if with_git && crate::git::trust::is_held(root) {
+        return Err(Error::Sync(
+            "SyncUntrusted",
+            "This folder isn't trusted yet, so a snapshot can't be restored into it. Trust the folder (Manage workspace trust), then try again."
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 /// The stashes, newest first: (commit, message).
 pub(super) fn stashes(root: &Path) -> Vec<(String, String)> {
     git(root, &["stash", "list", "--format=%H %gs"])

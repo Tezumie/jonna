@@ -32,8 +32,11 @@ import { type ShareBook, START_OVER_WORDS, shareBook } from "../../core/team/sha
 import {
   acceptKeyWords,
   audienceSentence,
+  type CloneAnswer,
+  COPY_NEEDS_CLONE_NO_ADDRESS,
   canRead,
   chatsSentence,
+  cloneAnswers,
   cloneQuestion,
   copyReport,
   fingerprintGroups,
@@ -1019,7 +1022,7 @@ export function registerShareCommands(
       title: "Open a copy of a shared project…",
       category: TEAM,
       description:
-        "Makes a copy of a snapshot of a project the team shares in a new or empty folder the person chooses (`target`, else the folder dialog). When the project has a git remote, its address is shown and the person is asked whether to clone from it first (it is the address the sharer works from): on yes the folder is cloned from it, with the access this computer already has, no sign-in prompt and a time limit; on no nothing reaches out to that address. Then the snapshot is put on top (its commit checked out, its changed files written). Then says what happened and offers to open the folder, which opens like any folder someone else made: not trusted until the person says so. Nothing goes back to the share. Without `snapshot`, the newest. Returns `copied`, the `path`, `cloned`, `note` (why it couldn't be cloned, when a clone was asked for), `files` written and `opened`. Needs the person: hidden from agents.",
+        "Makes a copy of a snapshot of a project the team shares in a new or empty folder the person chooses (`target`, else the folder dialog). When the project has a git remote, its address is shown and the person is asked whether to clone from it first (it is the address the sharer works from): on yes the folder is cloned from it, with the access this computer already has, no sign-in prompt and a time limit; on no nothing reaches out to that address. When the snapshot carries none of its commits (they are all on the remote), the copy can't be made without the clone: the dialog says so, and the other answer cancels with nothing written. Then the snapshot is put on top (its commit checked out, its changed files written). Then says what happened and offers to open the folder, which opens like any folder someone else made: not trusted until the person says so. Nothing goes back to the share. Without `snapshot`, the newest. Returns `copied`, the `path`, `cloned`, `note` (why it couldn't be cloned, when a clone was asked for), `files` written and `opened`. Needs the person: hidden from agents.",
       input: s.object({
         id: s.string().describe("The share's id (ide://team shares)"),
         snapshot: s.string().describe("The snapshot's id; default: the newest").optional(),
@@ -1044,18 +1047,27 @@ export function registerShareCommands(
         // reaches out to it. Only the address that was shown is ever cloned from.
         const plan = await asked(shareIpc.copyPlan(base, id, from));
         let cloneFrom: string | null = null;
+        // Every commit of the snapshot is on the remote, and nothing names it: no copy.
+        if (plan.needsClone && !plan.remote) throw new Error(COPY_NEEDS_CLONE_NO_ADDRESS);
         if (plan.remote) {
-          const words = cloneQuestion(plan.remote, found.owner.name, found.name, found.mine);
-          const answer = await showDialog<"clone" | "copy" | null>({
+          const words = cloneQuestion(
+            plan.remote,
+            found.owner.name,
+            found.name,
+            found.mine,
+            plan.needsClone,
+          );
+          // A copy that needs the clone isn't offered without it: the other answer cancels,
+          // before anything is written.
+          const answer = await showDialog<CloneAnswer>({
             title: words.title,
             message: words.message,
-            actions: [
-              { label: "No, copy without cloning", value: "copy" },
-              { label: "Clone first", value: "clone", variant: "primary" },
-            ],
-            cancelValue: null,
+            actions: cloneAnswers(plan.needsClone).map((choice) =>
+              choice.value === "clone" ? { ...choice, variant: "primary" as const } : choice,
+            ),
+            cancelValue: "cancel",
           });
-          if (answer === null) return { copied: false, cancelled: true };
+          if (answer === "cancel") return { copied: false, cancelled: true };
           if (answer === "clone") cloneFrom = plan.remote;
         }
         const copy = await asked(shareIpc.openCopy(base, id, from, folder, cloneFrom));

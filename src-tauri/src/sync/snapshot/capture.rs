@@ -6,7 +6,9 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::git::{bundles, git, is_git, remotes_left_out, staged_patch, stashes, Scope};
+use super::git::{
+    bundles, git, is_git, remotes_left_out, staged_patch, stashes, trusted_to_capture, Scope,
+};
 use super::manifest::{
     label, store_manifest, FileEntry, GitState, Manifest, Summary, MAX_FILES, MAX_FILE_BYTES,
 };
@@ -178,6 +180,8 @@ pub(super) fn folder_files(root: &Path) -> Vec<String> {
 /// A cheap picture of the folder: when it is the same as the last snapshot's, nothing changed.
 pub fn fingerprint(root: &Path) -> Result<String> {
     use sha2_10::{Digest, Sha256};
+    // The first thing a capture asks, the account's own and a share's alike.
+    trusted_to_capture(root)?;
     let mut hash = Sha256::new();
     fn note(hash: &mut Sha256, root: &Path, path: &str) {
         hash.update(path.as_bytes());
@@ -338,6 +342,8 @@ pub async fn create(
     root: &Path,
     options: CreateOptions<'_>,
 ) -> Result<Created> {
+    // Before any work, and said as what it is (`trusted_to_capture`).
+    trusted_to_capture(root)?;
     let mut options = options;
     for _ in 0..4 {
         match create_once(api, ring, data, root, &options).await {
@@ -548,6 +554,7 @@ pub struct Estimate {
 }
 
 pub fn estimate(root: &Path) -> Result<Estimate> {
+    trusted_to_capture(root)?;
     let git = is_git(root);
     let paths: Vec<String> = if git {
         git_changes(root)?

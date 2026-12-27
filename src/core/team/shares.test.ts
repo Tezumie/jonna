@@ -13,9 +13,11 @@ import {
   acceptKeyWords,
   askSentence,
   audienceSentence,
+  COPY_NEEDS_CLONE_NO_ADDRESS,
   canRead,
   chatsSentence,
   chatsToShare,
+  cloneAnswers,
   cloneQuestion,
   copyReport,
   fingerprintGroups,
@@ -221,6 +223,36 @@ test("sharing: a copy asks before it clones, showing the address and whose it is
   assert.match(bare.message, /the address the teammate who shares it works from/);
   // A copy of a project this account shares itself.
   assert.match(cloneQuestion("git@example.com:o/r.git", "Me", "x", true).message, /you work from/);
+  // Either answer makes a copy; closing the dialog is the way out.
+  assert.deepEqual(cloneAnswers(false), [
+    { label: "No, copy without cloning", value: "copy" },
+    { label: "Clone first", value: "clone" },
+  ]);
+});
+
+test("sharing: a copy that needs the clone says so, and the other answer cancels", () => {
+  const asked = cloneQuestion("https://example.com/owner/repo.git", "Ana", "notes", false, true);
+  assert.equal(asked.title, "Clone notes first?");
+  assert.match(asked.message, /^Clone from https:\/\/example\.com\/owner\/repo\.git first\?/);
+  assert.match(asked.message, /nothing asks you to sign in/);
+  assert.match(
+    asked.message,
+    /This copy can't be made without cloning: the snapshot holds only the changes on top of commits that are on that address\./,
+  );
+  assert.match(asked.message, /Choose Cancel and nothing is written\.$/);
+  // Never offered without the clone.
+  assert.doesNotMatch(asked.message, /copy without cloning/);
+  const answers = cloneAnswers(true);
+  assert.deepEqual(answers, [
+    { label: "Cancel", value: "cancel" },
+    { label: "Clone first", value: "clone" },
+  ]);
+  assert.ok(!answers.some((answer) => answer.value === "copy"));
+  // No address to clone from at all: said, with nothing asked.
+  assert.match(
+    COPY_NEEDS_CLONE_NO_ADDRESS,
+    /^This copy can't be made: .* no address to clone it from\.$/,
+  );
 });
 
 test("sharing: why someone is waiting for a share's keys", () => {

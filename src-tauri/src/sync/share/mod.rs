@@ -280,6 +280,9 @@ pub struct CopyPlan {
     /// The address the folder would be cloned from (the one the sharer works from), for the
     /// person to agree to. None: the project has no remote that can be shown.
     pub remote: Option<String>,
+    /// The copy can only be made of a clone from that address: the snapshot names a commit
+    /// and carries none (`plan::needs_clone`).
+    pub needs_clone: bool,
 }
 
 #[derive(Debug, Serialize)]

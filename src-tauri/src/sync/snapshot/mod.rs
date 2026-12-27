@@ -27,7 +27,7 @@ pub use manifest::{
     MAX_COPY_BYTES,
 };
 pub(super) use paths::unsafe_name;
-pub use restore::{local_changes, restore, restore_file, RestoreOptions, Restored};
+pub use restore::{local_changes, restore, restore_file, RestoreOptions, Restored, NEEDS_REMOTE};
 
 // Public as before, though nothing outside names them yet: they are what the types and
 // functions above are made of.

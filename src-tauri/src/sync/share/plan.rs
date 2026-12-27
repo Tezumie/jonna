@@ -111,6 +111,46 @@ pub fn public_remote(url: &str) -> Option<String> {
     snapshot::safe_remote(&shown).then_some(shown)
 }
 
+/// Whether a copy of a snapshot can only be made of a clone of the project's remote: it
+/// names a commit and carries none. A share's snapshot holds the changes on top of its
+/// commit, and commits only when the remote lacks them (as bundles), so with no bundle the
+/// commit is on the remote and nowhere in the snapshot. With bundles this isn't known before
+/// they are taken (they may or may not reach all the way down): false, and the restore says.
+pub fn needs_clone(git: Option<&snapshot::GitState>) -> bool {
+    git.is_some_and(|state| state.head.is_some() && state.bundles.is_empty())
+}
+
+/// Why a copy that needs a clone of the project's remote wasn't made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoCopy {
+    /// No clone was asked for.
+    NotCloned,
+    /// There is no address to clone from.
+    NoAddress,
+    /// The clone was tried and failed.
+    CloneFailed,
+    /// The clone was made, and the snapshot's commit isn't in it.
+    CloneLacksCommit,
+}
+
+/// The refusal of a copy that needs a clone, in plain words. `emptied`: the folder had been
+/// written into and is empty again (None: nothing was written; Some(false): what was made
+/// couldn't be removed).
+pub fn no_copy_words(why: NoCopy, emptied: Option<bool>) -> String {
+    let what = match why {
+        NoCopy::NotCloned => "This copy can't be made without cloning the project's repository: the snapshot holds only the changes on top of commits that are on the project's remote. Open the copy again and choose to clone first.",
+        NoCopy::NoAddress => "This copy can't be made: the snapshot holds only the changes on top of commits that are on the project's remote, and the share names no address to clone it from.",
+        NoCopy::CloneFailed => "The project's repository couldn't be cloned (no access to it from this computer without signing in, or it took too long), and this copy needs it: the snapshot holds only the changes on top of commits that are on the project's remote.",
+        NoCopy::CloneLacksCommit => "The repository that was cloned doesn't have the commit this snapshot builds on (it may have changed there since the snapshot was taken), so the copy couldn't be made.",
+    };
+    let folder = match emptied {
+        None => " Nothing was written.",
+        Some(true) => " The folder was left empty.",
+        Some(false) => " What was made in the folder so far couldn't be removed.",
+    };
+    format!("{what}{folder}")
+}
+
 /// What to do about a share's keys.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeysPlan {
@@ -531,6 +571,37 @@ mod tests {
         ] {
             assert_eq!(shown(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn a_copy_needs_the_clone_when_the_snapshot_names_a_commit_and_carries_none() {
+        let state = |head: Option<&str>, bundles: usize| snapshot::GitState {
+            head: head.map(str::to_string),
+            bundles: vec![snapshot::Bundle::default(); bundles],
+            ..Default::default()
+        };
+        let commit = "0123456789abcdef0123456789abcdef01234567";
+        // Every commit is pushed: nothing of them travels, so the clone has to bring them.
+        assert!(needs_clone(Some(&state(Some(commit), 0))));
+        // Commits travel as bundles: whether they reach all the way is the restore's to say.
+        assert!(!needs_clone(Some(&state(Some(commit), 1))));
+        assert!(!needs_clone(Some(&state(Some(commit), 3))));
+        // No commit yet, or a folder without git: the snapshot's files are all there is.
+        assert!(!needs_clone(Some(&state(None, 0))));
+        assert!(!needs_clone(None));
+
+        // Each refusal says the repository is needed, and what became of the folder.
+        let declined = no_copy_words(NoCopy::NotCloned, None);
+        assert!(declined.starts_with("This copy can't be made without cloning"));
+        assert!(declined.ends_with("choose to clone first. Nothing was written."));
+        let failed = no_copy_words(NoCopy::CloneFailed, Some(true));
+        assert!(failed.starts_with("The project's repository couldn't be cloned"));
+        assert!(failed.contains("and this copy needs it"));
+        assert!(failed.ends_with(" The folder was left empty."));
+        assert!(no_copy_words(NoCopy::NoAddress, None).contains("no address to clone it from"));
+        let lacks = no_copy_words(NoCopy::CloneLacksCommit, Some(false));
+        assert!(lacks.contains("doesn't have the commit"));
+        assert!(lacks.ends_with("couldn't be removed."));
     }
 
     #[test]

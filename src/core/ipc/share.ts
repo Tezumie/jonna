@@ -158,6 +158,12 @@ export interface ShareCopyPlan {
    * and ask about. Null: the project has no remote that can be shown.
    */
   remote: string | null;
+  /**
+   * The copy can only be made of a clone from that address: the snapshot names a commit and
+   * carries none (every commit is on the remote). Without the clone it is refused
+   * (`ShareNeedsClone`) before anything is written.
+   */
+  needsClone: boolean;
 }
 
 /** A chat in a share, as its record says it (D454). A teammate's title. */

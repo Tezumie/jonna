@@ -293,7 +293,8 @@ fingerprint}` (they show the fingerprint and ask; hidden from agents), `team.cop
 (hidden), `team.shares.list` (labels only), `team.share.snapshots {id}`, `team.share.files {id,
 snapshot, filter?}` (at most 2,000), `team.share.openFile {id, snapshot, path}`,
 `team.share.view {id, snapshot?}` (the Sync tab on a share), `team.share.openCopy {id,
-snapshot?, target?}` (hidden; asks for a folder, then offers to open it, untrusted).
+snapshot?, target?}` (hidden; asks for a folder, then offers to open it, untrusted; when the
+snapshot carries none of its commits the copy needs the clone, and the other answer cancels).
 D453: `sync.project.shareWith {team?, readers?}` (who it is for; hidden), and
 `sync.project.share {readers?}`. D454: `sync.project.shareChats {on}` (asks first; hidden),
 `team.share.chats {id}` (titles, marked as a teammate's text), `team.share.readChat {id, chat}`

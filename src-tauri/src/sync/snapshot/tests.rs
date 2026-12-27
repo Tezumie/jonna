@@ -984,3 +984,48 @@ fn a_staged_file_that_stays_out_is_not_in_the_staged_patch() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_folder_that_isnt_trusted_is_refused_in_a_snapshots_own_words() {
+    let dir = repo("untrusted", &[("a.txt", "a\n")]);
+    let plain = std::env::temp_dir().join(format!("sync-untrusted-plain-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&plain);
+    std::fs::create_dir_all(&plain).unwrap();
+    std::fs::write(plain.join("a.txt"), "a\n").unwrap();
+    // Trusted: everything as before.
+    assert!(fingerprint(&dir).is_ok());
+    crate::git::trust::hold(&[dir.clone(), plain.clone()]);
+    let said = |error: Error, words: &str| match error {
+        Error::Sync("SyncUntrusted", text) => {
+            assert!(text.contains(words), "{text}");
+            assert!(text.contains("Manage workspace trust"), "{text}");
+            assert!(!text.contains("Git is off"), "{text}");
+        }
+        other => panic!("{other:?}"),
+    };
+    // A capture's first steps, the account's own and a share's alike.
+    let taken = "a snapshot of it can't be taken";
+    said(trusted_to_capture(&dir).unwrap_err(), taken);
+    said(fingerprint(&dir).unwrap_err(), taken);
+    said(estimate(&dir).unwrap_err(), taken);
+    // A restore through git: into this repository, or into any held folder when the
+    // snapshot is a git project's (an empty one would be made a repository).
+    let restored = "a snapshot can't be restored into it";
+    said(local_changes(&dir).unwrap_err(), restored);
+    said(trusted_to_restore(&dir, true).unwrap_err(), restored);
+    said(trusted_to_restore(&plain, true).unwrap_err(), restored);
+    // Where git isn't asked, nothing is refused: a folder without git is read as files.
+    assert!(trusted_to_capture(&plain).is_ok());
+    assert!(fingerprint(&plain).is_ok());
+    assert!(estimate(&plain).is_ok());
+    assert!(local_changes(&plain).unwrap().is_empty());
+    assert!(trusted_to_restore(&plain, false).is_ok());
+    // The gate itself stands as it was.
+    assert!(matches!(git(&dir, &["status"]), Err(Error::Git(text)) if text.contains("Git is off")));
+    crate::git::trust::release_for_test(&dir);
+    crate::git::trust::release_for_test(&plain);
+    assert!(fingerprint(&dir).is_ok());
+    assert!(local_changes(&dir).unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&plain);
+}

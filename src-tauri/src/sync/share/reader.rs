@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::keys::{open_wrap, split_share_id, valid_key, valid_record_id};
 use super::pins::{Member, MemberState};
-use super::plan::{self, Floor};
+use super::plan::{self, Floor, NoCopy};
 use super::{
     failed, gone, read_info, snapshot_records, CopyPlan, Info, Opened, OpenedCopy, Read,
     SharedFile, SharedFiles, SharedSnapshot, Shares, SNAP, STEP,
@@ -15,7 +15,8 @@ use crate::sync::project;
 use crate::sync::snapshot::{self, FileText, Manifest, Summary};
 
 /// A clone for a copy is stopped after this long (a server that never answers, a repository
-/// without end): the copy is then made of what the snapshot carries.
+/// without end): the copy is then made of what the snapshot carries, when it carries its
+/// commits.
 const CLONE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 /// A teammate who asked this account to share a project (D455).
@@ -352,6 +353,7 @@ impl Shares {
         snapshot::within_bytes(&manifest, snapshot::MAX_COPY_BYTES)?;
         Ok(CopyPlan {
             remote: self.copy_remote(&opened, &manifest).await,
+            needs_clone: plan::needs_clone(manifest.git.as_ref()),
         })
     }
 
@@ -435,6 +437,11 @@ impl Shares {
     /// (`git::run_unattended`), and without `one` (the one-snapshot-at-a-time guard) held:
     /// a server that never answers doesn't hold up this computer's own snapshots. The
     /// restore then asks nothing of that address either. `one` is taken for the restore.
+    ///
+    /// A snapshot whose commits are all on the remote carries none of them, so its copy can
+    /// only be made of a clone (`plan::needs_clone`): without one it is refused before
+    /// anything is written, and when the clone fails, or the commit turns out to be in
+    /// neither the clone nor the snapshot, the folder is emptied again (`ShareNeedsClone`).
     pub async fn open_copy(
         &self,
         id: &str,
@@ -454,6 +461,15 @@ impl Shares {
                     "The address this project would be cloned from isn't the one that was shown any more. Open the copy again.",
                 ));
             }
+        }
+        let needs_clone = plan::needs_clone(manifest.git.as_ref());
+        if needs_clone && clone_from.is_none() {
+            let why = if remote.is_some() {
+                NoCopy::NotCloned
+            } else {
+                NoCopy::NoAddress
+            };
+            return Err(needs_the_clone(why, None));
         }
         empty_folder(target)?;
         let mut cloned = false;
@@ -481,10 +497,14 @@ impl Shares {
             match outcome {
                 Ok(_) => cloned = true,
                 Err(_) => {
-                    // Whatever the clone left goes: the restore starts an empty repository
-                    // and takes what the snapshot itself carries.
-                    std::fs::remove_dir_all(target)?;
-                    std::fs::create_dir_all(target)?;
+                    // Whatever the clone left goes.
+                    let emptied = empty_again(target);
+                    if needs_clone {
+                        return Err(needs_the_clone(NoCopy::CloneFailed, Some(emptied.is_ok())));
+                    }
+                    // The restore starts an empty repository and takes what the snapshot
+                    // itself carries.
+                    emptied?;
                     note = Some(
                         "The project's repository couldn't be cloned (no access to it from this computer without signing in, or it took too long). The copy holds what the snapshot carries."
                             .to_string(),
@@ -508,8 +528,23 @@ impl Shares {
                 network: false,
             },
         )
-        .await
-        .map_err(gone)?;
+        .await;
+        let restored = match restored {
+            // The commit is in neither what was cloned nor what the snapshot carries: the
+            // repository the restore started (or the clone) goes, so the folder isn't left
+            // looking like a copy.
+            Err(Error::Sync(code, _)) if code == snapshot::NEEDS_REMOTE => {
+                let why = if cloned {
+                    NoCopy::CloneLacksCommit
+                } else if note.is_some() {
+                    NoCopy::CloneFailed
+                } else {
+                    NoCopy::NotCloned
+                };
+                return Err(needs_the_clone(why, Some(empty_again(target).is_ok())));
+            }
+            other => other.map_err(gone)?,
+        };
         Ok(OpenedCopy {
             path: target.to_string_lossy().to_string(),
             cloned,
@@ -531,6 +566,19 @@ fn wrong_keys() -> Error {
         "ShareKeys",
         "This share's keys didn't come from the member who shares it, as this account knows that member's key. They were not taken.",
     )
+}
+
+/// The refusal of a copy that can only be made of a clone (`plan::no_copy_words`).
+fn needs_the_clone(why: NoCopy, emptied: Option<bool>) -> Error {
+    failed("ShareNeedsClone", &plan::no_copy_words(why, emptied))
+}
+
+/// `target` empty again, after a copy that didn't come about. Only ever the copy's own
+/// folder, which `empty_folder` found new or empty before anything was written into it:
+/// what is in it now is what the clone and the restore made.
+fn empty_again(target: &Path) -> std::io::Result<()> {
+    std::fs::remove_dir_all(target)?;
+    std::fs::create_dir_all(target)
 }
 
 /// `target` as the place for a copy: a folder that isn't there yet (made here), or an empty
@@ -727,6 +775,32 @@ mod tests {
                 bad.display()
             );
         }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_copy_that_didnt_come_about_leaves_its_folder_empty() {
+        let base = std::env::temp_dir().join(format!("share-emptied-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let target = base.join("copy");
+        let beside = base.join("beside.txt");
+        empty_folder(&target).unwrap();
+        std::fs::write(&beside, "kept").unwrap();
+        // What a restore's `git init` or a clone cut short leaves behind.
+        crate::git::run(&target, &["init", "-q"], None).unwrap();
+        std::fs::create_dir_all(target.join("src")).unwrap();
+        std::fs::write(target.join("src").join("a.rs"), "x").unwrap();
+        empty_again(&target).unwrap();
+        assert!(target.is_dir());
+        assert!(std::fs::read_dir(&target).unwrap().next().is_none());
+        // Nothing but the folder itself is touched, and it can take a copy again.
+        assert_eq!(std::fs::read_to_string(&beside).unwrap(), "kept");
+        empty_folder(&target).unwrap();
+        // The refusal is one the front end knows by its code.
+        assert!(matches!(
+            needs_the_clone(NoCopy::CloneFailed, Some(true)),
+            Error::Sync("ShareNeedsClone", text) if text.ends_with("The folder was left empty.")
+        ));
         let _ = std::fs::remove_dir_all(&base);
     }
 }

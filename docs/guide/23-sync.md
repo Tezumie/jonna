@@ -162,7 +162,9 @@ changes, as snapshots, for teammates to look at or pick up.
   settings); it ends with a line saying where their part ends, and nothing you do in it
   goes back.
 - **Open a copy…** puts a snapshot into a new folder. You are shown the address it would
-  clone from and asked first. The folder opens like any folder someone else made: not trusted,
+  clone from and asked first. When every commit of the project is already on that address, the
+  snapshot holds only the changes on top of them, so the copy can't be made without cloning:
+  the dialog says so, and Cancel writes nothing. The folder opens like any folder someone else made: not trusted,
   with git off, until you say so.
 - **People.** Each teammate shows as **Not verified** until you compared fingerprints: ask
   them to read out the fingerprint their editor shows under Sync → Team → People (six groups

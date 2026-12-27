@@ -8,7 +8,9 @@ use serde::Serialize;
 
 use super::capture::git_changes;
 use super::compare::same_content;
-use super::git::{git, is_git, safe_remote, scratch_file, stash_paths, stashes, take_bundle};
+use super::git::{
+    git, is_git, safe_remote, scratch_file, stash_paths, stashes, take_bundle, trusted_to_restore,
+};
 use super::manifest::{
     beyond_a_snapshot, within_limits, FileEntry, Manifest, MAX_FILE_BYTES, MAX_STAGED_BYTES,
     WRITES_AT_ONCE,
@@ -185,6 +187,7 @@ pub fn local_changes(root: &Path) -> Result<Vec<String>> {
     if !is_git(root) {
         return Ok(Vec::new());
     }
+    trusted_to_restore(root, true)?;
     Ok(git_changes(root)?.into_iter().map(|(p, _)| p).collect())
 }
 
@@ -201,6 +204,10 @@ pub struct RestoreOptions<'a> {
     /// here reaches out to it (the copy's caller clones first, when the person agreed).
     pub network: bool,
 }
+
+/// The code of a restore refused (with `network` false) because the snapshot's commit isn't
+/// in the folder: it is on the project's remote only, and the folder wasn't cloned from it.
+pub const NEEDS_REMOTE: &str = "SyncNeedsRemote";
 
 /// Whether a commit named in a snapshot is a commit's id and nothing else (it becomes an
 /// argument of git).
@@ -262,6 +269,9 @@ async fn restore_steps(
     options: RestoreOptions<'_>,
     (done, aside): (&mut Restored, &mut Option<Aside>),
 ) -> Result<()> {
+    // Before anything is made or asked: git is off in a folder that isn't trusted yet, and
+    // a git project's snapshot is restored through git.
+    trusted_to_restore(root, manifest.git.is_some())?;
     std::fs::create_dir_all(root)?;
     // Before anything is changed: every path the snapshot names is one it may name, and what
     // it says of git are a commit's id and a branch's name.
@@ -363,11 +373,16 @@ async fn restore_steps(
                 let _ = git(root, &["fetch", "-q", "origin"]);
             }
             if !present(root) {
-                return Err(sync_error(if options.network {
-                    "The snapshot's commit isn't here and couldn't be fetched from the remote. Fetch it, then try again."
+                return Err(if options.network {
+                    sync_error("The snapshot's commit isn't here and couldn't be fetched from the remote. Fetch it, then try again.")
                 } else {
-                    "The snapshot builds on commits that are only on the project's remote, and the folder wasn't cloned from it."
-                }));
+                    // A code of its own: a copy's caller says what to do about it, and
+                    // takes away what was made of the folder so far (`NEEDS_REMOTE`).
+                    Error::Sync(
+                        NEEDS_REMOTE,
+                        "The snapshot builds on commits that are only on the project's remote, and the folder wasn't cloned from it.".into(),
+                    )
+                });
             }
             match &state.branch {
                 Some(branch) => {
