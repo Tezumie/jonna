@@ -15,6 +15,7 @@ import {
   setModelFaceResolver,
 } from "../../ui/AgentFace";
 import { showCopied } from "../../ui/copied";
+import { logo } from "../../ui/Logo";
 import type { DockViewContext } from "../../workbench/dock/views";
 import { AGENT_SETUP } from "./catalog";
 import { chatModelKey, soloAgentOf } from "./chatAgentModel";
@@ -69,7 +70,9 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
     const wanted = services.settings.peek<string>("agent.model");
     const key =
       model || (wanted?.startsWith("acp/") ? wanted : undefined) || providers.defaultModel()?.key;
-    if (!key) return null;
+    // No model connected yet: the app's logo, not a stand-in character (D581). A named model
+    // that is gone keeps the character.
+    if (!key) return model ? null : logo(16, "agent-face-logo");
     if (key.startsWith("acp/"))
       return agentMark(services, key.slice(4), (id) => acpRegistry.find(id)?.icon);
     const status = providers.statuses.value.find((p) => p.id === key.slice(0, key.indexOf("/")));
@@ -84,13 +87,22 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
     const external = session.model.peek()?.startsWith("acp/") === true;
     const preview = setup.preview.peek() === session.id;
     if (!preview && (external || loading || providers.defaultModel())) return null;
-    return setupPrompt(
+    // The same element while nothing in it changed (D581): the chat redraws often, and a card
+    // swapped for a new one between the press and the release of a click never got the click.
+    const greeting = chatGreeting(services, session);
+    const key = `${preview}\n${greeting}`;
+    const kept = setupCards.get(session);
+    if (kept?.key === key) return kept.element;
+    const element = setupPrompt(
       preview,
       (command) => run(command),
-      freeStartCard((command) => run(command)),
-      chatGreeting(services, session),
+      freeStartCard((command) => dispatcher.execute(command, {})),
+      greeting,
     );
+    setupCards.set(session, { key, element });
+    return element;
   };
+  const setupCards = new WeakMap<AgentSession, { key: string; element: HTMLElement }>();
   const run = (command: string, input: unknown = {}) =>
     void dispatcher.execute(command, input).catch(() => {});
   let refreshed = false;
@@ -151,7 +163,11 @@ export function agentScreen(parts: AgentCoreParts): AgentScreenSteps {
       modelMark: (s) => {
         providers.models.value;
         if (s.members.value.length) return null;
-        return markForModel(chatModelKey(s, true) ?? "");
+        // "No model" carries no mark: the logo stand-in is for faces, not this pill.
+        const key = chatModelKey(s, true) ?? "";
+        const wanted = services.settings.peek<string>("agent.model");
+        if (!key && !wanted?.startsWith("acp/") && !providers.defaultModel()) return null;
+        return markForModel(key);
       },
       showModelMenu: (s, a) => {
         // A group chat: its agents and their models, each changed on its own (D242).

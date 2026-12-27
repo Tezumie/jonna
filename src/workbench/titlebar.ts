@@ -17,6 +17,7 @@ import { type IconName, icon } from "../ui/Icon";
 import { logo } from "../ui/Logo";
 import { setTooltip } from "../ui/Tooltip";
 import type { KeyboardService } from "./keyboard";
+import { titlebarActions } from "./titlebarActions";
 
 /** Room kept after the menu items before they give way to ☰. */
 const LEFT_SLACK = 24;
@@ -166,6 +167,7 @@ export class TitleBar implements Disposable {
       }),
     );
 
+    const extras = h("div", { class: "titlebar-extras", hidden: true });
     const toggles: [ReadonlySignal<boolean>, HTMLElement, IconName][] = [
       [
         deps.layout.sidebarVisible,
@@ -208,6 +210,7 @@ export class TitleBar implements Disposable {
       h(
         "div",
         { class: "titlebar-right", "data-tauri-drag-region": true },
+        extras,
         h(
           "div",
           { class: "titlebar-toggles" },
@@ -219,6 +222,31 @@ export class TitleBar implements Disposable {
     );
     host.appendChild(element);
     this.store.add(toDisposable(() => element.remove()));
+    // Features' own buttons (titlebarActions.ts): redrawn as they come and go.
+    this.store.add(
+      effect(() => {
+        extras.replaceChildren(
+          ...titlebarActions.value.map((a) => {
+            const el = h(
+              "button",
+              {
+                class: { "icon-button": true, "titlebar-button": true, "is-on": a.on },
+                type: "button",
+                "aria-label": a.label,
+                "aria-pressed": String(a.on),
+                "data-command": a.command,
+              },
+              icon(a.icon),
+            );
+            setTooltip(el, a.label, a.command);
+            el.addEventListener("click", () => deps.run(a.command));
+            return el;
+          }),
+        );
+        extras.hidden = extras.childElementCount === 0;
+        return undefined;
+      }),
+    );
 
     this.store.add(
       effect(() => {
@@ -244,7 +272,7 @@ export class TitleBar implements Disposable {
         const width = element.clientWidth - windowControls.offsetWidth - gap * 3;
         const lead = Math.max(brand.offsetWidth, appMenu.offsetWidth, 28);
         const leftNeeded = lead + natural + LEFT_SLACK;
-        const rightNeeded = right.scrollWidth;
+        const rightNeeded = right.scrollWidth + extras.offsetWidth;
         const centered = Math.min(COMMAND_MAX_WIDTH, width - Math.max(leftNeeded, rightNeeded) * 2);
         let columns: string | null;
         if (centered >= COMMAND_MIN_WIDTH) {

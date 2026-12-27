@@ -13,6 +13,19 @@
       "expect": [{ "html": { "$contains": "Start free with OpenCode" } }],
       "timeoutMs": 10000
     },
+    // D581: the card says only that nothing is needed, and with no model the chat's face (its
+    // tab, its message box) is the app's logo, not a stand-in character.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".ai-prompt .ai-free-start-note", "html": 300 },
+      "expect": [{ "html": { "$contains": ">No account or key needed.<" } }]
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".dock-tab .agent-face.is-model .agent-face-logo", "html": 200 },
+      "expect": [{ "html": { "$contains": "app-logo" } }],
+      "timeoutMs": 5000
+    },
     { "run": "workbench.screenshot", "input": { "save": true, "open": false } },
     { "run": "agent.showSetup" },
     {

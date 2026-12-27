@@ -39,7 +39,9 @@
   const deepActive = () => {
     let el = document.activeElement;
     while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-    return el || document.body;
+    // The annotate tool's note box is in the bridge's own closed root (D582): from outside,
+    // the focus reads as its host.
+    return api.overlayFocus?.(el) || el || document.body;
   };
   const label = (el) => {
     const r = role(el);

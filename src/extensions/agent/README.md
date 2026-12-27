@@ -249,9 +249,18 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
   the explore subagent (`exploreTool.ts`, `session.subagent`; more subagents in D195 below).
 - **Code blocks** (`codeBlocks.ts` + `core/agent/applyCode.ts`, D122): Apply (blocks whose fence
   names a file → `agent.applyCode`, a reviewable change) and Insert at the cursor.
+- **A new chat's background effect** (D585; `chatEffects.ts`, numbers in
+  `core/effects/fireworks.ts`): `CHAT_EFFECTS` entries drawn on a canvas behind an empty chat
+  (`ChatBackdrop`), a title-bar button while a new chat is on screen
+  (`workbench/titlebarActions.ts`), `agent.toggleNewChatEffect`, settings
+  `agent.newChatEffect.enabled` / `.playing` / `.effect`, state `ide://agent/newChatEffect`.
 - **Attachments** (D131): `uploads.ts` (+ menu's Upload from computer…, system drops, pasted
   files; `agent.attachFiles`, `agent.attachDropped`), `view/attachCards.ts` (cards), the model in
-  `core/agent/attachments.ts` (up to 20 per message); sent messages keep `attachments`. A `.zip`
+  `core/agent/attachments.ts` (up to 20 per message); sent messages keep `attachments`. A page
+  note (D582: something pointed out in the browser tab) is an image upload with a `page` field
+  (`PageNote`): `agent.attachPageNote`, `agent.setPageNote`, `agent.removePageNotes`; its card
+  shows the note and the marker's number, the model reads `pageNoteContext`, and a sent
+  message folds what it carried under the card (`pageNoteDetails`). A `.zip`
   becomes one text card: its path (to extract with a command), file list and text files
   (`core/agent/zip.ts`, platform `DecompressionStream`, D227). Sent
   cards and the image viewer offer Download… (`agent.saveAttachmentAs`, Rust save dialog) and Add to

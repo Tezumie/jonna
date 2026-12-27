@@ -17,8 +17,11 @@ import { installedAgents } from "./acpRegistry";
 /** The registry agent that runs free with no account (catalog.ts SUGGESTED_REGISTRY_AGENTS). */
 export const FREE_AGENT_ID = "opencode-v2";
 
+const NOTE = "No account or key needed.";
+
 /** The card under "Set up AI models" in an empty chat with no model. */
-export function freeStartCard(run: (command: string) => void): HTMLElement {
+export function freeStartCard(run: (command: string) => Promise<unknown>): HTMLElement {
+  const note = h("span", { class: "ai-free-start-note" }, NOTE);
   const button = h(
     "button",
     { class: "ai-start ai-free-start", type: "button", "data-command": "agent.startFree" },
@@ -26,11 +29,7 @@ export function freeStartCard(run: (command: string) => void): HTMLElement {
       "span",
       { class: "ai-tile-text" },
       h("span", { class: "ai-tile-name" }, "Start free with OpenCode"),
-      h(
-        "span",
-        { class: "ai-free-start-note" },
-        "No account or key needed. Free for a limited time; some models keep what you send.",
-      ),
+      note,
     ),
     icon("chevron-right"),
   );
@@ -41,7 +40,24 @@ export function freeStartCard(run: (command: string) => void): HTMLElement {
     button,
     "OpenCode's free models are offered for a limited time, and some of them keep what you send or use it to improve the model: don't send secrets or personal data. Its terms: opencode.ai/docs/zen.",
   );
-  on(button, "click", () => run("agent.startFree"));
+  // Looking up what is installed and asking the registry can take a while before the install
+  // question shows: the card says it is working, and a second click doesn't start a second one.
+  let busy = false;
+  on(button, "click", () => {
+    if (busy) return;
+    busy = true;
+    button.classList.add("is-busy");
+    button.setAttribute("aria-busy", "true");
+    note.textContent = "Getting OpenCode ready…";
+    void run("agent.startFree")
+      .catch(() => {})
+      .finally(() => {
+        busy = false;
+        button.classList.remove("is-busy");
+        button.removeAttribute("aria-busy");
+        note.textContent = NOTE;
+      });
+  });
   return button;
 }
 

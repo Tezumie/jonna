@@ -1014,7 +1014,6 @@ export function setupPrompt(
     "div",
     { class: "agent-empty ai-prompt" },
     h("div", { class: "agent-empty-title" }, greeting),
-    h("div", { class: "agent-empty-text" }, "Connect a model to start."),
     open,
     extra ?? null,
     close,

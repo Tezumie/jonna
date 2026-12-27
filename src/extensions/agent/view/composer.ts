@@ -163,6 +163,19 @@ export class Composer implements Disposable {
                   : { preview: u.data, text: u.data }),
               ...(u.lines && { lines: u.lines }),
               ...(u.pasted && { pasted: true }),
+              ...(u.page && { page: u.page }),
+              // An element still marked on its page: a click goes to it there, with its note
+              // open to edit; otherwise (a drawing, a page that moved on) the picture opens.
+              ...(u.page?.n !== undefined && {
+                first: async () => {
+                  const { dispatcher } = session.services;
+                  if (!dispatcher.has("browser.annotateFocus")) return false;
+                  const done = (await dispatcher.execute("browser.annotateFocus", {
+                    key: u.page?.key ?? "",
+                  })) as { focused?: boolean } | null;
+                  return done?.focused === true;
+                },
+              }),
             })),
             (i) => {
               const gone = uploads[i];

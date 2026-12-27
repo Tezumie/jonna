@@ -36,6 +36,17 @@ device mode, DevTools, more), the page, and DevTools (the element picker is in E
 - **Debugging a page** with breakpoints runs in the user's Chrome or Edge, not in this pane
   (`extensions/debug`, D196).
 
+**Pointing things out to the agent** (D582; `annotate.ts`, page half
+`src-tauri/src/browser/annotate.js`, page data read in `core/browser/annotate.ts`, tested): the
+toolbar's annotate button (`browser.annotate`) puts a bar under the page: select (an element
+picked gets a numbered marker and a note box in the page, and goes to the chat's message box as
+a card with its picture, through `agent.attachPageNote` / `agent.setPageNote`), pencil, shapes
+(line, arrow, rectangle, ellipse, step), text, color, thickness, undo, redo, delete
+(`browser.annotateClear`) and Add to chat (`browser.annotateAddToChat`: a picture of the page
+with the drawing). Its own tool, apart from DevTools' picker. `ide://browser` has `annotate`
+while it is on. The DevTools button shows one dot for what the console holds (red, yellow,
+gray; `renderCounts`).
+
 **Downloads** (`downloads.ts`, `downloadsModel.ts` tested; Rust `browser/downloads.rs`): the tab's
 frame, site windows and embedded sites report to the IDE's list (on Windows through WebView2's
 download operation, with progress and cancel; elsewhere start and end only); a status bar entry

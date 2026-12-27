@@ -2375,6 +2375,16 @@ function scripted(messages) {
   if (d389) return d389;
   const last = messages[messages.length - 1];
   const user = lastUser(messages);
+  // D582 (browser-annotate-d582): what came with a message's page notes. Before everything
+  // else: a page note's own words ("page", "button") are other scripts' cues.
+  if (user.includes("pkgd582")) {
+    const got = [
+      user.includes("their note: make this bigger") ? "note" : "no note",
+      user.includes('<element tag="button"') ? "element" : "no element",
+      user.includes("drew on the page") ? "drawing" : "no drawing",
+    ];
+    return { text: `pkgD582: ${got.join(", ")}` };
+  }
   // Editor features (D106): Edit with AI, and completions.
   const system = messages[0]?.role === "system" ? messages[0].content : "";
   const chatFolder = d474Scripted(messages, user, last);

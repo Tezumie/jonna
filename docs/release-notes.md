@@ -3,6 +3,26 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- Fixed: before a model is connected, a click on **Set up AI models** or **Start free with
+  OpenCode** could do nothing the first time.
+- With no model connected, a chat shows the app's logo instead of a character.
+- **Point things out to the agent** in the browser tab: the new button in its toolbar opens a
+  bar under the page. Click an element, type a note, and it is in the chat's message box with
+  its picture. Or draw on the page (pencil, arrows, boxes, numbered steps, text) and press Add
+  to chat.
+- The browser tab's DevTools button shows one dot for what the console holds (red, yellow or
+  gray) instead of two numbers.
+- Fixed: a copy of a shared project whose commits were all pushed failed when made without
+  cloning, and left a folder behind. The dialog now says when the copy needs the clone.
+- **A new chat has a little life**: occasional fireworks behind the greeting, and a click on
+  empty space sets one off. The button in the title bar turns it off; Settings → New chat
+  effect removes it altogether.
+- The Allow and Deny buttons no longer carry key hints (Enter and Esc still work).
+- Fixed: the Environment card could keep saying "Loading models…" when no model is connected.
+- A snapshot of a folder that isn't trusted yet says so, instead of an error about git.
+
 ## 0.1.43
 
 - Fixed: Claude Code's task list never showed under its message. Its sessions had no to-do

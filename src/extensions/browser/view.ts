@@ -29,6 +29,7 @@ import {
   rootsOf,
   shownRoots,
 } from "./address";
+import { AnnotateTool } from "./annotate";
 import { renderDeviceBar } from "./deviceBar";
 import type { Viewport } from "./devices";
 import type { ElementsPanel } from "./devtools/elements";
@@ -105,6 +106,8 @@ export class BrowserView implements DockView {
   private readonly deviceBar: HTMLElement;
   private readonly devtoolsButton: HTMLButtonElement;
   readonly devtools: Devtools;
+  /** Pointing things out to the agent (D582): its bar sits under the page. */
+  readonly annotate: AnnotateTool;
   private readonly devtoolsBox: HTMLElement;
   private readonly sash: Sash;
   private options: ViewOptions;
@@ -179,7 +182,22 @@ export class BrowserView implements DockView {
       openInSystem: () => this.openInSystem(),
       more: (anchor) => this.moreMenu(anchor),
       loading: () => this.page.loading.value,
+      annotate: () => host.run("browser.annotate", { tab: ctx.tabId }),
     });
+    this.annotate = s.add(
+      new AnnotateTool({
+        page: this.page,
+        tabId: ctx.tabId,
+        execute: (command, input) => host.services.dispatcher.execute(command, input),
+        has: (command) => host.services.dispatcher.has(command),
+        capture: () => this.capture(),
+        warn: (message) => host.services.notifications.show("warning", message),
+        changed: () => {
+          toolbar.annotateButton.classList.toggle("is-active", this.annotate.active);
+          this.changed.fire();
+        },
+      }),
+    );
     this.input = toolbar.input;
     this.counts = toolbar.counts;
     this.devtoolsButton = toolbar.devtoolsButton;
@@ -204,7 +222,10 @@ export class BrowserView implements DockView {
     this.note = h("div", { class: "empty-state browser-note", hidden: true });
     this.stage = h("div", { class: "browser-stage" }, this.frameBox, this.note);
     this.devtoolsBox = h("div", { class: "browser-devtools" });
-    this.main = h("div", { class: "browser-main" }, this.stage, this.devtoolsBox);
+    // The page with the annotate bar under it (the bar is the IDE's, never over the page: a
+    // site's own webview covers the page area).
+    const pageColumn = h("div", { class: "browser-pagecolumn" }, this.stage, this.annotate.bar);
+    this.main = h("div", { class: "browser-main" }, pageColumn, this.devtoolsBox);
     this.element = h("div", { class: "browser-view" }, bar, this.deviceBar, this.main);
     this.devtools = s.add(
       new Devtools(devtoolsHostFor(this, host), {

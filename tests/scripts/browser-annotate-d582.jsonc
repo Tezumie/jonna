@@ -1,0 +1,172 @@
+// D582: the browser tab's annotate tool, on the mock dev server's /agent-lab.html. Select picks
+// an element (the page never gets the click), which goes to the chat's message box as a card
+// with its picture and marker number; the note typed in the page lands on the card. A drawn
+// rectangle goes with Add to chat, as a picture of the page. Also the DevTools button's one dot.
+{
+  "name": "browser-annotate-d582",
+  // Typing the note and drawing need a person's events in the page (trusted input is
+  // WebView2's; see browser-agent-m7-58 for what synthesized input does elsewhere).
+  "platforms": ["win32"],
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "dev.setWindowSize", "input": { "width": 1500, "height": 1000 } },
+    { "run": "agent.newSession", "expect": { "session": { "$exists": true } } },
+    {
+      "run": "browser.open",
+      "input": { "url": "http://localhost:11998/agent-lab.html" },
+      "expect": { "connected": true, "title": "Agent lab" },
+      "timeoutMs": 20000
+    },
+    // The console holds nothing yet: no dot. A log line: one gray dot, no number.
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".browser-devtools-badges .browser-badge" },
+      "expect": { "$length": 0 }
+    },
+    { "run": "browser.eval", "input": { "code": "console.log('hello'), 1" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".browser-devtools-badges .browser-badge", "html": 200 },
+      "expect": [{ "html": { "$contains": "is-other" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "browser.eval", "input": { "code": "console.error('bad'), 1" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".browser-devtools-badges .browser-badge", "html": 200 },
+      "expect": [{ "html": { "$contains": "is-error" } }],
+      "timeoutMs": 5000
+    },
+    // The tool goes on: its bar under the page, its button pressed.
+    {
+      "run": "browser.annotate",
+      "input": { "on": true },
+      "expect": { "on": true, "tool": "select" }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".browser-annotate:not([hidden]) [data-annotate='select'].is-active" },
+      "expect": { "$length": 1 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".browser-annotate-button.is-active" },
+      "expect": { "$length": 1 }
+    },
+    // A click on the page's button picks it: the page's own handler never counts it.
+    { "run": "browser.input", "input": { "op": "click", "x": 80, "y": 28 } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-attachments .agent-card.is-page .agent-page-n", "html": 200 },
+      "expect": [{ "html": { "$contains": ">1<" } }],
+      "timeoutMs": 15000
+    },
+    {
+      "run": "browser.eval",
+      "input": { "code": "document.getElementById('log').textContent" },
+      "expect": { "result": "clicks=0" }
+    },
+    {
+      "state": "ide://browser",
+      "expect": [{ "annotate": { "tool": "select", "marks": 1 } }],
+      "timeoutMs": 5000
+    },
+    // The note box in the page has the focus: what is typed there is the card's note.
+    { "wait": 300 },
+    { "run": "browser.input", "input": { "op": "type", "text": "make this bigger" } },
+    { "run": "browser.input", "input": { "op": "key", "keys": [{ "key": "Enter" }] } },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-attachments .agent-card.is-page .agent-page-note",
+        "html": 300
+      },
+      "expect": [{ "html": { "$contains": "make this bigger" } }],
+      "timeoutMs": 5000
+    },
+    // A click on the card goes back to the element: its note box is open to edit.
+    { "run": "dev.click", "input": { "selector": ".agent-attachments .agent-card.is-page" } },
+    { "wait": 500 },
+    { "run": "browser.input", "input": { "op": "type", "text": " now" } },
+    { "run": "browser.input", "input": { "op": "key", "keys": [{ "key": "Enter" }] } },
+    {
+      "run": "dev.inspectDom",
+      "input": {
+        "selector": ".agent-attachments .agent-card.is-page .agent-page-note",
+        "html": 300
+      },
+      "expect": [{ "html": { "$contains": "make this bigger now" } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true, "open": false } },
+    // A rectangle drawn on the page, then Add to chat: a second card, and the drawing is gone.
+    {
+      "run": "browser.annotate",
+      "input": { "tool": "rect" },
+      "expect": { "on": true, "tool": "rect" }
+    },
+    {
+      "run": "browser.input",
+      "input": { "op": "drag", "fromX": 420, "fromY": 300, "x": 620, "y": 420 }
+    },
+    {
+      "state": "ide://browser",
+      "expect": [{ "annotate": { "tool": "rect", "shapes": 1 } }],
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true, "open": false } },
+    { "run": "browser.annotateAddToChat", "expect": { "attached": true }, "timeoutMs": 20000 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-attachments .agent-card.is-page" },
+      "expect": { "$length": 2 },
+      "timeoutMs": 5000
+    },
+    {
+      "state": "ide://browser",
+      "expect": [{ "annotate": { "shapes": 0 } }],
+      "timeoutMs": 5000
+    },
+    // Sent: the cards are on the message, with what each carried folded under them.
+    {
+      "run": "agent.send",
+      "input": { "message": "pkgD582" },
+      "expect": { "answer": "pkgD582: note, element, drawing" },
+      "timeoutMs": 30000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-sent-notes .agent-page-details", "html": 3000 },
+      "expect": [{ "html": { "$contains": "Exact text sent" } }],
+      "timeoutMs": 5000
+    },
+    // Sent notes leave the page: the marker is gone with its card.
+    {
+      "state": "ide://browser",
+      "expect": [{ "annotate": { "marks": 0 } }],
+      "timeoutMs": 5000
+    },
+    // Off again: the bar goes, the page takes clicks again.
+    { "run": "browser.annotate", "input": { "on": false }, "expect": { "on": false } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".browser-annotate:not([hidden])" },
+      "expect": { "$length": 0 }
+    },
+    { "run": "browser.input", "input": { "op": "click", "x": 80, "y": 28 } },
+    {
+      "run": "browser.eval",
+      "input": { "code": "document.getElementById('log').textContent" },
+      "expect": { "result": { "$contains": "clicks=1" } }
+    },
+    { "run": "settings.reset", "input": { "keys": ["agent.ollama.url"] } }
+  ]
+}

@@ -26,6 +26,7 @@ import type { MarkdownFindBar } from "../../viewers/previewFindBar";
 import { type FindableView, ViewFind } from "../../viewers/viewFind";
 import { chatModelKey } from "../chatAgentModel";
 import type { DetailsHost } from "../chatDetails";
+import { ChatBackdrop } from "../chatEffects";
 import { customModes } from "../customModes";
 import { knownAgents, memberInfo } from "../groupChat";
 import { mainAgent } from "../mainAgent";
@@ -518,6 +519,11 @@ export class AgentView implements DockView, FindableView {
       details.element,
     );
     details.attachTo(this.element);
+    // A new chat's background effect (D585), behind the whole view: the chat's column and
+    // the details panel beside it.
+    this.backdrop = this.store.add(
+      new ChatBackdrop(this.element, { setting: (key) => host.setting(key) }),
+    );
     // Chat text size and code wrapping (agent.textSize, agent.codeBlockWordWrap; D179).
     this.store.add(
       effect(() => {
@@ -1061,7 +1067,9 @@ export class AgentView implements DockView, FindableView {
     // A chat with nothing in it yet (D503): the greeting and a taller box sit in the middle;
     // the first message sends the box down to its usual place (the class's transition).
     // Not while a saved chat is still being read: it is empty only for that moment (D508).
-    this.element.classList.toggle("is-fresh", nodes.length === 0 && !pending && this.loaded);
+    const fresh = nodes.length === 0 && !pending && this.loaded;
+    this.element.classList.toggle("is-fresh", fresh);
+    this.backdrop?.setFresh(fresh);
     if (nodes.length === 0 && this.loaded)
       nodes.push(
         pending
@@ -1095,6 +1103,8 @@ export class AgentView implements DockView, FindableView {
     this.updateJump();
     if (this.reveal) this.showReveal();
   }
+
+  private backdrop: ChatBackdrop | null = null;
 
   /** The plan card's element, kept so a redraw only changes what changed. */
   private planEl: HTMLElement | null = null;

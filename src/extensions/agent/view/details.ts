@@ -166,6 +166,9 @@ export class ChatDetails implements Disposable {
         customModes.value;
         host.watchHelpers();
         host.watchFolders();
+        // The model row said "Loading models…" for good when the list arrived with no model
+        // in it (nothing else changed, so nothing redrew).
+        host.watchModels();
         deps.openFolder.value;
         deps.setting("agent.autoCompact");
         deps.setting("agent.autoCompactAt");

@@ -34,7 +34,7 @@ export const ICONS = [
   "file-input", "folder-search", "locate", "scissors", "clipboard-paste", "clipboard-copy", "link", "copy-plus", "arrow-right-to-line", "check-check", "folder-x", "save", "save-all", "file-output", "redo-2", "wand-sparkles", "text-cursor-input", "palette", "archive", "eye-off", "download", "upload",
   "archive-restore", "text-select", "file-search", "hammer", "scroll-text", "message-square-code",
   "lightbulb", "file-symlink",
-  "cpu", "circle-dashed", "sparkles", "puzzle", "arrow-up-right", "mic", "volume-2",
+  "cpu", "circle-dashed", "sparkles", "party-popper", "puzzle", "arrow-up-right", "mic", "volume-2",
   "users", "list-checks", "rows-3", "server", "file-down", "layers", "text-wrap",
   "messages-square", "kanban", "list-todo", "list",
   "text-search", "message-square", "message-square-plus", "user-pen", "badge-check",
@@ -46,6 +46,8 @@ export const ICONS = [
   "ruler", "fold-vertical",
   // Turn off (the providers page's row menu) and a tab moved into the floating window (D483).
   "power", "picture-in-picture-2", "dock",
+  // The browser tab's annotate bar (D582).
+  "mouse-pointer-2", "type", "circle", "slash",
 ];
 
 // Our own glyphs (not Lucide): layout-region toggles in their "on" form (filled region), drawn

@@ -150,6 +150,10 @@ for a snake game and open it") and the agent makes the folder, opens it in this 
 on there, in the same chat. This works with the IDE's own agent and with external agents. With a
 folder already open, another one opens in a new window.
 
+A new chat plays a small effect behind the greeting (fireworks, for now); a click on empty
+space sets one off. The button in the title bar turns it off, and the setting
+`agent.newChatEffect.enabled` removes it and the button. The first message ends it.
+
 Type in the message box and press **Enter** to send; **Shift+Enter** adds a new line. Turn on
 `agent.submitWithCtrlEnter` to send with **Ctrl+Enter** instead.
 
@@ -1036,6 +1040,7 @@ The agent's settings are under Settings → **Agent**. The ones that matter most
 | `agent.deniedCommands` | `[]` | Commands that still ask under `auto`. |
 | `agent.whileWorking` | `queue` | What a message sent while the agent works does (`queue`, `interrupt`). |
 | `agent.promptSuggestions.enabled` | `true` | After each turn, show what you might ask next as the message box's hint (the right arrow takes it). One more short model request a turn. |
+| `agent.newChatEffect.enabled` | `true` | A small background effect in a new, empty chat (fireworks, for now), with a button in the title bar to turn it off and on. Off removes both. |
 | `agent.maxSteps` | `150` | Most model calls per message before the agent pauses (with Continue). |
 | `agent.verify` | `auto` | Check the agent's work with the project's tests before it's done. |
 | `agent.formatOnFinish` | `false` | Run the formatter on the files the agent changed. |

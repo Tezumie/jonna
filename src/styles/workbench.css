@@ -182,6 +182,16 @@
   }
   /* Layout toggles: out of the way until the title bar is hovered (like the dock's header
      actions); the on state is the filled glyph, a fill only on hover. */
+  /* Features' own buttons (titlebarActions.ts): always shown, unlike the toggles beside them. */
+  .titlebar-extras {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .titlebar-extras[hidden] {
+    display: none;
+  }
   .titlebar-toggles {
     display: flex;
     align-items: center;

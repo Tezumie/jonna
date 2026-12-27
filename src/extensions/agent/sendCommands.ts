@@ -30,6 +30,7 @@ import { conversationRoom } from "./roomState";
 import type { SessionManager } from "./sessions";
 import { actionSlashFor, BUILTIN_COMMANDS, promptSlash, sessionSlashFor } from "./slashCommands";
 import { showThreadTab } from "./threadTabs";
+import { pageNotesGone } from "./uploads";
 
 /** Sessions whose folder card is starting its request (a double click starts once). */
 const startingFolder = new Set<string>();
@@ -300,6 +301,7 @@ export function registerSendCommands(
       target.attachments.value = [];
       const uploads = target.uploads.peek();
       target.uploads.value = [];
+      pageNotesGone(target, uploads);
       const restoreBox = () => {
         // A command's model and tools were for this message only (D203 audit).
         target.nextTurnModel = null;

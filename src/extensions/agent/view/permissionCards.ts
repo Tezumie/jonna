@@ -26,14 +26,15 @@ export function permissionCard(r: PermissionRequest, first: boolean): HTMLElemen
   always?.addEventListener("change", () => {
     if (remember && !(always as HTMLInputElement).checked) remember.checked = false;
   });
-  const key = (k: string) => h("kbd", { class: "agent-permission-key" }, k);
+  // No key chip on the button (the owner's ask, D582): the key is in its tooltip.
   const button = (label: string, cls: string, k: string, onClick: () => void) => {
-    const b = h("button", { class: `button ${cls} button-sm`, type: "button" }, label, key(k));
+    const b = h("button", { class: `button ${cls} button-sm`, type: "button" }, label);
+    setTooltip(b, `${label} (${k})`);
     b.addEventListener("click", onClick);
     return b;
   };
   // The folder card's buttons (D402): the answer that goes ahead is primary, Deny secondary.
-  const allow = button("Allow", r.danger ? "button-danger" : "button-primary", "\u23CE", () => {
+  const allow = button("Allow", r.danger ? "button-danger" : "button-primary", "Enter", () => {
     if (remember?.checked) r.remember?.run();
     r.resolve((always as HTMLInputElement | null)?.checked ? "always" : "once");
   });

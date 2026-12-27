@@ -151,7 +151,16 @@ async function keepWithChat(
 }
 
 /** Forgets the kept copy of an upload that won't be sent (its card was removed). */
+/** Page notes that left the message box (removed, or sent): their markers leave the page. */
+export function pageNotesGone(session: AgentSession, uploads: readonly Upload[]): void {
+  const keys = uploads.flatMap((u) => (u.page ? [u.page.key] : []));
+  const { dispatcher } = session.services;
+  if (keys.length && dispatcher.has("browser.annotateForget"))
+    void dispatcher.execute("browser.annotateForget", { keys }).catch(() => {});
+}
+
 export function forgetUpload(session: AgentSession, upload: Upload): void {
+  pageNotesGone(session, [upload]);
   const id = upload.kept?.split("/")[0];
   if (id) void chatFilesIpc.forget(session.id, id).catch(() => {});
 }
@@ -315,6 +324,97 @@ export function registerUploadCommands(
         const files = await attachIpc.pick(paths?.map((p) => workspace.resolve(p)));
         if (!files) return { session: t.id, files: 0 };
         return attach(t, files);
+      },
+    }),
+  );
+  // Things pointed out on a page in the browser tab (D582): the tab's annotate tool attaches
+  // each as a picture with what it shows, changes its note, and takes back what wasn't sent.
+  sub.add(
+    dispatcher.register({
+      id: "agent.attachPageNote",
+      title: "Attach a page note to chat",
+      category: "Agent",
+      description:
+        "Attaches something pointed out on a page in the browser tab to the next agent message (the tab's annotate tool calls it): `png` is the picture (the element, or the page with a drawing on it), `key` names it for agent.setPageNote and agent.removePageNotes, `n` is its marker's number on the page, `label` what it is, `url` the page, `rows` the lines shown in the chat and `sent` the element as text for the model. Shown as a card above the message box with the note on it.",
+      input: s.object({
+        session: sessionInput,
+        key: s.string({ maxLength: 80 }),
+        png: s.string().describe("Base64 PNG"),
+        n: s.number().optional(),
+        note: s.string({ maxLength: 2000 }).optional(),
+        label: s.string({ maxLength: 200 }),
+        url: s.string({ maxLength: 2000 }),
+        rows: s.array(s.array(s.string())).optional(),
+        sent: s.string({ maxLength: 20000 }).optional(),
+      }),
+      effects: [],
+      agent: "hidden",
+      run: ({ session, key, png, n, note, label, url, rows, sent }) => {
+        const t = target(session);
+        const upload: Upload = {
+          ...imageUpload(n !== undefined ? `Page element ${n}.png` : "Page drawing.png", png),
+          page: {
+            key,
+            ...(n !== undefined && { n }),
+            note: note ?? "",
+            label,
+            url,
+            rows: (rows ?? []).flatMap((r): [string, string][] =>
+              r.length === 2 ? [[r[0] ?? "", r[1] ?? ""]] : [],
+            ),
+            sent: sent ?? "",
+          },
+        };
+        const refused = addUploads(t, [upload]);
+        if (refused.length) notifications.show("warning", refused.join(" "));
+        return { session: t.id, attached: refused.length === 0 };
+      },
+    }),
+  );
+  sub.add(
+    dispatcher.register({
+      id: "agent.setPageNote",
+      title: "Change a page note",
+      category: "Agent",
+      description:
+        "Changes the note of a page note that is attached to the next message and not sent yet (`key` from agent.attachPageNote).",
+      input: s.object({ key: s.string(), note: s.string({ maxLength: 2000 }) }),
+      effects: [],
+      agent: "hidden",
+      run: ({ key, note }) => {
+        let changed = 0;
+        for (const session of sessions.all()) {
+          const uploads = session.uploads.peek();
+          if (!uploads.some((u) => u.page?.key === key)) continue;
+          session.uploads.value = uploads.map((u) =>
+            u.page?.key === key ? { ...u, page: { ...u.page, note } } : u,
+          );
+          changed++;
+        }
+        return { changed };
+      },
+    }),
+  );
+  sub.add(
+    dispatcher.register({
+      id: "agent.removePageNotes",
+      title: "Remove page notes",
+      category: "Agent",
+      description:
+        "Takes page notes that weren't sent yet off the message box (`keys` from agent.attachPageNote).",
+      input: s.object({ keys: s.array(s.string()) }),
+      effects: [],
+      agent: "hidden",
+      run: ({ keys }) => {
+        let removed = 0;
+        for (const session of sessions.all()) {
+          const uploads = session.uploads.peek();
+          const left = uploads.filter((u) => !(u.page && keys.includes(u.page.key)));
+          if (left.length === uploads.length) continue;
+          removed += uploads.length - left.length;
+          session.uploads.value = left;
+        }
+        return { removed };
       },
     }),
   );

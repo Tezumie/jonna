@@ -104,6 +104,9 @@ export class Page {
   private readonly picked = new Emitter<{ id: string | null; path: string[] }>();
   /** The element picker chose an element (or was cancelled: id null). */
   readonly onPicked = this.picked.event;
+  private readonly annotated = new Emitter<Record<string, unknown>>();
+  /** The annotate tool in the page reported (D582): untrusted page data, read by annotate.ts. */
+  readonly onAnnotate = this.annotated.event;
   private readonly pending = new Map<
     number,
     { resolve(v: unknown): void; reject(e: Error): void; timer: ReturnType<typeof setTimeout> }
@@ -241,6 +244,9 @@ export class Page {
         this.picked.fire({ id: typeof message.id === "string" ? message.id : null, path });
         break;
       }
+      case "annotate":
+        this.annotated.fire(message);
+        break;
       case "request": {
         // External windows: the bridge reports what loaded (pages through the proxy are logged
         // by the proxy; the IDE's own IPC is never page traffic).
@@ -423,6 +429,7 @@ export class Page {
     this.requested.dispose();
     this.domChanged.dispose();
     this.picked.dispose();
+    this.annotated.dispose();
     this.keyed.dispose();
   }
 }

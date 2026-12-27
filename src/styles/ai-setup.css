@@ -622,6 +622,28 @@
   .ai-start.ai-free-start {
     margin-top: var(--space-2);
   }
+  /* Working (the install question is on its way): the words shimmer as a working chat's do. */
+  .ai-free-start.is-busy .ai-tile-name,
+  .ai-free-start.is-busy .ai-free-start-note {
+    background: linear-gradient(
+      90deg,
+      var(--fg-subtle) 0%,
+      var(--fg-default) 50%,
+      var(--fg-subtle) 100%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: agent-shimmer 1.6s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ai-free-start.is-busy .ai-tile-name,
+    .ai-free-start.is-busy .ai-free-start-note {
+      animation: none;
+      color: var(--fg-muted);
+    }
+  }
   .ai-free-start-note {
     display: block;
     margin-top: var(--space-1);

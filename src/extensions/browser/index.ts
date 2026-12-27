@@ -687,6 +687,8 @@ export const browserExtension: BuiltinExtension<WorkbenchServices> = {
         documents: v.page.documents.peek(),
         errors,
         warnings,
+        // The annotate tool while it is on (D582): its tool, and what was marked and drawn.
+        ...(v.annotate.snapshot() && { annotate: v.annotate.snapshot() }),
         // Where the pane's frame loads from (the local proxy): the debugger attaches to it (D204).
         ...(v.proxyOrigin ? { frameOrigin: v.proxyOrigin } : {}),
       };

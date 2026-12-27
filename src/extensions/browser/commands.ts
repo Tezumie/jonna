@@ -6,6 +6,7 @@
 // (externalDevtools.ts), with the same outputs.
 
 import { coordinateFrame } from "../../core/agent/browserInput";
+import { ANNOTATE_TOOLS } from "../../core/browser/annotate";
 import { browserIpc } from "../../core/ipc/browser";
 import { s } from "../../core/schema/index";
 import { chatFolderFor } from "../../workbench/chatFolder";
@@ -526,6 +527,81 @@ export function registerDevtoolsCommands(
     agent: "hidden",
     run: async ({ tab }) => {
       await target(tab).togglePick();
+    },
+  });
+
+  register({
+    id: "browser.annotate",
+    title: "Point things out on the page",
+    description:
+      "Turns the browser tab's annotate tool on or off (default: toggle): a bar under the page with select (the person clicks an element, types a note, and it goes to the chat's message box as a card with its picture), pencil, shapes (line, arrow, rectangle, ellipse, numbered step) and text to draw on the page, undo, redo, delete, and Add to chat, which attaches a picture of the page with the drawing. `tool` chooses the tool. Not DevTools' element picker (browser.inspect).",
+    input: s.object({
+      tab: tabInput,
+      on: s.boolean().optional(),
+      tool: s.enum(ANNOTATE_TOOLS).optional(),
+    }),
+    effects: [],
+    agent: "hidden",
+    run: async ({ tab, on, tool }) => {
+      const view = target(tab);
+      if (!view.annotate.available)
+        throw new Error("There is no chat to point things out to: the agent is turned off.");
+      if (tool && on !== false) await view.annotate.setTool(tool);
+      else await view.annotate.toggle(on);
+      return { on: view.annotate.active, tool: view.annotate.tool };
+    },
+  });
+  register({
+    id: "browser.annotateAddToChat",
+    title: "Add the page drawing to chat",
+    description:
+      "While the annotate tool is on (browser.annotate): attaches a picture of the page with what was drawn on it to the chat's next message, then clears the drawing. Elements picked with select are attached as they are picked.",
+    input: s.object({ tab: tabInput }),
+    effects: [],
+    agent: "hidden",
+    run: async ({ tab }) => target(tab).annotate.addToChat(),
+  });
+  register({
+    id: "browser.annotateClear",
+    title: "Delete page annotations",
+    description:
+      "While the annotate tool is on: deletes the selected shape, or with none selected every drawing and marker (the cards of picked elements that weren't sent leave the message box).",
+    input: s.object({ tab: tabInput }),
+    effects: [],
+    agent: "hidden",
+    run: async ({ tab }) => {
+      await target(tab).annotate.remove();
+    },
+  });
+
+  register({
+    id: "browser.annotateForget",
+    title: "Remove page markers",
+    description:
+      "Takes the markers of picked elements off the page (`keys` from the annotate tool's page notes). The chat runs it when a note's card is removed or its message is sent.",
+    input: s.object({ keys: s.array(s.string({ maxLength: 200 })) }),
+    effects: [],
+    agent: "hidden",
+    run: async ({ keys }) => {
+      let removed = 0;
+      for (const view of host.views.values())
+        for (const key of keys) if (await view.annotate.forget(key)) removed++;
+      return { removed };
+    },
+  });
+
+  register({
+    id: "browser.annotateFocus",
+    title: "Show a picked element",
+    description:
+      "Scrolls the page to an element picked with the annotate tool (`key` of its page note) and opens its note box to edit, turning the tool on. `focused` is false when the page no longer has that marker.",
+    input: s.object({ key: s.string({ maxLength: 200 }) }),
+    effects: [],
+    agent: "hidden",
+    run: async ({ key }) => {
+      for (const view of host.views.values())
+        if (await view.annotate.focus(key)) return { focused: true };
+      return { focused: false };
     },
   });
 

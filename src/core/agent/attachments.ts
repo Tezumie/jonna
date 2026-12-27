@@ -2,6 +2,38 @@
 // images, shown as cards above the message box and sent as context. Workspace files and
 // @-mentions stay paths (read when the message is sent); these carry their content. DOM-free.
 
+/**
+ * Something pointed out on a page in the browser tab (D582): an element picked there, with the
+ * person's note, or a picture of the page they drew on. It rides on the image upload that
+ * shows it; `sent` is what the model reads beside the picture.
+ */
+export interface PageNote {
+  /** Which annotation this is, so the browser tab can change or remove it. */
+  key: string;
+  /** The marker's number on the page; none for a drawing. */
+  n?: number;
+  /** What the person typed about it. */
+  note: string;
+  /** What it is, shortly: the element's text or tag, "Drawing". */
+  label: string;
+  /** The page's address. */
+  url: string;
+  /** What is shown of it in the chat: [name, value] lines (Element, Spacing, Text…). */
+  rows: [string, string][];
+  /** The element as text for the model (empty for a drawing). */
+  sent: string;
+}
+
+/** What the model reads of a page note, beside its picture. */
+export function pageNoteContext(p: PageNote): string {
+  const what =
+    p.n !== undefined
+      ? `The user pointed at an element on the page ${p.url} in the browser tab (marker ${p.n}; the attached picture shows it)`
+      : `The user drew on the page ${p.url} in the browser tab (the attached picture is the page with their drawing)`;
+  const note = p.note ? `Their note: ${p.note}` : "They left no note.";
+  return [`${what}. ${note}`, p.sent].filter(Boolean).join("\n");
+}
+
 export interface Upload {
   id: string;
   /** "file" (D485): any other file (a song, a video, a PDF…), carried by where it is. */
@@ -23,6 +55,8 @@ export interface Upload {
   lines?: number;
   /** The text was cut at MAX_TEXT_CHARS. */
   truncated?: boolean;
+  /** An image that points something out on a page (D582). */
+  page?: PageNote;
 }
 
 /** What a sent message keeps of its attachments (saved with the chat; image data isn't). */
@@ -44,6 +78,8 @@ export interface SentAttachment {
   kept?: string;
   /** An upload that isn't text or an image (D485): a "file" whose `name` isn't a project path. */
   outside?: boolean;
+  /** An image that pointed something out on a page (D582). */
+  page?: PageNote;
 }
 
 const AUDIO_EXT = /\.(mp3|wav|wave|ogg|oga|m4a|m4b|aac|flac|opus|weba|aiff?|aifc|wma|amr|midi?)$/i;
@@ -163,9 +199,12 @@ export function previewOf(text: string, n = 300): string {
  */
 export function uploadContext(u: Upload, saveTool = false): string | null {
   const where = uploadWhere(u);
-  if (u.kind === "image")
-    // The picture itself goes as a picture; this says where its file is (D485).
-    return where ? `Attached image ${u.name}. ${where}` : null;
+  if (u.kind === "image") {
+    // The picture itself goes as a picture; this says where its file is (D485), and what it
+    // points out on a page (D582).
+    const file = where ? `Attached image ${u.name}. ${where}` : null;
+    return u.page ? [pageNoteContext(u.page), file].filter(Boolean).join("\n") : file;
+  }
   if (u.kind === "file") {
     const media = mediaKind(u.name);
     const what = [media ?? "", u.size !== undefined ? fileSizeLabel(u.size) : ""]
@@ -193,7 +232,8 @@ export function sentAttachment(u: Upload): SentAttachment {
     ...(u.size !== undefined && { size: u.size }),
     ...(u.kept && { kept: u.kept }),
   };
-  if (u.kind === "image") return { kind: "image", name: u.name, ...from };
+  if (u.kind === "image")
+    return { kind: "image", name: u.name, ...from, ...(u.page && { page: u.page }) };
   if (u.kind === "file") return { kind: "file", name: u.name, outside: true, ...from };
   return {
     kind: "text",

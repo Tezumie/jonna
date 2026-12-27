@@ -218,6 +218,11 @@
         "category": "Agent"
       },
       {
+        "id": "agent.toggleNewChatEffect",
+        "title": "Toggle the new chat effect",
+        "category": "Agent"
+      },
+      {
         "id": "agent.toggleDetails",
         "title": "Toggle chat details",
         "category": "Agent"
@@ -654,6 +659,33 @@
         "scope": "user",
         "section": "Conversation",
         "order": 12
+      },
+      "agent.newChatEffect.enabled": {
+        "type": "boolean",
+        "default": true,
+        "title": "New chat effect",
+        "description": "Show a small background effect in a new, empty chat, with a button in the title bar to turn it off and on. Off removes the effect and the button.",
+        "scope": "user",
+        "section": "Conversation",
+        "order": 14
+      },
+      "agent.newChatEffect.playing": {
+        "type": "boolean",
+        "default": true,
+        "title": "New chat effect: playing",
+        "description": "Whether the new chat's effect is playing. The title bar's button changes this.",
+        "scope": "user",
+        "section": "Conversation",
+        "order": 15
+      },
+      "agent.newChatEffect.effect": {
+        "type": "string",
+        "default": "auto",
+        "title": "New chat effect: which one",
+        "description": "Which effect a new chat plays: \"auto\" lets the IDE choose, or an effect's id (\"fireworks\").",
+        "scope": "user",
+        "section": "Conversation",
+        "order": 16
       },
       "agent.codeBlockWordWrap": {
         "type": "boolean",

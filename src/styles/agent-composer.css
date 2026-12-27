@@ -459,6 +459,26 @@
     font-variant-numeric: tabular-nums;
     color: var(--fg-subtle);
   }
+  /* A new chat's background effect (D585): behind everything in the chat's column, and its
+     button is in the title bar. Clicks go through the canvas. */
+  .agent-view {
+    isolation: isolate;
+  }
+  /* The details panel beside a new chat lets the effect show through (not as a sheet). */
+  .agent-view.is-fresh > .agent-details:not([data-layout="sheet"]) {
+    background: transparent;
+  }
+  .agent-effect {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .agent-effect[hidden] {
+    display: none;
+  }
   .agent-empty {
     display: flex;
     flex-direction: column;

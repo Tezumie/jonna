@@ -37,6 +37,7 @@ import { registerBackgroundTasks } from "./backgroundTasks";
 import { registerRecordingCommands } from "./browserRecorder";
 import { registerChatCommands } from "./chatCommands";
 import { registerChatDetails } from "./chatDetails";
+import { registerChatEffects } from "./chatEffects";
 import { registerChatFlow } from "./chatFlow";
 import { generateImageTool } from "./chatImageTools";
 import { registerChatPullRequests } from "./chatPullRequests";
@@ -235,6 +236,7 @@ export function activateAgentCore(
     screen?.chatsView();
     registerUnread(sub, services);
     registerFreeStart(sub, services);
+    registerChatEffects(sub, services);
     registerThreadList(sub, services, sessions);
     // A chat whose tab may be reused: nothing in it, nothing typed or attached, no message
     // waiting for a folder (D244).

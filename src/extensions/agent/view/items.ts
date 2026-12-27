@@ -46,7 +46,7 @@ import { allModeRules } from "../sessionTypes";
 import { installingFrom } from "../toolCardCommands";
 import { CORE_TOOLS, PLAN_TOOL } from "../tools";
 import { turnTools } from "../turnTools";
-import { openableCards } from "./attachCards";
+import { openableCards, pageNoteDetails } from "./attachCards";
 import { renderAutoNews } from "./autoNews";
 import { loopTickRow, planCard, planCardKey } from "./chatFlowCards";
 import { chatImageGallery, galleryKey, pendingImages } from "./chatImages";
@@ -782,7 +782,10 @@ function sentCards(item: Extract<Item, { type: "user" }>, host: ItemHost): HTMLE
         card.prepend(h("div", { class: "agent-card-thumb" }, h("img", { src: url, alt: "" })));
       });
   });
-  return h("div", { class: "agent-sent-cards" }, ...cards);
+  const sent = h("div", { class: "agent-sent-cards" }, ...cards);
+  // What each page note carried (D582), folded under the cards.
+  const notes = list.flatMap((a) => (a.page ? [pageNoteDetails(a.page)] : []));
+  return notes.length ? h("div", { class: "agent-sent-notes" }, sent, ...notes) : sent;
 }
 
 function renderAssistant(

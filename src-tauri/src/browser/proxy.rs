@@ -43,6 +43,8 @@ pub const BRIDGE_JS: &str = concat!(
     "\n",
     include_str!("input.js"),
     "\n",
+    include_str!("annotate.js"),
+    "\n",
     include_str!("links.js")
 );
 const BRIDGE_TAG: &str = "<script src=\"/__ide/bridge.js\"></script>";

@@ -5695,3 +5695,41 @@ Use Claude Code as the chat's agent, with a folder open.
 9. With Node 16 first on PATH, open the Extensions view: the pinned Node is used or offered.
 10. An ES-module extension (`"type": "module"`) starts; turning it off restarts the host
     and the others come back.
+
+## The first chat, the console dot, pointing things out, sharing (D581 to D583)
+
+1. `npm run dev:fresh`: the empty chat shows the two cards with no line under the greeting,
+   Start free says only "No account or key needed.", and the chat's tab and the spot under
+   the message box show the app's logo. Each card opens on the first click, right after start.
+2. Open a page in the browser tab. With an empty console the DevTools button has no dot;
+   `console.log` gives a gray dot, a warning a yellow one, an error a red one. Never a number;
+   the tooltip has the counts.
+3. Press the arrow button in the browser's toolbar: a bar appears under the page. Move over
+   the page: elements highlight. Click one: it gets a number and a note box, and a card with
+   its picture is in the chat's message box. Type a note, Enter: the card shows it. The page's
+   own click handlers did not run.
+4. Pencil, then each shape (press the shape button twice for the menu), then text: draw each.
+   Change color and thickness. With Select, drag a shape, drag a handle, recolor it, press
+   Delete. Ctrl+Z and Ctrl+Y undo and redo. Scroll the page: markers and drawings move with it.
+5. Add to chat: a second card with the page and the drawing; the drawing is cleared. Send a
+   message: the cards are on it, and each unfolds to what was sent.
+6. The same on another site shown inside the tab (not a local server), and in a narrow tab:
+   the bar scrolls sideways and never covers the page.
+7. Esc closes the tool; the page takes clicks again. Delete with nothing selected removes
+   the markers and takes the unsent cards off the message box.
+8. Sharing: from a share whose commits are all pushed, Open a copy: the dialog says the copy
+   can't be made without cloning and offers Cancel and Clone first; Cancel writes nothing.
+   With an address that can't be cloned from: the error says so and the folder is empty.
+9. In a folder that isn't trusted, take a snapshot: the message is about the folder not
+   being trusted, not about git.
+
+## A new chat's background effect (D585)
+
+1. Open a new chat: every few seconds a firework rises and bursts behind the greeting; a
+   click on empty space bursts one there; clicks on the cards and the message box do not.
+2. The title bar has a party-popper button: it turns the effect off and on, and shows which.
+3. Send a message, or switch to a tab with no new chat: the button is gone. Open a new chat
+   again: it is back.
+4. Settings → New chat effect off: no effect, no button.
+5. With "reduce motion" on in the system: nothing launches by itself; a click still bursts.
+6. Light theme, and a narrow window: the colors read, and the title bar still fits.

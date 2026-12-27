@@ -173,6 +173,11 @@ unless noted.
 | · Read aloud has no built-in speech model: a service's model and voice are named by the person | D578 |
 | · The changes card starts open with four files and Show more; the viewer pages through all of a chat's pictures, on a darker backdrop | D579 |
 | · VS Code packages, second audit: an API that never throws for a missing member, and the host-side gaps (process.exit, packs, ES modules, other sources' problems, binary webview messages) | D580 |
+| · The first chat before a model: the start cards keep their click, the app's logo for the chat's face, a shorter Start free line | D581 |
+| · The browser tab: one console dot, and an annotate tool that points elements and drawings out to the chat | D582 |
+| · Sharing: a copy that needs the clone says so and leaves nothing behind; an untrusted folder is refused in a snapshot's own words | D583 |
+| · Permission buttons without key chips, the Environment card's model row, the model pill with no model | D584 |
+| · A new chat's background effect (fireworks), with a title-bar button and settings | D585 |
 
 ## Seeded from PLAN §19
 
@@ -20624,3 +20629,154 @@ the manual test list has the steps. The settled start adds starts two seconds af
 **Checked.** Unit tests for each (the API surface, `hostCompat`, `hostGuards`, the shim's
 own), a Rust test for the pack, tsc, biome, clippy; the extension UI scripts in the test
 app with the full suite.
+
+## D581 — The first chat before a model
+
+What a person sees before anything is connected, from the owner's first look at 0.1.43.
+
+- **A click on a start card could do nothing.** The empty chat's card (Set up AI models,
+  Start free with OpenCode) was built anew at every redraw of the chat, and the chat
+  redraws often at startup (providers and the agent registry loading). A card swapped
+  between the press and the release of a click never got the click. `setupCard`
+  (`screen.ts`) now gives the same element back while its greeting and preview state are
+  the same. Read in the code, not reproduced: a test's click presses and releases at once.
+- **No model: the app's logo.** A chat's face is its model's logo; with none there was a
+  stand-in character in the tab and under the message box. `markForModel` now gives the
+  app's logo for the default model when there is none (a named model that is gone keeps
+  the character).
+- **Start free says "No account or key needed."** The rest (a limited time, some models
+  keep what is sent) stays in the card's tooltip, the install dialog and the Models page.
+- **"Connect a model to start." is gone** from under the greeting: the two cards say it.
+
+**Checked.** `free-start-m7-15` (the line, the logo in the tab), `agent-m6-62`.
+
+## D582 — The browser tab: one console dot, and pointing things out to the agent
+
+Two asks from the owner, with another product's browser pane as the reference for the second.
+
+**One dot.** The DevTools button carried two numbered badges (errors, warnings). It now has one
+small dot on its corner and never a number: red with an error, else yellow with a warning,
+else gray when the console holds anything at all. One color at a time, so it stays readable.
+The counts are in the button's tooltip (`renderCounts`, `viewParts.ts`).
+
+**The annotate tool.** A button in the tab's toolbar (`browser.annotate`) turns it on; a bar
+then sits under the page (never over it: a site's own webview covers the page area). It is
+its own tool, apart from DevTools' element picker, which keeps showing an element in Elements.
+- **Select** highlights the element under the pointer; a click picks it (the page never gets
+  the click). It gets a numbered marker and a note box in the page ("Tell the agent what to
+  change"), and goes to the chat's message box at once as a card: its picture cut from a
+  capture of the page, the number, the note, and what it is. The note typed in the page
+  changes that card.
+- **Pencil, a shape (line, arrow, rectangle, ellipse, numbered step), text**, each in one of
+  six colors and four thicknesses. With select a shape is moved, reshaped by its handles,
+  recolored, or deleted. Undo and redo (the bar, Ctrl+Z / Ctrl+Y) cover the drawing.
+- **Add to chat** attaches a picture of the page with the drawing on it, then clears the
+  drawing. **Delete** removes the selected shape, or with none selected everything, and
+  takes the picked elements' unsent cards off the message box. Esc or the bar's close ends it.
+- **In the chat**, a page note is an image upload with a `page` field (`PageNote`,
+  `core/agent/attachments.ts`): the model gets the picture and, beside it, the element as
+  text (tag, attributes, text, path, a selector, 17 computed styles, spacing to its
+  neighbors, its HTML and its siblings) with the note. A sent message shows the card and,
+  folded under it, those lines and the exact text sent.
+
+**Where it lives.** The page half is the bridge's (`src-tauri/src/browser/annotate.js`,
+concatenated after `input.js`): markers, note box and shapes are drawn in the page, in a
+closed shadow root, so they scroll with it, work in a site's own webview, and are in the
+picture when the page is captured. Shapes are a list in page coordinates, redrawn as SVG;
+undo keeps the list as it was. What the page reports is page data and is read field by field
+(`core/browser/annotate.ts`, tested). The bar and the capture are `extensions/browser/
+annotate.ts`; the chat's side is three commands (`agent.attachPageNote`, `agent.setPageNote`,
+`agent.removePageNotes`). `ide://browser` says `annotate` while the tool is on. No model is
+called: it only fills the message box, so it needs no opt-in setting.
+
+**Left.** A card removed in the message box leaves its marker on the page. Marker numbers
+start again when the tab is closed, not per message. A reload ends the page's drawing (the
+tool comes back on, empty). The pen colors are fixed and the same on every theme.
+
+**Checked.** `annotate.test.ts`; `browser-annotate-d582` in the test app (Windows).
+
+## D583 — Sharing: a copy that needs the clone, and folders that aren't trusted
+
+Two things the port to another language turned up while reading the original.
+
+- **A copy that can only be made of a clone.** A share's snapshot holds what is on top of its
+  commit, and bundles only for commits that aren't pushed. With every commit pushed, "copy
+  without cloning" could never work: the restore stopped at the missing commit and left a
+  fresh `git init` in the folder. The copy plan now says `needsClone` (a commit named, no
+  bundles); the dialog then says the copy can't be made without cloning and offers Cancel
+  and Clone first; a clone that was needed and failed, or a commit found in neither the clone
+  nor the snapshot, empties the folder again and says why (`ShareNeedsClone`). Only the
+  copy's own folder, found new or empty beforehand, is ever emptied.
+- **A folder that isn't trusted.** Taking a snapshot (the account's own, or a share's) and
+  restoring one ask git, which is off in an untrusted folder, so the person got git's general
+  message for a sharing action. Both are now refused up front in their own words
+  (`SyncUntrusted`). The trust gate itself is unchanged.
+
+**Left.** A copy's `open_copy` isn't tested end to end (it needs the service); its plan, its
+words and the emptying are.
+
+## D584 — Small things seen while trying D581 to D583
+
+- **No key chips on a permission card's buttons** (the owner's ask): Allow and Deny are words
+  alone; Enter and Esc still answer, and each button's tooltip names its key.
+- **"Loading models…" stayed** on the Environment card when the list arrived with no model in
+  it: the card is redrawn from a list of things it watches, and the model list wasn't one
+  (`watchModels`).
+- **The model pill has no mark with no model.** D581's logo stand-in is for faces (the tab,
+  the avatar); it had also appeared beside "No model" under the message box.
+- **Typed input reaches the annotate tool's note box** (`input.js` asks the bridge's overlay
+  what has the focus inside its closed root), so `browser.input` can type a note.
+- D581's "Checked" line named two UI scripts that had not been run when it was written;
+  `free-start-m7-15` got two new steps there and is still to run.
+- **The annotate tool, after the owner tried it.** A marker shows an x on hover and a click
+  removes it and its card; a card removed in the message box, or sent, takes its marker off
+  the page (`browser.annotateForget`), so D582's first "Left" item no longer holds and
+  numbers start at 1 again once nothing is marked. While a note box is open nothing
+  highlights, and a click away only finishes the note. Closing the tool keeps the markers
+  and their cards (drawings go). A click on an unsent element's card scrolls to the element
+  and opens its note to edit (`browser.annotateFocus`); a drawing's card opens the picture.
+- **Start free says it is working.** The install question can take a while to show (what is
+  installed is looked up, the registry is asked): the card's words shimmer and its line reads
+  "Getting OpenCode ready…" until the command ends, and a second click starts nothing.
+
+## D585 — A new chat's background effect
+
+The owner's ask: other tools play something small behind a new chat (snow, at the moment),
+with a button that turns it off; ours should be set up for the same, so an update can bring
+a new one, an agent can change it when asked, and later people can bring their own.
+
+- **What plays.** Fireworks for now: a rocket every few seconds that bursts and fades, and a
+  click on empty space in the chat bursts one there. Only in a chat with nothing in it; the
+  first message ends it. The numbers are `core/effects/fireworks.ts` (no DOM, tested); the
+  drawing is a canvas behind the chat's column.
+- **An effect is an entry** in `CHAT_EFFECTS` (`extensions/agent/chatEffects.ts`): an id, a
+  label, the button's icon, and `start(canvas, colors, calm)`. Adding one is adding an entry.
+  Colors come from five `--effect-*` tokens.
+- **The button** is in the title bar, left of the layout toggles, with the effect's icon,
+  and only while a new chat is on screen somewhere. It runs `agent.toggleNewChatEffect`.
+  Title-bar buttons of features are a small list the title bar draws
+  (`workbench/titlebarActions.ts`), so the next one needs no change there.
+- **Settings.** `agent.newChatEffect.enabled` (on; off removes the effect and the button),
+  `.playing` (what the button changes), `.effect` ("auto", or an id). State:
+  `ide://agent/newChatEffect`. The command is discoverable, so an agent asked to turn it
+  off or choose another can.
+- **Quiet by design.** It draws only while something moves, launches nothing while the chat
+  is hidden, and launches nothing by itself when the system asks for less motion (a click
+  still answers). Sparks are capped.
+
+**Left.** Effects people bring themselves (the owner hasn't settled how). "auto" always means
+the first entry: there is no calendar yet. The button is not in a chat moved to its own
+window's title bar unless that window has one.
+
+**Checked.** `fireworks.test.ts`; `new-chat-effect-d585` in the test app.
+
+After the owner tried it: the fireworks are pixel art (square sparks on a 3-pixel grid, with
+short fading tails), a burst takes one of five shapes (peony, ring, willow, star, crossette)
+picked at random, and its size runs from the smallest up to half as large again.
+
+Later the same day: launches come more often (every 1.2 to 3.5 seconds) and one to three
+rockets go up a little apart. A rocket leans and slows as it climbs instead of rising
+straight. Bursts are spread across the width and aim outside the box that holds the
+greeting, the cards and the message box when there is room. The canvas sits behind the whole
+chat view, and a new chat's side panel is see-through, so its background no longer covers
+the sparks.

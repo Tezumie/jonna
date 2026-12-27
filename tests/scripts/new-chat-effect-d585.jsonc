@@ -1,0 +1,87 @@
+// D585: a new chat's background effect. Its canvas is behind an empty chat, the title bar has
+// its button while such a chat is on screen, the button's command turns it off and on, the
+// setting removes both, and the first message ends it.
+{
+  "name": "new-chat-effect-d585",
+  "steps": [
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    {
+      "run": "agent.refreshModels",
+      "expect": [{ "model": "ollama/mock-coder:1b" }],
+      "timeoutMs": 10000
+    },
+    { "run": "agent.newSession", "expect": { "session": { "$exists": true } } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view.is-fresh .agent-effect:not([hidden])" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-extras button.is-on", "html": 400 },
+      "expect": [{ "html": { "$contains": "agent.toggleNewChatEffect" } }],
+      "timeoutMs": 5000
+    },
+    {
+      "state": "ide://agent/newChatEffect",
+      "expect": { "enabled": true, "playing": true, "effect": "fireworks" }
+    },
+    // A click on empty space is taken (nothing breaks), and the screenshot shows the chat.
+    { "run": "dev.click", "input": { "selector": ".agent-view.is-fresh .agent-log" } },
+    { "wait": 400 },
+    { "run": "workbench.screenshot", "input": { "save": true, "open": false } },
+    // Off: the canvas goes, the button stays (not pressed).
+    { "run": "agent.toggleNewChatEffect", "expect": { "playing": false } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-view.is-fresh .agent-effect:not([hidden])" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-extras button:not(.is-on)" },
+      "expect": { "$length": 1 }
+    },
+    { "run": "agent.toggleNewChatEffect", "input": { "on": true }, "expect": { "playing": true } },
+    {
+      "run": "agent.toggleNewChatEffect",
+      "input": { "effect": "snowfall" },
+      "expectError": "No such effect"
+    },
+    // Disabled: no canvas, no button.
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.newChatEffect.enabled", "value": false }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-extras button, .agent-effect:not([hidden])" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    { "run": "settings.reset", "input": { "keys": ["agent.newChatEffect.enabled"] } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-extras button" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    // The first message ends it: no button with no new chat on screen.
+    { "run": "agent.send", "input": { "message": "hi" }, "timeoutMs": 30000 },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-extras button, .agent-effect:not([hidden])" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "settings.reset",
+      "input": { "keys": ["agent.ollama.url", "agent.newChatEffect.playing"] }
+    }
+  ]
+}

@@ -25,6 +25,20 @@
     --green-400: #4cc38a;
     --amber-400: #e8ae4c;
     --red-400: #f27474;
+    /* What the browser tab's annotate tool draws with (D582): the same on every theme, since
+       they go on a page of any color. */
+    /* What a new chat's background effect draws with (D585). */
+    --effect-1: #e8ae4c;
+    --effect-2: #e5484d;
+    --effect-3: #2f7df6;
+    --effect-4: #30a46c;
+    --effect-5: #b57edc;
+    --annotate-orange: #d97757;
+    --annotate-red: #e5484d;
+    --annotate-blue: #2f7df6;
+    --annotate-green: #30a46c;
+    --annotate-black: #1f1f1f;
+    --annotate-white: #ffffff;
 
     /* ---------- type ---------- */
     --font-ui:

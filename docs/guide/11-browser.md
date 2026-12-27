@@ -224,6 +224,25 @@ Files a page downloads show in the status bar while they run. Click the item, or
 downloads**, for the downloads list: open a file, show it in its folder, or cancel a download
 (cancelling is available on Windows). **Clear finished downloads** empties the list.
 
+## Point things out to the agent
+
+The arrow button in the browser tab's toolbar turns on a bar under the page, for showing the
+agent what you mean instead of describing it.
+
+- **Select** (the arrow): move over the page and click an element. It gets a number and a small
+  box to type what you want changed. It is in the chat's message box at once, as a card with
+  its picture; the agent also gets the element's tag, text, styles and where it is in the page.
+- **Pencil, a shape, text**: draw on the page. The shape button offers a line, an arrow, a
+  rectangle, an ellipse and numbered steps; press it again to choose. Color and thickness are
+  beside it. With Select you can move a shape, drag its handles, recolor it or delete it.
+  Undo and redo are on the bar (Ctrl+Z, Ctrl+Y).
+- **Add to chat** attaches a picture of the page with your drawing, then clears the drawing.
+- **Delete** removes the selected shape, or everything when none is selected. **Esc** or the
+  bar's × closes the tool.
+
+Then write your message and send it as usual. This is separate from DevTools' element picker,
+which shows an element in the Elements panel.
+
 ## The agent and the browser
 
 The agent can look at the page, read its console and network requests, and click through it, and

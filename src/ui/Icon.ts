@@ -5,6 +5,10 @@ import { fileIconTint } from "./fileTint";
 import sprite from "./icons/sprite.svg";
 
 export type IconName =
+  | "mouse-pointer-2"
+  | "type"
+  | "circle"
+  | "slash"
   | "lock"
   | "lock-open"
   | "clipboard-clock"
@@ -24,6 +28,7 @@ export type IconName =
   | "library"
   | "cpu"
   | "sparkles"
+  | "party-popper"
   | "mic"
   | "volume-2"
   | "puzzle"

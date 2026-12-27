@@ -108,32 +108,28 @@
   .browser-framebox[hidden] {
     display: none;
   }
-  /* DevTools button with the console's error / warning counts as small badges. */
+  /* DevTools button: what the console holds shows as one small dot on its corner (D582). */
   .browser-devtools-button {
     position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: auto;
-    min-width: 24px;
-    gap: 2px;
-    padding: 0 var(--space-1);
   }
   .browser-devtools-badges {
-    display: inline-flex;
-    gap: 2px;
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    pointer-events: none;
   }
   .browser-devtools-badges:empty {
     display: none;
   }
+  /* Red, yellow or gray, never a number. */
   .browser-badge {
-    min-width: 14px;
-    padding: 0 3px;
+    display: block;
+    width: 6px;
+    height: 6px;
     border-radius: var(--radius-full);
-    font-size: 10px;
-    line-height: 14px;
-    text-align: center;
-    color: var(--fg-on-status);
+  }
+  .browser-badge.is-other {
+    background: var(--fg-muted);
   }
   .browser-badge.is-error {
     background: var(--status-danger-solid);
@@ -171,6 +167,63 @@
   }
   .browser-main.is-side {
     flex-direction: row;
+  }
+  .browser-pagecolumn {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  /* The annotate tool's bar under the page (D582): one row of tools, centered; it scrolls
+     sideways in a narrow tab instead of wrapping over the page. */
+  .browser-annotate {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    padding: var(--space-2);
+    overflow-x: auto;
+    border-top: 1px solid var(--border-default);
+    background: var(--bg-surface);
+  }
+  .browser-annotate[hidden] {
+    display: none;
+  }
+  .browser-annotate-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-raised);
+  }
+  .browser-annotate-tools .icon-button.is-active {
+    background: var(--bg-active);
+    color: var(--accent-text);
+  }
+  .browser-annotate-tools [hidden] {
+    display: none;
+  }
+  .browser-annotate-swatch {
+    display: block;
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-full);
+    background: var(--annotate-color, var(--annotate-orange));
+  }
+  .browser-annotate-stroke {
+    display: block;
+    width: 14px;
+    height: var(--annotate-width, 4px);
+    border-radius: var(--radius-full);
+    background: currentColor;
+  }
+  .browser-annotate-add {
+    flex: none;
+    margin: 0 var(--space-1);
   }
   .browser-stage {
     position: relative;

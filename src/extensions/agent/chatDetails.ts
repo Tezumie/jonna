@@ -211,6 +211,8 @@ export interface DetailsHost {
   watchHelpers(): void;
   /** Reads the workspace's folders (an effect that calls it re-runs when one is added or removed). */
   watchFolders(): void;
+  /** Read in an effect: the model list and whether it is still loading (the model row). */
+  watchModels(): void;
 }
 
 const MODE_LABELS: Record<string, string> = { agent: "Agent", plan: "Plan", ask: "Ask" };
@@ -647,6 +649,10 @@ export function registerChatDetails(
     },
     watchFolders: () => {
       workspace.folders.value;
+    },
+    watchModels: () => {
+      providers.models.value;
+      providers.statuses.value;
     },
     useHelpers: (helpers) => {
       helperSource.value = helpers;

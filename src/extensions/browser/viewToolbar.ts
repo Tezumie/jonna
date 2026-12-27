@@ -19,6 +19,8 @@ export interface ToolbarActions {
   reload(): void;
   /** The DevTools button (it opens on Console when the page has errors). */
   devtools(): void;
+  /** The annotate button (D582). */
+  annotate(): void;
   openInSystem(): void;
   more(anchor: HTMLElement): void;
   /** Whether the page is loading (the reload arrow turns). */
@@ -30,6 +32,8 @@ export interface Toolbar {
   input: HTMLInputElement;
   counts: HTMLElement;
   devtoolsButton: HTMLButtonElement;
+  /** Pressed while the annotate tool is on. */
+  annotateButton: HTMLButtonElement;
   progress: HTMLElement;
 }
 
@@ -84,6 +88,11 @@ export function buildToolbar(s: DisposableStore, actions: ToolbarActions): Toolb
       }
     }),
   );
+  // Pointing things out to the agent (D582): its own tool, not DevTools' picker.
+  const annotateButton = button("mouse-pointer-2", "Point things out to the agent", () =>
+    actions.annotate(),
+  );
+  annotateButton.classList.add("browser-annotate-button");
   const more = button("ellipsis", "More", () => actions.more(more));
   const reloadButton = button("rotate-cw", "Reload (Shift: without cache)", () => actions.reload());
   reloadButton.classList.add("browser-reload");
@@ -95,6 +104,7 @@ export function buildToolbar(s: DisposableStore, actions: ToolbarActions): Toolb
     button("arrow-right", "Forward", () => actions.forward()),
     reloadButton,
     addressBox,
+    annotateButton,
     devtoolsButton,
     more,
     progress,
@@ -119,5 +129,5 @@ export function buildToolbar(s: DisposableStore, actions: ToolbarActions): Toolb
       return undefined;
     }),
   );
-  return { bar, input, counts, devtoolsButton, progress };
+  return { bar, input, counts, devtoolsButton, annotateButton, progress };
 }

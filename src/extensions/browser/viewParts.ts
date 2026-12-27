@@ -217,18 +217,22 @@ export function serverList(
   return list;
 }
 
-/** The DevTools button's error / warning badges and tooltip (an effect: reads the page's logs). */
+/**
+ * The DevTools button's dot and tooltip (an effect: reads the page's logs). One dot, never
+ * numbers (D582): red with an error, else yellow with a warning, else gray when the console
+ * holds anything at all. The counts are in the tooltip.
+ */
 export function renderCounts(page: Page, counts: HTMLElement, button: HTMLElement): undefined {
-  page.console.value;
+  const messages = page.console.value.length;
   page.network.value;
   const { errors, warnings } = problemCounts(page);
-  counts.replaceChildren(
-    ...(errors ? [h("span", { class: "browser-badge is-error" }, String(errors))] : []),
-    ...(warnings ? [h("span", { class: "browser-badge is-warn" }, String(warnings))] : []),
-  );
+  const kind = errors ? "is-error" : warnings ? "is-warn" : messages ? "is-other" : "";
+  counts.replaceChildren(...(kind ? [h("span", { class: `browser-badge ${kind}` })] : []));
+  const others = messages - Math.min(messages, errors + warnings);
   const parts = [
     errors ? `${errors} error${errors === 1 ? "" : "s"}` : "",
     warnings ? `${warnings} warning${warnings === 1 ? "" : "s"}` : "",
+    !errors && !warnings && others ? `${others} message${others === 1 ? "" : "s"}` : "",
   ].filter(Boolean);
   setTooltip(button, parts.length ? `DevTools (F12) · ${parts.join(", ")}` : "DevTools (F12)");
   return undefined;

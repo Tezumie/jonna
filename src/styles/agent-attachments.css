@@ -276,4 +276,120 @@
     font-size: var(--text-xs);
     color: var(--fg-muted);
   }
+  /* A page note (D582): something pointed out in the browser tab. Its picture with the
+     marker's number, the note, and what it is. */
+  .agent-card.is-page {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: var(--space-3);
+    width: 240px;
+    height: 64px;
+    padding: var(--space-2);
+  }
+  .agent-page-thumb {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-sunken);
+    color: var(--fg-subtle);
+  }
+  .agent-page-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .agent-page-n {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    min-width: 16px;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-full);
+    background: var(--accent);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+    color: var(--fg-on-accent);
+  }
+  .agent-page-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .agent-page-note {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: var(--text-sm);
+    color: var(--fg-default);
+    overflow-wrap: anywhere;
+  }
+  .agent-page-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+  }
+  .agent-sent-notes {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .agent-page-details {
+    align-self: stretch;
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+  }
+  .agent-page-details summary {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .agent-page-details summary:hover {
+    color: var(--fg-default);
+  }
+  .agent-page-rows {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-1) var(--space-4);
+    margin: var(--space-2) 0;
+  }
+  .agent-page-rows dt {
+    color: var(--fg-subtle);
+  }
+  .agent-page-rows dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    color: var(--fg-default);
+  }
+  .agent-page-sent-title {
+    margin-top: var(--space-3);
+    color: var(--fg-subtle);
+  }
+  .agent-page-sent {
+    max-height: 240px;
+    margin: var(--space-1) 0 0;
+    padding: var(--space-2) var(--space-3);
+    overflow: auto;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-sunken);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--fg-default);
+  }
 }

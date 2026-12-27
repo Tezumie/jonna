@@ -1,6 +1,13 @@
 // Attachment cards (D131): images as thumbnails, files and big pastes as a text preview with a
 // type badge and line count. Above the message box (removable) and above sent messages.
-import { badgeOf, fileSizeLabel, mediaKind, previewOf } from "../../../core/agent/attachments";
+import {
+  badgeOf,
+  fileSizeLabel,
+  mediaKind,
+  type PageNote,
+  pageNoteContext,
+  previewOf,
+} from "../../../core/agent/attachments";
 import { h } from "../../../core/dom/index";
 import { type IconName, icon } from "../../../ui/Icon";
 import { setTooltip } from "../../../ui/Tooltip";
@@ -21,6 +28,70 @@ export interface CardData {
   size?: number;
   /** What a click does when the viewer has nothing to show (a file opens in its own viewer). */
   run?: () => void;
+  /** An image that points something out on a page (D582): the card shows its note. */
+  page?: PageNote;
+  /** Tried first on a click; true when it took the click (the viewer then stays closed). */
+  first?: () => Promise<boolean>;
+}
+
+/** What a page note's card says under its note: what it is. */
+const pageNoteKind = (page: PageNote): string =>
+  page.n !== undefined ? "Page element" : "Drawing on the page";
+
+/**
+ * A page note's card (D582): its picture with the marker's number, the note, and what it is.
+ * Wider than the others, since its words are the point.
+ */
+function pageNoteCard(
+  a: CardData,
+  page: PageNote,
+  actions: HTMLElement | null,
+  onOpen?: () => void,
+): HTMLElement {
+  const card = h(
+    "div",
+    {
+      class: { "agent-card": true, "is-page": true, "is-openable": !!onOpen },
+      "data-kind": "page",
+      ...(onOpen && { role: "button", tabindex: "0" }),
+    },
+    h(
+      "div",
+      { class: "agent-page-thumb" },
+      a.image ? h("img", { src: imageSrc(a.image), alt: "" }) : icon("image"),
+      page.n !== undefined ? h("span", { class: "agent-page-n" }, String(page.n)) : null,
+    ),
+    h(
+      "div",
+      { class: "agent-page-text" },
+      h("div", { class: "agent-page-note" }, page.note || page.label),
+      h("div", { class: "agent-page-label" }, page.note ? page.label : pageNoteKind(page)),
+    ),
+    actions,
+  );
+  setTooltip(card, `${pageNoteKind(page)}: ${page.label}`);
+  return card;
+}
+
+/**
+ * What a sent page note carried (D582), folded under its card: the lines the page gave, then
+ * the exact text the model was sent.
+ */
+export function pageNoteDetails(page: PageNote): HTMLElement {
+  const title =
+    page.n !== undefined ? `${page.n} · ${page.note || page.label}` : page.note || page.label;
+  return h(
+    "details",
+    { class: "agent-page-details" },
+    h("summary", null, title),
+    h(
+      "dl",
+      { class: "agent-page-rows" },
+      ...page.rows.flatMap(([name, value]) => [h("dt", null, name), h("dd", null, value)]),
+    ),
+    h("div", { class: "agent-page-sent-title" }, "Exact text sent"),
+    h("pre", { class: "agent-page-sent" }, pageNoteContext(page)),
+  );
 }
 
 /**
@@ -100,6 +171,18 @@ export function attachmentCard(
     setTooltip(chip, a.name);
     return chip;
   }
+  if (a.page && a.kind === "image") {
+    const card = pageNoteCard(
+      a,
+      a.page,
+      save || remove || download
+        ? h("div", { class: "agent-card-actions" }, download, save, remove)
+        : null,
+      onOpen,
+    );
+    if (onOpen) openOnKey(card, onOpen);
+    return card;
+  }
   const isImage = a.kind === "image";
   const lines = a.lines ?? 0;
   const meta =
@@ -153,18 +236,7 @@ export function attachmentCard(
       ),
     ),
   );
-  if (onOpen) {
-    card.addEventListener("click", onOpen);
-    card.addEventListener("keydown", (e) => {
-      // Enter on its own buttons (Remove, Download…) is theirs: this used to cancel their click
-      // and open the viewer instead.
-      if (e.target !== card) return;
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        onOpen();
-      }
-    });
-  }
+  if (onOpen) openOnKey(card, onOpen);
   setTooltip(
     card,
     a.pasted
@@ -176,11 +248,32 @@ export function attachmentCard(
   return card;
 }
 
+/** A card that opens on a click, or on Enter / Space when it has the focus. */
+function openOnKey(card: HTMLElement, onOpen: () => void): void {
+  card.addEventListener("click", onOpen);
+  card.addEventListener("keydown", (e) => {
+    // Enter on its own buttons (Remove, Download…) is theirs: this used to cancel their click
+    // and open the viewer instead.
+    if (e.target !== card) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onOpen();
+    }
+  });
+}
+
 /** What the viewer shows for an attachment (null: nothing to show, e.g. an image not kept). */
 export function viewerItem(a: CardData & { text?: string }): ViewerItem | null {
   if (a.kind === "mention") return null;
   if (a.kind === "image")
-    return a.image ? { kind: "image", image: a.image, caption: a.name, name: a.name } : null;
+    return a.image
+      ? {
+          kind: "image",
+          image: a.image,
+          caption: a.page ? a.page.note || a.page.label : a.name,
+          name: a.name,
+        }
+      : null;
   const text = a.text ?? a.preview;
   if (!text) return null;
   const lines = a.lines ?? 0;
@@ -209,7 +302,16 @@ export function openableCards(
     const card = attachmentCard(
       a,
       onRemove ? () => onRemove(i) : undefined,
-      at >= 0 ? () => open(shown, at) : a.run,
+      at >= 0
+        ? () => {
+            const first = a.first;
+            if (!first) return open(shown, at);
+            void first().then(
+              (took) => took || open(shown, at),
+              () => open(shown, at),
+            );
+          }
+        : a.run,
       onSave ? () => onSave(i) : undefined,
       onDownload ? () => onDownload(i) : undefined,
     );
