@@ -3,7 +3,7 @@
 // screen somewhere). An effect is an entry in
 // CHAT_EFFECTS: an id, a label, an icon for the button, and `start`, which draws on a canvas
 // and may answer a click on empty space and follow the pointer. Adding one is adding an entry.
-// Which one plays (D587): the calendar's (`core/effects/calendar.ts`: dots most of the year,
+// Which one plays (D587): the calendar's (`core/effects/calendar.ts`: nothing most of the year,
 // snow and fireworks in their weeks), or the one the person picked in the button's menu, which
 // holds until the calendar next moves on. Off in that menu stays off whatever the calendar
 // does. `agent.newChatEffect.enabled` off removes the effect and the button altogether.
@@ -184,7 +184,7 @@ const fireworks: ChatEffect = {
   },
 };
 
-/** Every effect the IDE has; the first is the one for most of the year. */
+/** Every effect the IDE has. Dots is in no season: it plays when picked. */
 export const CHAT_EFFECTS: readonly ChatEffect[] = [dots, snow, fireworks];
 const EFFECT_IDS = CHAT_EFFECTS.map((e) => e.id);
 
@@ -192,9 +192,9 @@ const EFFECT_IDS = CHAT_EFFECTS.map((e) => e.id);
 const season = signal<string>(seasonalEffect(new Date()));
 
 /** The effect to play now: the person's pick while it holds, the calendar's otherwise. */
-export function chatEffectFor(choice: unknown, pickedDuring: unknown): ChatEffect {
+export function chatEffectFor(choice: unknown, pickedDuring: unknown): ChatEffect | null {
   const id = effectToPlay(choice, pickedDuring, season.value, EFFECT_IDS);
-  return CHAT_EFFECTS.find((e) => e.id === id) ?? (CHAT_EFFECTS[0] as ChatEffect);
+  return CHAT_EFFECTS.find((e) => e.id === id) ?? null;
 }
 
 export interface BackdropDeps {
@@ -285,9 +285,9 @@ export class ChatBackdrop implements Disposable {
     const enabled = setting(EFFECT_ENABLED) !== false;
     const playing = setting(EFFECT_PLAYING) !== false;
     const chosen = chatEffectFor(setting(EFFECT_CHOICE), setting(EFFECT_PICKED));
-    const shown = enabled && this.fresh;
+    const shown = enabled && this.fresh && chosen !== null;
     this.canvas.hidden = !(shown && playing);
-    if (!shown || !playing) {
+    if (!chosen || !shown || !playing) {
       this.stop();
       return;
     }
@@ -351,10 +351,10 @@ export function registerChatEffects(sub: DisposableStore, services: WorkbenchSer
   const now = () => ({
     enabled: settings.peek<boolean>(EFFECT_ENABLED) !== false,
     playing: settings.peek<boolean>(EFFECT_PLAYING) !== false,
-    effect: playingNow().id,
+    effect: playingNow()?.id ?? "none",
     /** What the calendar plays today, and whether the person's own pick is playing instead. */
     seasonal: season.peek(),
-    picked: playingNow().id !== season.peek(),
+    picked: (playingNow()?.id ?? "none") !== season.peek(),
     effects: CHAT_EFFECTS.map((e) => ({ id: e.id, label: e.label })),
   });
   // The calendar moves on at some midnight: an hourly look is soon enough.
@@ -381,7 +381,7 @@ export function registerChatEffects(sub: DisposableStore, services: WorkbenchSer
       title: "Toggle the new chat effect",
       category: "Agent",
       description:
-        'Turns the background effect of a new, empty chat on or off (default: toggle), and with `effect` chooses which plays: an id from ide://agent/newChatEffect (dots, snow, fireworks), or "auto" for the one of the season. A chosen effect plays until the season next changes, then the season\'s is back; off stays off. To remove the effect and its title bar button altogether, set agent.newChatEffect.enabled to false.',
+        'Turns the background effect of a new, empty chat on or off (default: toggle), and with `effect` chooses which plays: an id from ide://agent/newChatEffect (dots, snow, fireworks), or "auto" for the one of the season (outside the seasons that is none: nothing plays). A chosen effect plays until the season next changes, then the season\'s is back; off stays off. To remove the effect and its title bar button altogether, set agent.newChatEffect.enabled to false.',
       input: s.object({
         on: s.boolean().optional(),
         effect: s.string({ maxLength: 40 }).optional(),
@@ -397,7 +397,7 @@ export function registerChatEffects(sub: DisposableStore, services: WorkbenchSer
       title: "New chat effect…",
       category: "Agent",
       description:
-        "Opens the menu of the title bar's effect button: each effect a new chat can play (the one playing is checked), and Off at the bottom. Agents use agent.toggleNewChatEffect instead.",
+        "Opens the menu of the title bar's effect button: Seasonal (what the calendar plays, which most of the year is nothing), each effect to pick instead (the playing one is checked), and Off at the bottom. Agents use agent.toggleNewChatEffect instead.",
       input: s.object({ x: s.number().optional(), y: s.number().optional() }),
       effects: [],
       agent: "hidden",
@@ -406,12 +406,23 @@ export function registerChatEffects(sub: DisposableStore, services: WorkbenchSer
         const run = (choice: string | undefined, wanted: boolean) => () => {
           void choose(choice, wanted).catch(() => {});
         };
-        const items: MenuItem[] = CHAT_EFFECTS.map((e) => ({
-          label: e.id === state.seasonal ? `${e.label} (this season)` : e.label,
-          icon: e.icon,
-          checked: state.playing && state.effect === e.id,
-          run: run(e.id === state.seasonal ? "auto" : e.id, true),
-        }));
+        const inSeason = CHAT_EFFECTS.find((e) => e.id === state.seasonal);
+        // First the calendar's own choice, then each effect as a pick of the person's.
+        const items: MenuItem[] = [
+          {
+            label: inSeason ? `Seasonal (${inSeason.label} now)` : "Seasonal (none now)",
+            icon: inSeason?.icon ?? "sparkles",
+            checked: state.playing && !state.picked,
+            run: run("auto", true),
+          },
+          ...CHAT_EFFECTS.map((e, i) => ({
+            label: e.label,
+            icon: e.icon,
+            checked: state.playing && state.picked && state.effect === e.id,
+            separatorBefore: i === 0,
+            run: run(e.id, true),
+          })),
+        ];
         items.push({
           label: "Off",
           checked: !state.playing,
@@ -438,11 +449,16 @@ export function registerChatEffects(sub: DisposableStore, services: WorkbenchSer
         enabled && onScreenCount.value > 0
           ? {
               id: "agent.newChatEffect",
-              icon: chosen.icon,
-              label: playing ? `New chat effect: ${chosen.label}` : "New chat effect: off",
+              icon: chosen?.icon ?? "sparkles",
+              label: !playing
+                ? "New chat effect: off"
+                : chosen
+                  ? `New chat effect: ${chosen.label}`
+                  : "New chat effect: none this season",
+
               command: "agent.newChatEffectMenu",
               menu: true,
-              on: playing,
+              on: playing && chosen !== null,
             }
           : null,
       );

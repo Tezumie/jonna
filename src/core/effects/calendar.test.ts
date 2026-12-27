@@ -6,28 +6,31 @@ import { Flurry, SNOW } from "./flurry";
 
 const on = (y: number, m: number, d: number) => seasonalEffect(new Date(y, m - 1, d));
 
-test("effects calendar: dots most of the year, snow and fireworks in their weeks", () => {
+test("effects calendar: nothing most of the year, snow and fireworks in their weeks", () => {
   assert.equal(thanksgivingDay(2026), 26);
   assert.equal(thanksgivingDay(2027), 25);
-  assert.equal(on(2026, 11, 27), "dots");
+  assert.equal(on(2026, 11, 27), "none");
   assert.equal(on(2026, 11, 28), "snow");
   assert.equal(on(2026, 12, 29), "snow");
   assert.equal(on(2026, 12, 30), "fireworks");
   assert.equal(on(2027, 1, 12), "fireworks");
-  assert.equal(on(2027, 1, 13), "dots");
+  assert.equal(on(2027, 1, 13), "none");
   assert.equal(on(2027, 7, 4), "fireworks");
-  assert.equal(on(2027, 7, 8), "dots");
-  assert.equal(on(2027, 4, 1), "dots");
+  assert.equal(on(2027, 7, 8), "none");
+  assert.equal(on(2027, 4, 1), "none");
 });
 
 test("effects calendar: a pick holds until the calendar moves on", () => {
   const known = ["dots", "snow", "fireworks"];
   assert.equal(effectToPlay("auto", "", "snow", known), "snow");
   assert.equal(effectToPlay("fireworks", "snow", "snow", known), "fireworks");
-  assert.equal(effectToPlay("fireworks", "snow", "dots", known), "dots");
+  assert.equal(effectToPlay("fireworks", "snow", "none", known), "none");
   // Written into the settings by hand, with no season beside it: it stays.
-  assert.equal(effectToPlay("snow", "", "dots", known), "snow");
-  assert.equal(effectToPlay("confetti", "", "dots", known), "dots");
+  assert.equal(effectToPlay("snow", "", "none", known), "snow");
+  // Outside the seasons a pick still plays, for as long as that lasts.
+  assert.equal(effectToPlay("dots", "none", "none", known), "dots");
+  assert.equal(effectToPlay("dots", "none", "snow", known), "snow");
+  assert.equal(effectToPlay("confetti", "", "none", known), "none");
 });
 
 test("flurry: fills the area, snow falls, the pointer stirs, a puff throws motes outward", () => {

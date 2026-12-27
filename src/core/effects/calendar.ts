@@ -1,8 +1,9 @@
-// Which of a new chat's effects plays when (D587): one for most of the year, and others in
-// their weeks. The dates are fixed here for now. A person's own pick holds until the calendar
+// Which of a new chat's effects plays when (D587): none for most of the year, and one in
+// each of a few weeks. The dates are fixed here for now. A person's own pick holds until the calendar
 // next moves on to another effect; then the calendar's is back.
 
-export const SEASONAL_EFFECTS = ["dots", "snow", "fireworks"] as const;
+/** "none": outside the seasons nothing plays unless the person picked an effect. */
+export const SEASONAL_EFFECTS = ["none", "snow", "fireworks"] as const;
 export type SeasonalEffect = (typeof SEASONAL_EFFECTS)[number];
 
 /** The day of the month of the fourth Thursday of November (Thanksgiving in the US). */
@@ -14,7 +15,7 @@ export function thanksgivingDay(year: number): number {
 /**
  * The effect the calendar plays on `date` (the person's local date):
  * fireworks from December 30 to January 12 and in the first week of July; snow from two days
- * after Thanksgiving through December 29; the quiet one the rest of the year.
+ * after Thanksgiving through December 29; nothing the rest of the year.
  */
 export function seasonalEffect(date: Date): SeasonalEffect {
   const month = date.getMonth() + 1;
@@ -23,7 +24,7 @@ export function seasonalEffect(date: Date): SeasonalEffect {
   if (month === 7 && day <= 7) return "fireworks";
   if (month === 12) return "snow";
   if (month === 11 && day >= thanksgivingDay(date.getFullYear()) + 2) return "snow";
-  return "dots";
+  return "none";
 }
 
 /**

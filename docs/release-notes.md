@@ -5,10 +5,10 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 
 ## Next
 
-- **A new chat's effect follows the season**: a quiet grid of dots most of the year, snow
-  from late November (it flutters around the pointer), fireworks around the new year and in
-  early July. The title bar's button now opens a menu to pick another or turn it off; a pick
-  plays until the season next changes, and off stays off.
+- **A new chat's effect follows the season**: snow from late November (it flutters around
+  the pointer), fireworks around the new year and in early July, nothing the rest of the
+  year. The title bar's button now opens a menu to pick one yourself (Dots, a quiet grid, is
+  there too) or turn it off; a pick plays until the season next changes, and off stays off.
 
 ## 0.1.44
 

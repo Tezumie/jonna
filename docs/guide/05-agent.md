@@ -150,12 +150,13 @@ for a snake game and open it") and the agent makes the folder, opens it in this 
 on there, in the same chat. This works with the IDE's own agent and with external agents. With a
 folder already open, another one opens in a new window.
 
-A new chat plays a small effect behind the greeting, and which one follows the season: a
-quiet grid of faint dots most of the year, snow from two days after Thanksgiving through
+A new chat plays a small effect behind the greeting in its season, and nothing the rest of
+the year: snow from two days after Thanksgiving through
 December 29 (it flutters around the pointer), fireworks from December 30 to January 12 and
 in the first week of July. A click on empty space answers in each. The button in the title
-bar opens a menu: pick another effect (it plays until the season next changes) or Off, which
-stays off. The setting `agent.newChatEffect.enabled` removes the effect and the button. The
+bar opens a menu: Seasonal (the calendar's), an effect to play instead (Dots, a quiet grid of
+faint dots, is only there; a pick plays until the season next changes) or Off, which stays
+off. The setting `agent.newChatEffect.enabled` removes the effect and the button. The
 first message ends it.
 
 Type in the message box and press **Enter** to send; **Shift+Enter** adds a new line. Turn on

@@ -14,6 +14,12 @@
       "timeoutMs": 10000
     },
     { "run": "agent.newSession", "expect": { "session": { "$exists": true } } },
+    // Most of the year the calendar plays nothing (D587): pick one, so this holds on any date.
+    {
+      "run": "agent.toggleNewChatEffect",
+      "input": { "effect": "dots" },
+      "expect": { "playing": true, "effect": "dots", "picked": true }
+    },
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".agent-view.is-fresh .agent-effect:not([hidden])" },
@@ -44,12 +50,12 @@
       "input": { "effect": "fireworks" },
       "expect": { "effect": "fireworks" }
     },
-    // The button opens a menu: the three effects and Off.
+    // The button opens a menu: Seasonal, the three effects and Off.
     { "run": "dev.click", "input": { "selector": ".titlebar-extras button" } },
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".menu .menu-item" },
-      "expect": { "$length": 4 },
+      "expect": { "$length": 5 },
       "timeoutMs": 5000
     },
     { "run": "workbench.screenshot", "input": { "save": true, "open": false } },

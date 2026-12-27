@@ -20852,3 +20852,7 @@ a few two, at a fraction of the text color, more of them, falling more slowly.
 
 And the dates: snow runs through December 29, fireworks start on December 30 (the owner's
 change; the entry above says December 28).
+
+And outside the seasons nothing plays (the owner's call, for now): the calendar's effect is
+"none" then. Dots stays as a pick in the menu, which now starts with Seasonal (what the
+calendar plays) before the effects and Off. More effects may come later.

@@ -5754,3 +5754,5 @@ After D587's change the same day: where the steps above say drift, the effect is
 still grid of faint dots, a slow wave of light, brighter near the pointer, a ring from a
 click; icon: a grid of dots), and snow is one-pixel specks, dim.
 Snow runs through December 29 and fireworks start on December 30, not the 28th.
+Outside the seasons nothing plays and the button shows a sparkle; its menu is Seasonal (none
+now), Dots, Snow, Fireworks, Off. A picked effect plays until the next season starts.
