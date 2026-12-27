@@ -2,36 +2,47 @@
 // with a button in the title bar that turns it off and on (there only while a new chat is on
 // screen somewhere). An effect is an entry in
 // CHAT_EFFECTS: an id, a label, an icon for the button, and `start`, which draws on a canvas
-// and may answer a click on empty space. Adding one is adding an entry; which one plays is
-// `agent.newChatEffect.effect` ("auto" lets the IDE choose). `agent.newChatEffect.enabled`
-// off removes the effect and the button altogether.
+// and may answer a click on empty space and follow the pointer. Adding one is adding an entry.
+// Which one plays (D587): the calendar's (`core/effects/calendar.ts`: drift most of the year,
+// snow and fireworks in their weeks), or the one the person picked in the button's menu, which
+// holds until the calendar next moves on. Off in that menu stays off whatever the calendar
+// does. `agent.newChatEffect.enabled` off removes the effect and the button altogether.
 //
 // Only a chat with nothing in it shows it: the first message ends it. It draws only while
 // something moves, stops while the chat is hidden, and launches nothing by itself for people
 // who asked their system for less motion (a click still answers).
 
 import { h, on } from "../../core/dom/index";
+import { effectToPlay, seasonalEffect } from "../../core/effects/calendar";
 import { type Box, Fireworks } from "../../core/effects/fireworks";
 import { type Disposable, DisposableStore } from "../../core/lifecycle/index";
 import { effect, signal } from "../../core/reactive/index";
 import { s } from "../../core/schema/index";
 import type { IconName } from "../../ui/Icon";
+import { type MenuItem, showMenu } from "../../ui/Menu";
 import type { WorkbenchServices } from "../../workbench/services";
 import { setTitlebarAction } from "../../workbench/titlebarActions";
+import { drift, snow } from "./chatEffectScenes";
 
 export const EFFECT_ENABLED = "agent.newChatEffect.enabled";
 export const EFFECT_PLAYING = "agent.newChatEffect.playing";
 export const EFFECT_CHOICE = "agent.newChatEffect.effect";
+/** The calendar's effect when the person picked theirs: the pick holds while it is still that. */
+export const EFFECT_PICKED = "agent.newChatEffect.pickedDuring";
 
 /** One running effect on a canvas. */
 export interface RunningEffect extends Disposable {
   /** A click on empty space, in the canvas's own pixels (CSS pixels). */
   click?(x: number, y: number): void;
+  /** Where the pointer is over the chat, in the canvas's pixels (null: it left). */
+  pointer?(at: { x: number; y: number } | null): void;
 }
 
 export interface EffectOptions {
   /** The theme's effect colors, resolved. */
   colors: readonly string[];
+  /** The theme's text color, for what should be plain (snow). */
+  ink: string;
   /** Launch nothing unasked (the system asks for less motion). */
   calm: boolean;
   /** Where the chat's own things are now, in the canvas's pixels: best kept clear. */
@@ -58,7 +69,7 @@ const COLOR_TOKENS = ["--effect-1", "--effect-2", "--effect-3", "--effect-4", "-
 const fireworks: ChatEffect = {
   id: "fireworks",
   label: "Fireworks",
-  icon: "party-popper",
+  icon: "rocket-firework",
   start(canvas, { colors, calm, content }) {
     const model = new Fireworks(colors.length);
     const context = canvas.getContext("2d");
@@ -173,11 +184,17 @@ const fireworks: ChatEffect = {
   },
 };
 
-/** Every effect the IDE has. The first is what "auto" plays until there is a calendar of them. */
-export const CHAT_EFFECTS: readonly ChatEffect[] = [fireworks];
+/** Every effect the IDE has; the first is the one for most of the year. */
+export const CHAT_EFFECTS: readonly ChatEffect[] = [drift, snow, fireworks];
+const EFFECT_IDS = CHAT_EFFECTS.map((e) => e.id);
 
-export function chatEffectFor(choice: unknown): ChatEffect {
-  return CHAT_EFFECTS.find((e) => e.id === choice) ?? (CHAT_EFFECTS[0] as ChatEffect);
+/** The calendar's effect today; looked at again every hour (registerChatEffects). */
+const season = signal<string>(seasonalEffect(new Date()));
+
+/** The effect to play now: the person's pick while it holds, the calendar's otherwise. */
+export function chatEffectFor(choice: unknown, pickedDuring: unknown): ChatEffect {
+  const id = effectToPlay(choice, pickedDuring, season.value, EFFECT_IDS);
+  return CHAT_EFFECTS.find((e) => e.id === id) ?? (CHAT_EFFECTS[0] as ChatEffect);
 }
 
 export interface BackdropDeps {
@@ -228,10 +245,20 @@ export class ChatBackdrop implements Disposable {
       }),
     );
     this.store.add(
+      on(main, "mousemove", (e) => {
+        if (!this.running?.pointer) return;
+        const box = this.canvas.getBoundingClientRect();
+        this.running.pointer({ x: e.clientX - box.left, y: e.clientY - box.top });
+      }),
+    );
+    this.store.add(on(main, "mouseleave", () => this.running?.pointer?.(null)));
+    this.store.add(
       effect(() => {
         deps.setting(EFFECT_ENABLED);
         deps.setting(EFFECT_PLAYING);
         deps.setting(EFFECT_CHOICE);
+        deps.setting(EFFECT_PICKED);
+        season.value;
         this.sync();
         return undefined;
       }),
@@ -257,7 +284,7 @@ export class ChatBackdrop implements Disposable {
     const { setting } = this.deps;
     const enabled = setting(EFFECT_ENABLED) !== false;
     const playing = setting(EFFECT_PLAYING) !== false;
-    const chosen = chatEffectFor(setting(EFFECT_CHOICE));
+    const chosen = chatEffectFor(setting(EFFECT_CHOICE), setting(EFFECT_PICKED));
     const shown = enabled && this.fresh;
     this.canvas.hidden = !(shown && playing);
     if (!shown || !playing) {
@@ -269,7 +296,13 @@ export class ChatBackdrop implements Disposable {
     const style = getComputedStyle(this.main);
     const colors = COLOR_TOKENS.map((t) => style.getPropertyValue(t).trim()).filter(Boolean);
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.running = chosen.start(this.canvas, { colors, calm, content: () => this.content() });
+    const ink = style.getPropertyValue("--fg-default").trim();
+    this.running = chosen.start(this.canvas, {
+      colors,
+      ink,
+      calm,
+      content: () => this.content(),
+    });
     this.runningId = chosen.id;
   }
 
@@ -313,36 +346,80 @@ export class ChatBackdrop implements Disposable {
 
 export function registerChatEffects(sub: DisposableStore, services: WorkbenchServices): void {
   const { dispatcher, settings, state } = services;
+  const playingNow = () =>
+    chatEffectFor(settings.peek<string>(EFFECT_CHOICE), settings.peek<string>(EFFECT_PICKED));
   const now = () => ({
     enabled: settings.peek<boolean>(EFFECT_ENABLED) !== false,
     playing: settings.peek<boolean>(EFFECT_PLAYING) !== false,
-    effect: chatEffectFor(settings.peek<string>(EFFECT_CHOICE)).id,
+    effect: playingNow().id,
+    /** What the calendar plays today, and whether the person's own pick is playing instead. */
+    seasonal: season.peek(),
+    picked: playingNow().id !== season.peek(),
     effects: CHAT_EFFECTS.map((e) => ({ id: e.id, label: e.label })),
   });
+  // The calendar moves on at some midnight: an hourly look is soon enough.
+  const hourly = setInterval(() => {
+    season.value = seasonalEffect(new Date());
+  }, 3_600_000);
+  sub.add({ dispose: () => clearInterval(hourly) });
+
+  const choose = async (choice: string | undefined, wanted: boolean | undefined) => {
+    if (choice !== undefined) {
+      if (choice !== "auto" && !EFFECT_IDS.includes(choice))
+        throw new Error(`No such effect: ${choice}. There is: auto, ${EFFECT_IDS.join(", ")}.`);
+      await settings.update(EFFECT_CHOICE, choice, "user");
+      // The pick holds while the calendar stays where it is now.
+      await settings.update(EFFECT_PICKED, choice === "auto" ? "" : season.peek(), "user");
+    }
+    const playing = wanted ?? (choice !== undefined ? true : !now().playing);
+    await settings.update(EFFECT_PLAYING, playing, "user");
+    return now();
+  };
   sub.add(
     dispatcher.register({
       id: "agent.toggleNewChatEffect",
       title: "Toggle the new chat effect",
       category: "Agent",
       description:
-        'Turns the background effect of a new, empty chat on or off (default: toggle), and with `effect` chooses which plays ("auto" or an id from ide://agent/newChatEffect). The title bar\'s button, there while a new chat is on screen, runs this. To remove the effect and its button altogether, set agent.newChatEffect.enabled to false.',
+        'Turns the background effect of a new, empty chat on or off (default: toggle), and with `effect` chooses which plays: an id from ide://agent/newChatEffect (drift, snow, fireworks), or "auto" for the one of the season. A chosen effect plays until the season next changes, then the season\'s is back; off stays off. To remove the effect and its title bar button altogether, set agent.newChatEffect.enabled to false.',
       input: s.object({
         on: s.boolean().optional(),
         effect: s.string({ maxLength: 40 }).optional(),
       }),
       effects: ["write"],
       agent: "discoverable",
-      run: async ({ on: wanted, effect: choice }) => {
-        if (choice !== undefined) {
-          if (choice !== "auto" && !CHAT_EFFECTS.some((e) => e.id === choice))
-            throw new Error(
-              `No such effect: ${choice}. There is: auto, ${CHAT_EFFECTS.map((e) => e.id).join(", ")}.`,
-            );
-          await settings.update(EFFECT_CHOICE, choice, "user");
-        }
-        const playing = wanted ?? (choice !== undefined ? true : !now().playing);
-        await settings.update(EFFECT_PLAYING, playing, "user");
-        return now();
+      run: ({ on: wanted, effect: choice }) => choose(choice, wanted),
+    }),
+  );
+  sub.add(
+    dispatcher.register({
+      id: "agent.newChatEffectMenu",
+      title: "New chat effect…",
+      category: "Agent",
+      description:
+        "Opens the menu of the title bar's effect button: each effect a new chat can play (the one playing is checked), and Off at the bottom. Agents use agent.toggleNewChatEffect instead.",
+      input: s.object({ x: s.number().optional(), y: s.number().optional() }),
+      effects: [],
+      agent: "hidden",
+      run: ({ x, y }) => {
+        const state = now();
+        const run = (choice: string | undefined, wanted: boolean) => () => {
+          void choose(choice, wanted).catch(() => {});
+        };
+        const items: MenuItem[] = CHAT_EFFECTS.map((e) => ({
+          label: e.id === state.seasonal ? `${e.label} (this season)` : e.label,
+          icon: e.icon,
+          checked: state.playing && state.effect === e.id,
+          run: run(e.id === state.seasonal ? "auto" : e.id, true),
+        }));
+        items.push({
+          label: "Off",
+          checked: !state.playing,
+          separatorBefore: true,
+          run: run(undefined, false),
+        });
+        showMenu({ x: x ?? window.innerWidth - 200, y: y ?? 36 }, items, "New chat effect");
+        return { shown: true };
       },
     }),
   );
@@ -352,16 +429,19 @@ export function registerChatEffects(sub: DisposableStore, services: WorkbenchSer
       settings.get(EFFECT_ENABLED);
       settings.get(EFFECT_PLAYING);
       settings.get(EFFECT_CHOICE);
+      settings.get(EFFECT_PICKED);
+      season.value;
       const { enabled, playing } = now();
-      const chosen = chatEffectFor(settings.peek<string>(EFFECT_CHOICE));
+      const chosen = playingNow();
       setTitlebarAction(
         "agent.newChatEffect",
         enabled && onScreenCount.value > 0
           ? {
               id: "agent.newChatEffect",
               icon: chosen.icon,
-              label: `${chosen.label}: ${playing ? "turn off" : "turn on"}`,
-              command: "agent.toggleNewChatEffect",
+              label: playing ? `New chat effect: ${chosen.label}` : "New chat effect: off",
+              command: "agent.newChatEffectMenu",
+              menu: true,
               on: playing,
             }
           : null,
@@ -373,11 +453,13 @@ export function registerChatEffects(sub: DisposableStore, services: WorkbenchSer
   sub.add(
     state.register("ide://agent/newChatEffect", {
       description:
-        "The background effect of a new, empty chat: whether it is enabled at all, whether it is playing, which effect, and the effects there are. agent.toggleNewChatEffect changes it.",
+        "The background effect of a new, empty chat: whether it is enabled at all, whether it is playing, which effect plays, which one the calendar has for today (`seasonal`) and whether the person's own pick is playing instead, and the effects there are. agent.toggleNewChatEffect changes it.",
       get: () => {
         settings.get(EFFECT_ENABLED);
         settings.get(EFFECT_PLAYING);
         settings.get(EFFECT_CHOICE);
+        settings.get(EFFECT_PICKED);
+        season.value;
         return now();
       },
     }),

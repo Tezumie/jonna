@@ -239,7 +239,10 @@ export class TitleBar implements Disposable {
               icon(a.icon),
             );
             setTooltip(el, a.label, a.command);
-            el.addEventListener("click", () => deps.run(a.command));
+            el.addEventListener("click", () => {
+              const box = el.getBoundingClientRect();
+              deps.run(a.command, a.menu ? { x: box.left, y: box.bottom } : undefined);
+            });
             return el;
           }),
         );

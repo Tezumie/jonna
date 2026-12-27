@@ -179,6 +179,7 @@ unless noted.
 | · Permission buttons without key chips, the Environment card's model row, the model pill with no model | D584 |
 | · A new chat's background effect (fireworks), with a title-bar button and settings | D585 |
 | · Docs: documents written with agents (blocks, comments, suggestions), built but only in dev builds | D586 |
+| · A new chat's effects follow the season (drift, snow, fireworks), picked from the button's menu | D587 |
 
 ## Seeded from PLAN §19
 
@@ -20813,3 +20814,32 @@ left: a first run and a UI script, when agents reach for it (the guide, external
 note, comments that start a turn), a setting and a list of docs, where docs live, sharing and
 more export formats, finer suggestions, undo. Artifacts (pages an agent publishes) are the
 wider goal and are not started.
+
+## D587 — A new chat's effects follow the season
+
+The owner asked for more than fireworks: snow like another app's (pixels, a glitchy step, wind
+that flutters around the pointer), a quiet one for the rest of the year, each with its own
+icon, and the IDE changing between them by date.
+
+- **Three effects.** Drift (the name is ours): a few pixels rising slowly and twinkling, some
+  in the effect colors. Snow: more of them falling in the text color, larger ones faster, a
+  slow wind, a sideways hop of a cell or two now and then, and around the pointer the air turns
+  and follows its movement; a click puffs them away. Fireworks as before. Snow and drift are
+  one model with two settings (`core/effects/flurry.ts`).
+- **The calendar** (`core/effects/calendar.ts`, fixed dates for now): fireworks December 28 to
+  January 12 and July 1 to 7; snow from two days after Thanksgiving until December 28; drift
+  otherwise. Looked at again every hour.
+- **A pick holds until the calendar moves on.** Picking an effect saves, beside it, the
+  calendar's effect at that moment (`agent.newChatEffect.pickedDuring`); the pick plays while
+  the calendar is still there, then the calendar's is back. A pick written into the settings
+  by hand has nothing beside it and stays.
+- **The button opens a menu** instead of toggling: the effects, the playing one checked, and
+  Off at the bottom. Off is `agent.newChatEffect.playing` false, which no date changes.
+  A title-bar action can now say it opens a menu (`menu: true`) and gets where its button is.
+- **Icons.** Drift: orbit. Snow: snowflake. Fireworks: a rocket the owner chose, drawn in the
+  Blood port's chat and added as our own glyph (`rocket-firework`); party-popper is gone.
+
+**Left.** Effects people bring themselves; more dates. The owner sent a video of the other
+app's snow: this was built from their description, since the video could not be opened here.
+
+**Checked.** `calendar.test.ts`; `new-chat-effect-d585` in the test app.

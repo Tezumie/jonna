@@ -223,6 +223,11 @@
         "category": "Agent"
       },
       {
+        "id": "agent.newChatEffectMenu",
+        "title": "New chat effect\u2026",
+        "category": "Agent"
+      },
+      {
         "id": "agent.toggleDetails",
         "title": "Toggle chat details",
         "category": "Agent"
@@ -682,10 +687,19 @@
         "type": "string",
         "default": "auto",
         "title": "New chat effect: which one",
-        "description": "Which effect a new chat plays: \"auto\" lets the IDE choose, or an effect's id (\"fireworks\").",
+        "description": "Which effect a new chat plays: \"auto\" follows the season (drift most of the year, snow and fireworks in their weeks), or an effect's id (\"drift\", \"snow\", \"fireworks\"). The title bar button's menu changes this.",
         "scope": "user",
         "section": "Conversation",
         "order": 16
+      },
+      "agent.newChatEffect.pickedDuring": {
+        "type": "string",
+        "default": "",
+        "title": "New chat effect: picked during",
+        "description": "The season's effect at the time one was picked from the title bar button's menu. The pick plays until the season next changes. Kept by the IDE.",
+        "scope": "user",
+        "section": "Conversation",
+        "order": 17
       },
       "agent.codeBlockWordWrap": {
         "type": "boolean",

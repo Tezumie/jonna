@@ -3,6 +3,13 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- **A new chat's effect follows the season**: a quiet drift of pixels most of the year, snow
+  from late November (it flutters around the pointer), fireworks around the new year and in
+  early July. The title bar's button now opens a menu to pick another or turn it off; a pick
+  plays until the season next changes, and off stays off.
+
 ## 0.1.44
 
 - Fixed: before a model is connected, a click on **Set up AI models** or **Start free with

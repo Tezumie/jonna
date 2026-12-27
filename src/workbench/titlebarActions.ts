@@ -10,6 +10,8 @@ export interface TitlebarAction {
   /** The tooltip and the accessible name. */
   label: string;
   command: string;
+  /** The command opens a menu: it gets `x` / `y`, the button's bottom left. */
+  menu?: boolean;
   /** Shown as switched on. */
   on: boolean;
 }

@@ -23,13 +23,44 @@
     {
       "run": "dev.inspectDom",
       "input": { "selector": ".titlebar-extras button.is-on", "html": 400 },
-      "expect": [{ "html": { "$contains": "agent.toggleNewChatEffect" } }],
+      "expect": [{ "html": { "$contains": "agent.newChatEffectMenu" } }],
       "timeoutMs": 5000
     },
+    // Which one plays follows the calendar (D587); a pick plays instead, and "auto" gives it back.
+    { "state": "ide://agent/newChatEffect", "expect": { "enabled": true, "playing": true } },
+    {
+      "run": "agent.toggleNewChatEffect",
+      "input": { "effect": "snow" },
+      "expect": { "playing": true, "effect": "snow" }
+    },
+    { "wait": 300 },
+    {
+      "run": "agent.toggleNewChatEffect",
+      "input": { "effect": "drift" },
+      "expect": { "effect": "drift" }
+    },
+    {
+      "run": "agent.toggleNewChatEffect",
+      "input": { "effect": "fireworks" },
+      "expect": { "effect": "fireworks" }
+    },
+    // The button opens a menu: the three effects and Off.
+    { "run": "dev.click", "input": { "selector": ".titlebar-extras button" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".menu .menu-item" },
+      "expect": { "$length": 4 },
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true, "open": false } },
+    // Off is the last item, and stays off until turned on again.
+    { "run": "dev.click", "input": { "selector": ".menu .menu-item:last-of-type" } },
     {
       "state": "ide://agent/newChatEffect",
-      "expect": { "enabled": true, "playing": true, "effect": "fireworks" }
+      "expect": { "playing": false },
+      "timeoutMs": 5000
     },
+    { "run": "agent.toggleNewChatEffect", "input": { "on": true }, "expect": { "playing": true } },
     // A click on empty space is taken (nothing breaks), and the screenshot shows the chat.
     { "run": "dev.click", "input": { "selector": ".agent-view.is-fresh .agent-log" } },
     { "wait": 400 },
@@ -48,6 +79,11 @@
       "expect": { "$length": 1 }
     },
     { "run": "agent.toggleNewChatEffect", "input": { "on": true }, "expect": { "playing": true } },
+    {
+      "run": "agent.toggleNewChatEffect",
+      "input": { "effect": "auto" },
+      "expect": { "picked": false }
+    },
     {
       "run": "agent.toggleNewChatEffect",
       "input": { "effect": "snowfall" },
@@ -81,7 +117,14 @@
     },
     {
       "run": "settings.reset",
-      "input": { "keys": ["agent.ollama.url", "agent.newChatEffect.playing"] }
+      "input": {
+        "keys": [
+          "agent.ollama.url",
+          "agent.newChatEffect.playing",
+          "agent.newChatEffect.effect",
+          "agent.newChatEffect.pickedDuring"
+        ]
+      }
     }
   ]
 }

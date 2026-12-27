@@ -34,7 +34,7 @@ export const ICONS = [
   "file-input", "folder-search", "locate", "scissors", "clipboard-paste", "clipboard-copy", "link", "copy-plus", "arrow-right-to-line", "check-check", "folder-x", "save", "save-all", "file-output", "redo-2", "wand-sparkles", "text-cursor-input", "palette", "archive", "eye-off", "download", "upload",
   "archive-restore", "text-select", "file-search", "hammer", "scroll-text", "message-square-code",
   "lightbulb", "file-symlink",
-  "cpu", "circle-dashed", "sparkles", "party-popper", "puzzle", "arrow-up-right", "mic", "volume-2",
+  "cpu", "circle-dashed", "sparkles", "snowflake", "orbit", "puzzle", "arrow-up-right", "mic", "volume-2",
   "users", "list-checks", "rows-3", "server", "file-down", "layers", "text-wrap",
   "messages-square", "kanban", "list-todo", "list",
   "text-search", "message-square", "message-square-plus", "user-pen", "badge-check",
@@ -53,6 +53,10 @@ export const ICONS = [
 // Our own glyphs (not Lucide): layout-region toggles in their "on" form (filled region), drawn
 // on the same 24-unit grid as the Lucide outline versions so on/off swap without shifting.
 const CUSTOM = {
+  // The fireworks effect's button (D587): a rocket on its way up, tilted, with a wide cap, two
+  // level stripes, a short stick and three sparks (our own drawing).
+  "rocket-firework":
+    '<path d="M20.13 3.87 19.42 12.35 11.65 4.58Z" /><path d="M13.06 5.99 7.05 12a1 1 0 0 0 0 1.41l3.54 3.54a1 1 0 0 0 1.41 0l6.01-6.01" /><path d="M8.82 10.23h8.48" /><path d="M7.05 13.41h8.49" /><path d="M8.82 15.18 6.84 17.16" /><path d="M5.42 18.58 4.58 19.42" /><path d="M4.65 16.24H3.23" /><path d="M7.76 19.35v1.42" />',
   // Usage (D482): a dial and its needle. Lucide's gauge fills the whole grid, so beside the other
   // glyphs it read as larger and lighter; this one keeps their margin.
   gauge: '<path d="m12 13 3.5-3.5" /><path d="M5.07 17a8 8 0 1 1 13.86 0" />',

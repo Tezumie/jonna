@@ -254,6 +254,9 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
   (`ChatBackdrop`), a title-bar button while a new chat is on screen
   (`workbench/titlebarActions.ts`), `agent.toggleNewChatEffect`, settings
   `agent.newChatEffect.enabled` / `.playing` / `.effect`, state `ide://agent/newChatEffect`.
+  Since D587 there are three (drift, snow in `chatEffectScenes.ts` over `core/effects/flurry.ts`,
+  fireworks), the season picks (`core/effects/calendar.ts`), and the button opens
+  `agent.newChatEffectMenu`; a pick holds until the season changes (`.pickedDuring`).
 - **Attachments** (D131): `uploads.ts` (+ menu's Upload from computer…, system drops, pasted
   files; `agent.attachFiles`, `agent.attachDropped`), `view/attachCards.ts` (cards), the model in
   `core/agent/attachments.ts` (up to 20 per message); sent messages keep `attachments`. A page

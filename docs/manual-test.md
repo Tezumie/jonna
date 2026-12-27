@@ -5733,3 +5733,19 @@ Use Claude Code as the chat's agent, with a folder open.
 4. Settings → New chat effect off: no effect, no button.
 5. With "reduce motion" on in the system: nothing launches by itself; a click still bursts.
 6. Light theme, and a narrow window: the colors read, and the title bar still fits.
+
+## A new chat's effects by season (D587)
+
+1. Open a new chat. The effect is the season's: drift (a few slow pixels rising, some
+   colored) most of the year, snow from two days after Thanksgiving until December 28,
+   fireworks from December 28 to January 12 and July 1 to 7.
+2. The title bar's button shows that effect's icon (orbit, snowflake, rocket) and its tooltip
+   names it. Click it: a menu with Drift, Snow, Fireworks (the season's marked, the playing one
+   checked) and Off at the bottom.
+3. Pick Snow: flakes fall on a pixel grid and hop a cell now and then; move the pointer through
+   them and they swirl around it; a click on empty space puffs them away.
+4. Pick Off: nothing plays, the button stays. Change the computer's date into another
+   season and wait (or restart): still off. Pick an effect again: it plays.
+5. Pick an effect that isn't the season's, change the date into another season, restart: the
+   season's effect plays, not the pick.
+6. With "reduce motion" on in the system: snow and drift are a still picture until a click.
