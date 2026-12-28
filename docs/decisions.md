@@ -20944,3 +20944,10 @@ Not done: moving to the protocol's version 2; steering in group chats.
 
 Tests: `core/acp/acp.test.ts`, `tests/scripts/acp-steering-d591.jsonc` (the mock agent with
 `--steering`).
+
+Checked further the same day, through the IDE (a real chat in the test app, a task of several
+reads, a message sent after its first step): Codex and GitHub Copilot (`copilot --acp`,
+1.0.129, which advertises steering as well) each took the message, acted on it and ended the
+one turn with nothing left waiting; Claude Code the same in a dev build. OpenCode 2.2.5 does
+not know the request ("Method not found") and advertises nothing, so it keeps waiting for the
+turn's end. Gemini CLI was not installed here: by its source a second prompt aborts the first.

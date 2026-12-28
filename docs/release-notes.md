@@ -3,12 +3,12 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
-## Next
+## 0.1.46
 
 - **The title bar's terminal button in the agent layout**: it hides the terminal beside the
   chat and brings the same one back, where it used to open another terminal on every click.
   The chat's button no longer hides the terminal with it.
-- **Talk to Claude Code and Codex while they work**: a message you send mid-task now reaches
+- **Talk to Claude Code, Codex and GitHub Copilot while they work**: a message you send mid-task now reaches
   them at their next step instead of waiting for them to finish, and a background agent's
   report arrives while they still work. Other external agents keep waiting until the turn ends.
 - **A waiting message shows its attachments**, and the line of explanation under it is gone.
