@@ -87,27 +87,40 @@ export function registerRegionCommands(
     const recent = dock.recentTab(dock.isEditorLike) ?? dock.activeTab();
     if (recent) dock.activateTab(recent.id, true);
   };
-  const openDefault = (
-    region: Region,
-    execute: (id: string, input?: unknown) => Promise<unknown>,
-  ) => (region === "bottom" ? execute("terminal.create") : execute("layout.focusAgent"));
+  /**
+   * The title bar's terminal button (D588). Showing: the panel hides, unless it is all there is
+   * on screen. Hidden or absent: it comes back with a terminal in front, the one last used, and
+   * a new one only when no terminal tab is open anywhere.
+   */
+  const togglePanelRegion = async (execute: (id: string, input?: unknown) => Promise<unknown>) => {
+    if (regionShowing("bottom")) {
+      dock.toggleRegion("bottom");
+      return;
+    }
+    if (dock.regionGroups("bottom").length > 0) dock.toggleRegion("bottom");
+    const terminal = dock.recentTab((t) => t.viewType === "terminal");
+    if (terminal) dock.activateTab(terminal.id, true);
+    // No tab: the terminal's own toggle brings back one put away, or starts one.
+    else await execute("terminal.toggle");
+  };
   register({
     id: "layout.toggleRegion",
     title: "Toggle region",
     description:
-      "Hides the groups in the bottom region of the dock or on the agent's side (\"right\": its right edge, and the chat's group wherever it is), or restores them at their previous size. With nothing there, opens a terminal (bottom) or the agent (right).",
+      "Hides or restores the panel (\"bottom\": the groups at the dock's bottom, and a group of panel views such as the terminal wherever it is) or the agent's side (\"right\": the dock's right edge, and the chat's group wherever it is), at the previous size. The panel comes back with the most recent terminal in front, and a terminal opens only when no terminal tab is open; nothing happens when the region is all there is on screen. With no agent's side, opens the agent.",
     input: s.object({ region: s.enum(["bottom", "right"] as const) }),
     effects: [],
     palette: false,
     run: async ({ region }, ctx) => {
-      if (!dock.toggleRegion(region)) await openDefault(region, ctx.execute);
+      if (region === "bottom") await togglePanelRegion(ctx.execute);
+      else if (!dock.toggleRegion("right")) await ctx.execute("layout.focusAgent");
     },
   });
   register({
     id: "layout.toggleBottomRegion",
     title: "Toggle bottom region",
     description:
-      "Hides or restores the groups at the bottom of the dock (opens a terminal if there are none).",
+      "Hides or restores the panel: the groups at the bottom of the dock, and a group of panel views (the terminal) wherever it is. It comes back with the most recent terminal in front; a terminal opens only when none is open.",
     input: s.empty(),
     effects: [],
     agent: "hidden",

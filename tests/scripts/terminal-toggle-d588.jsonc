@@ -1,0 +1,98 @@
+// D588, the title bar's terminal button in the agent layout: the terminal is beside the chat,
+// not at the dock's bottom, and the button still hides it and brings the same one back (it
+// used to open another each time). The chat's button leaves the terminal alone, and with
+// Background tasks open the button still shows a terminal.
+{
+  "name": "terminal-toggle-d588",
+  "startLayout": "agent",
+  "steps": [
+    {
+      "state": "ide://layout",
+      "expect": { "groups": [{ "tabs": [{ "viewType": "agent" }] }] },
+      "timeoutMs": 10000
+    },
+    // ---- No terminal yet: the button opens one, right of the chat ----
+    { "run": "dev.click", "input": { "selector": ".titlebar-button[aria-label^='Toggle panel']" } },
+    {
+      "state": "ide://layout",
+      "expect": {
+        "groups": [
+          { "tabs": [{ "viewType": "agent" }], "hidden": false },
+          { "tabs": { "$length": 1 }, "hidden": false }
+        ]
+      },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-button[aria-label^='Toggle panel'].is-on" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    // ---- Again: it hides, and no second terminal opens ----
+    { "run": "dev.click", "input": { "selector": ".titlebar-button[aria-label^='Toggle panel']" } },
+    {
+      "state": "ide://layout",
+      "expect": {
+        "groups": [{ "hidden": false }, { "tabs": { "$length": 1 }, "hidden": true }]
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-button[aria-label^='Toggle panel'].is-on" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    // ---- And again: the same terminal is back ----
+    { "run": "dev.click", "input": { "selector": ".titlebar-button[aria-label^='Toggle panel']" } },
+    {
+      "state": "ide://layout",
+      "expect": {
+        "groups": [{ "hidden": false }, { "tabs": { "$length": 1 }, "hidden": false }]
+      },
+      "timeoutMs": 5000
+    },
+    { "state": "ide://terminals", "expect": { "terminals": { "$length": 1 } }, "timeoutMs": 20000 },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // ---- The chat's button hides the chat and leaves the terminal ----
+    { "run": "layout.toggleRightRegion" },
+    {
+      "state": "ide://layout",
+      "expect": { "groups": [{ "hidden": true }, { "hidden": false }] },
+      "timeoutMs": 5000
+    },
+    { "run": "layout.toggleRightRegion" },
+    {
+      "state": "ide://layout",
+      "expect": { "groups": [{ "hidden": false }, { "hidden": false }] },
+      "timeoutMs": 5000
+    },
+    // ---- Background tasks open with the terminal hidden: the button shows the terminal ----
+    { "run": "layout.toggleBottomRegion" },
+    { "run": "agent.showBackgroundTasks" },
+    { "run": "dev.click", "input": { "selector": ".titlebar-button[aria-label^='Toggle panel']" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-button[aria-label^='Toggle panel'].is-on" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    { "state": "ide://terminals", "expect": { "terminals": { "$length": 1 } }, "timeoutMs": 20000 },
+    // The button hides the terminal only; Background tasks stays with the chat.
+    { "run": "dev.click", "input": { "selector": ".titlebar-button[aria-label^='Toggle panel']" } },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-bgtasks" },
+      "expect": { "$length": 1 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".titlebar-button[aria-label^='Toggle panel'].is-on" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

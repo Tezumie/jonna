@@ -330,11 +330,9 @@ export class DockService extends DockModel {
     if (focus && groupId && dock.findGroup(root, groupId)?.hidden) {
       // Its region's groups all come back (two chats side by side, not just the one).
       const region = (["right", "bottom"] as const).find((r) =>
-        dock.regionGroups(root, r, this.isEditorLike).some((g) => g.id === groupId),
+        this.regionGroupsOf(root, r).some((g) => g.id === groupId),
       );
-      const ids = region
-        ? dock.regionGroups(root, region, this.isEditorLike).map((g) => g.id)
-        : [groupId];
+      const ids = region ? this.regionGroupsOf(root, region).map((g) => g.id) : [groupId];
       root = dock.setHidden(root, ids, false);
     }
     batch(() => {

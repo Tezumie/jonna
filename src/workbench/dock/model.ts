@@ -237,24 +237,28 @@ export abstract class DockModel implements Disposable {
   }
 
   /**
-   * The region's groups in `root`. "right" is the agent's side: the groups on the dock's right
-   * edge, and wherever else a group of side views alone is (a chat left of the editors, as the
-   * agent layout puts it, D473): the title bar's agent toggle follows the chat, not a place.
+   * The region's groups in `root`. The title bar's two toggles follow the terminal and the
+   * chat, not a place: the agent layout has the chat left of the editors and the terminal on
+   * its right, where the dock's right edge is (D473, D588). So what a group holds comes first:
+   * one with a panel view (the terminal, problems…) and no chat is the panel's wherever it is,
+   * and one with a side view is the agent's. Only then where it sits (the dock's bottom or
+   * right edge) decides.
    */
-  private regionGroupsOf(root: DockNode, region: Region): GroupNode[] {
-    const placed = dock.regionGroups(root, region, this.isEditorLike);
-    if (region !== "right") return placed;
-    const isSide = (t: TabRef) => this.views.get(t.viewType)?.defaultPlacement === "right";
-    const taken = new Set(
-      [...placed, ...dock.regionGroups(root, "bottom", this.isEditorLike)].map((g) => g.id),
-    );
-    const elsewhere = dock
+  protected regionGroupsOf(root: DockNode, region: Region): GroupNode[] {
+    const placementOf = (t: TabRef) => this.views.get(t.viewType)?.defaultPlacement;
+    const isPanel = (g: GroupNode) =>
+      g.tabs.some((t) => placementOf(t) === "bottom") &&
+      !g.tabs.some((t) => t.viewType === "agent");
+    const atBottom = new Set(dock.regionGroups(root, "bottom", this.isEditorLike).map((g) => g.id));
+    const atRight = new Set(dock.regionGroups(root, "right", this.isEditorLike).map((g) => g.id));
+    const regionOf = (g: GroupNode): Region | null => {
+      if (isPanel(g)) return "bottom";
+      if (g.tabs.some((t) => placementOf(t) === "right")) return "right";
+      return atBottom.has(g.id) ? "bottom" : atRight.has(g.id) ? "right" : null;
+    };
+    return dock
       .allGroups(root)
-      .filter(
-        (g) =>
-          !g.floating && !taken.has(g.id) && !g.tabs.some(this.isEditorLike) && g.tabs.some(isSide),
-      );
-    return [...placed, ...elsewhere];
+      .filter((g) => !g.floating && !g.tabs.some(this.isEditorLike) && regionOf(g) === region);
   }
 
   /**

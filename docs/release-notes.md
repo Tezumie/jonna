@@ -3,6 +3,12 @@
 Short notes for each release, newest first. The IDE shows this page after an update (turn it off
 with the setting `update.showReleaseNotes`), and Help → Release notes opens it any time.
 
+## Next
+
+- **The title bar's terminal button in the agent layout**: it hides the terminal beside the
+  chat and brings the same one back, where it used to open another terminal on every click.
+  The chat's button no longer hides the terminal with it.
+
 ## 0.1.45
 
 - **A new chat's effect follows the season**: snow from late November (it flutters around

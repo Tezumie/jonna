@@ -142,6 +142,43 @@ test("a first editor area opens on the side the layout says; the agent toggle fo
   assert.equal(dock.root.peek().kind, "group");
 });
 
+test("a terminal beside the chat is the panel region, and so the terminal toggle finds it (D588)", () => {
+  const { dock } = setup();
+  dock.resetToDefault([], [], ["agent"]);
+  dock.editorSide = "right";
+  const chat = dock.findTab(dock.tabs("agent")[0]?.id ?? "")?.group.id;
+  const terminal = dock.openView("terminal", null, "bottom");
+  const panel = dock.findTab(terminal)?.group.id;
+  assert.ok(chat && panel && chat !== panel);
+  // Right of the chat, not at the dock's bottom: still what the terminal toggle hides.
+  assert.deepEqual(
+    dock.regionGroups("bottom").map((g) => g.id),
+    [panel],
+  );
+  assert.deepEqual(
+    dock.regionGroups("right").map((g) => g.id),
+    [chat],
+  );
+  // A side view joining the terminal's group leaves it the panel's.
+  dock.openView("room", null, { groupId: panel });
+  assert.deepEqual(
+    dock.regionGroups("bottom").map((g) => g.id),
+    [panel],
+  );
+  assert.equal(dock.toggleRegion("bottom"), true);
+  assert.equal(dock.findGroup(panel)?.hidden, true);
+  assert.notEqual(dock.findGroup(chat)?.hidden, true);
+  assert.equal(dock.toggleRegion("bottom"), true);
+  assert.notEqual(dock.findGroup(panel)?.hidden, true);
+  // A terminal in the chat's own group stays the chat's.
+  const { dock: other } = setup();
+  other.resetToDefault([], [], ["agent"]);
+  const group = other.findTab(other.tabs("agent")[0]?.id ?? "")?.group.id;
+  assert.ok(group);
+  other.openView("terminal", null, { groupId: group });
+  assert.deepEqual(other.regionGroups("bottom"), []);
+});
+
 test("Welcome closes beside a chat; the next file gets an editor area of its own (D368)", async () => {
   const { dock } = setup();
   for (const w of dock.tabs("welcome")) await dock.closeTab(w.id, true);

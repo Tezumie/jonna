@@ -5756,3 +5756,14 @@ click; icon: a grid of dots), and snow is one-pixel specks, dim.
 Snow runs through December 29 and fireworks start on December 30, not the 28th.
 Outside the seasons nothing plays and the button shows a sparkle; its menu is Seasonal (none
 now), Dots, Snow, Fireworks, Off. A picked effect plays until the next season starts.
+
+## The title bar's terminal button in the agent layout (D588)
+
+1. Choose the agent layout (the chat fills the window). Click the terminal button in the title
+   bar: a terminal opens right of the chat and the button lights.
+2. Click it again: the terminal hides. Again: the same terminal is back; no second tab.
+3. Click the chat's button: the chat hides, the terminal stays. Click it again.
+4. Open Background tasks from a chat, hide the terminal with its button, then click the button
+   again: the terminal shows (not only Background tasks), and hiding it leaves Background tasks.
+5. In the default layout the button hides and shows the bottom panel as before, and brings a
+   terminal to the front when it shows.

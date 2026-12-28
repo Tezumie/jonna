@@ -180,6 +180,7 @@ unless noted.
 | · A new chat's background effect (fireworks), with a title-bar button and settings | D585 |
 | · Docs: documents written with agents (blocks, comments, suggestions), built but only in dev builds | D586 |
 | · A new chat's effects follow the season (drift, snow, fireworks), picked from the button's menu | D587 |
+| · The title bar's terminal button follows the terminal wherever it is; a region is what a group holds | D588 |
 
 ## Seeded from PLAN §19
 
@@ -20856,3 +20857,23 @@ change; the entry above says December 28).
 And outside the seasons nothing plays (the owner's call, for now): the calendar's effect is
 "none" then. Dots stays as a pick in the menu, which now starts with Seasonal (what the
 calendar plays) before the effects and Off. More effects may come later.
+
+## D588 — The title bar's terminal button follows the terminal
+
+**Found.** In the agent layout the terminal opens right of the chat (D528), which is the dock's
+right edge, not its bottom. The title bar's terminal button looked only at the bottom edge, found
+nothing there and opened a new terminal on every click; the chat's button, which counts the
+right edge, hid the terminal along with the chat (and then, with nothing left to show, did
+nothing). A group holding Background tasks and a terminal counted as the agent's side.
+
+**Decided.** A region is what a group holds before where it sits (`DockModel.regionGroupsOf`):
+a group with a panel view (the terminal, problems, output…) and no chat is the panel's, wherever
+it is; another with a side view (the chat, Background tasks) is the agent's; a group with
+neither goes by its edge as before. The button itself (`layout.toggleBottomRegion`) hides the
+panel when it shows, and does nothing when the panel is all there is on screen. Hidden or
+absent, the panel comes back with the most recent terminal in front, so the button always ends
+on a terminal and never on whichever tab was last in the group; a terminal is opened (or one
+put away is brought back, D217) only when no terminal tab is open anywhere. Ctrl+J
+(`layout.togglePanel`) is unchanged: it restores the panel as it was.
+
+Tests: `workbench/dock/service.test.ts`, `tests/scripts/terminal-toggle-d588.jsonc`.
