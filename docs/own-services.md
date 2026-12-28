@@ -286,7 +286,7 @@ Not services, but the same checklist. A build of your own also replaces:
 - `src-tauri/icons/` and the logo (`TRADEMARKS.md` doesn't let a fork use ours), and
   `docs/images/`.
 - `.github/FUNDING.yml` (our sponsors link) and the addresses in `SECURITY.md`,
-  `COMMERCIAL-LICENSING.md`, `TRADEMARKS.md` and `CONTRIBUTING.md`, and the root
+  `PRODUCT-LICENSING.md`, `TRADEMARKS.md` and `CONTRIBUTING.md`, and the root
   `README.md`.
 - `THIRD_PARTY_NOTICES.md`: written with the product's name by `npm run notices`; run it
   after renaming.

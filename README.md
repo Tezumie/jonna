@@ -210,8 +210,8 @@ docs/             decisions log, user guide, manual test script, release notes, 
 
 ## License
 
-Jonna is **source-available** under the [PolyForm Shield License 1.0.0](LICENSE). It isn't open
-source in the OSI sense.
+Jonna is **source-available** under the [PolyForm Shield License 1.0.0, with an additional
+permission for free forks](LICENSE). It isn't open source in the OSI sense.
 
 In plain words:
 
@@ -219,10 +219,11 @@ In plain words:
   commercial projects. No seats, no trial.
 - **Read it, build it, change it.** Change it for yourself or your company.
 - **Extensions are yours.** Write, share or sell extensions built on the extension API.
-- **The one thing you can't do without a separate license:** provide a product that competes
-  with Jonna, whether paid or free. That covers selling or giving away an editor built from it,
-  shipping it inside another developer product, and offering it as a hosted service. See
-  [COMMERCIAL-LICENSING.md](COMMERCIAL-LICENSING.md).
+- **Free forks are welcome.** Publish your own version for others to use, if it's free and
+  noncommercial, its source is public, and it has its own name and icon.
+- **Making money from it needs a product license.** That covers selling an editor built from
+  Jonna, a free one that helps sell something else, shipping it inside a competing developer
+  product, and offering it as a hosted service. See [PRODUCT-LICENSING.md](PRODUCT-LICENSING.md).
 
 This summary isn't the license; [LICENSE](LICENSE) is. The name and logo are covered by
 [TRADEMARKS.md](TRADEMARKS.md).

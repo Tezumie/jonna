@@ -91,3 +91,47 @@ A **product** can be a good or service, or a combination of them.
 ---
 
 Required Notice: Copyright 2026 Jonna (https://jonna.dev)
+
+---
+
+# Additional Permission: Free Forks
+
+The text above is the PolyForm Shield License 1.0.0, unchanged.  This section is not part of it.  It is an additional permission from the licensor, on top of those terms.  Words defined above mean the same here.
+
+## Permission
+
+Despite [Noncompete](#noncompete), you may provide your own changed version of the software to others, even though it competes with the software, as long as you do so only as a noncommercial project and meet every condition below.
+
+## Noncommercial
+
+Your version is not a noncommercial project if you, your company, or anyone you make or publish it for:
+
+1. charges for it, or for any feature, service, support or hosting offered with it;
+
+2. earns from it in any other way, such as advertising, referral fees, a share of what its users spend on AI models or other services, or its users' data;
+
+3. uses it to promote, sell, include, or bring customers to any other product, even if your version itself is free; or
+
+4. provides it as part of a business, or to build an audience or a product meant to make money later.
+
+Accepting donations does not by itself make your version commercial, as long as nothing is given or unlocked in return.  Neither does letting its users connect AI models or services they pay for themselves, as long as nobody listed above earns from it.
+
+## Conditions
+
+1. Anyone can get your version, and its complete source code, free of charge.
+
+2. Everyone who gets your version gets it under these same terms, including this section, and nothing you add to your version gives them more rights to the software than these terms do.
+
+3. Your version has its own name and icon, does not use the licensor's trademarks except to say what it is based on, and says plainly that it is changed and not official.
+
+4. Your version does not connect to the licensor's accounts, update or other services.
+
+## Limits
+
+This permission does not cover providing the software, or a version of it, to others as a hosted service.
+
+This permission ends as soon as your version stops being a noncommercial project or stops meeting a condition.  You need a separate product license from the licensor before that happens, not after.  [Violations](#violations) applies to this section.
+
+This permission covers only the versions of the software that the licensor provides with this section.
+
+If you are unsure whether something is allowed, ask first: hello@jonna.dev.
