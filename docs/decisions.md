@@ -14853,6 +14853,12 @@ the **PolyForm Shield License 1.0.0** (the owner's choice over the Functional So
 which turns into Apache 2.0 after two years, and over a custom text). It allows any use except
 providing a product that competes with the IDE, paid or free.
 
+- **Changed 2026-12-28 (the owner's choice): free forks are allowed.** `LICENSE` keeps the
+  PolyForm text unchanged and adds a permission below it: anyone may publish a changed version if
+  it is a free, noncommercial project with public source, the same terms and its own name.
+  Earning from it, or using it to sell something else, needs a **product license** (before, a
+  "commercial license", which was also the name of the website's optional support purchase), and
+  so does hosting it for others. `COMMERCIAL-LICENSING.md` is now `PRODUCT-LICENSING.md`.
 - `LICENSE` is the license verbatim with the required copyright notice; `COMMERCIAL-LICENSING.md`,
   `TRADEMARKS.md`, `CONTRIBUTING.md` and `SECURITY.md` explain it. `package.json` and
   `Cargo.toml` name it instead of `UNLICENSED`.

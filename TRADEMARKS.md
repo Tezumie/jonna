@@ -15,7 +15,8 @@ This policy explains what's fine.
   services.
 
 If you make your own build, give it a different name and icon, and change the product
-identifier, update endpoint and accounts URL in `product.json`. The license's limit on competing
-products still applies to it; see [COMMERCIAL-LICENSING.md](COMMERCIAL-LICENSING.md).
+identifier, update endpoint and accounts URL in `product.json`. If it
+competes with Jonna and you publish it for others, it must be free and noncommercial, or have a
+product license; see [PRODUCT-LICENSING.md](PRODUCT-LICENSING.md).
 
 Questions: hello@jonna.dev.

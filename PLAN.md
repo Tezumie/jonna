@@ -2,7 +2,7 @@
 
 > Master plan. Give this file, `AGENTS.md`, `DESIGN.md` and the current task prompt to any new work session.
 > **The product's name lives only in `product.json` (§4.3).** Never hard-code it anywhere, so a rename stays a one-line change. Use the neutral word "IDE" in prose and `ide` in identifiers.
-> **License:** source-available under the PolyForm Shield License 1.0.0 (`LICENSE`, §17).
+> **License:** source-available under the PolyForm Shield License 1.0.0 with an additional permission for free forks (`LICENSE`, §17).
 > **Not in this repository:** a few working documents from before it started (the feature-gaps list, the long-term goals, audits and the owner's checklists; D418). Where this plan or the code names one of them, use the issue tracker instead.
 > **Where we are (November 2026, D394):** M1–M6 are done and M7 (polish and ship) is near its end:
 > the closed alpha waits on the owner's Windows pass and release keys. §16 has the history;
@@ -430,7 +430,7 @@ Reference machine: mid-range laptop from the last 4 years.
   keys, and a hand check of an installed build (`docs/feature-gaps.md`, "Next up").
 
 ## 17. Source-available
-- **License:** the PolyForm Shield License 1.0.0 (`LICENSE`): free for any use except providing a product that competes with the IDE. `COMMERCIAL-LICENSING.md`, `TRADEMARKS.md`, `CONTRIBUTING.md` and `SECURITY.md` explain it and say how to reach us.
+- **License:** the PolyForm Shield License 1.0.0 (`LICENSE`): free for any use except providing a product that competes with the IDE, plus an additional permission for free, noncommercial forks (D417). `PRODUCT-LICENSING.md`, `TRADEMARKS.md`, `CONTRIBUTING.md` and `SECURITY.md` explain it and say how to reach us.
 - Clean boundaries: `src/api/` and each built-in extension are self-contained and could be published separately.
 - No secrets, keys or private URLs in the repo; config via env or keychain.
 - Only permissively licensed dependencies (§3). `npm run licenses` checks them and `npm run notices` writes `THIRD_PARTY_NOTICES.md`; run it after adding or updating a dependency.

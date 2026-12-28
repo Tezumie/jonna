@@ -2,7 +2,7 @@
 
 Thanks for your interest. **We aren't accepting pull requests yet.** The codebase is still
 changing quickly, and we're setting up a contributor agreement (needed because Jonna is also
-offered under commercial licenses).
+offered under product licenses).
 
 **What helps most right now:**
 - **Bug reports.** In the app: Help → Report a problem (it collects the version and logs for
