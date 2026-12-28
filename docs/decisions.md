@@ -181,6 +181,7 @@ unless noted.
 | · Docs: documents written with agents (blocks, comments, suggestions), built but only in dev builds | D586 |
 | · A new chat's effects follow the season (drift, snow, fireworks), picked from the button's menu | D587 |
 | · The title bar's terminal button follows the terminal wherever it is; a region is what a group holds | D588 |
+| · The agent's spinners turn in step | D589 |
 
 ## Seeded from PLAN §19
 
@@ -20877,3 +20878,12 @@ put away is brought back, D217) only when no terminal tab is open anywhere. Ctrl
 (`layout.togglePanel`) is unchanged: it restores the panel as it was.
 
 Tests: `workbench/dock/service.test.ts`, `tests/scripts/terminal-toggle-d588.jsonc`.
+
+## D589 — The agent's spinners turn in step
+
+Several plan steps can be in progress at once in an external agent's plan (shown as sent). In
+the details card their spinners pointed different ways: a CSS animation starts when its element
+is drawn, and steps that began at different times were drawn at different times. The agent's
+views now start every `agent-spin` animation from the page clock's zero
+(`extensions/agent/spinnerSync.ts`, one `animationstart` listener on the document), so spinners
+with the same period always point the same way.

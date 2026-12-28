@@ -101,6 +101,7 @@ import { registerSkillCatalog } from "./skillCatalog";
 import { registerSkills } from "./skills";
 import { registerSkillsPage } from "./skillsPage";
 import { registerSlashBuiltins } from "./slashBuiltins";
+import { registerSpinnerSync } from "./spinnerSync";
 import { registerStatusLine } from "./statusLine";
 import { registerSubagents } from "./subagents";
 import { registerThreadList } from "./threadList";
@@ -237,6 +238,7 @@ export function activateAgentCore(
     registerUnread(sub, services);
     registerFreeStart(sub, services);
     registerChatEffects(sub, services);
+    registerSpinnerSync(sub);
     registerThreadList(sub, services, sessions);
     // A chat whose tab may be reused: nothing in it, nothing typed or attached, no message
     // waiting for a folder (D244).
