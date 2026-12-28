@@ -182,6 +182,7 @@ unless noted.
 | · A new chat's effects follow the season (drift, snow, fireworks), picked from the button's menu | D587 |
 | · The title bar's terminal button follows the terminal wherever it is; a region is what a group holds | D588 |
 | · The agent's spinners turn in step | D589 |
+| · One count of finished background tasks, in the details panel and the view | D590 |
 
 ## Seeded from PLAN §19
 
@@ -20887,3 +20888,11 @@ is drawn, and steps that began at different times were drawn at different times.
 views now start every `agent-spin` animation from the page clock's zero
 (`extensions/agent/spinnerSync.ts`, one `animationstart` listener on the document), so spinners
 with the same period always point the same way.
+
+## D590 — One count of finished background tasks
+
+The details panel's Background card counted finished work its own way (finished commands plus
+"Subagent … finished" notices in the chat), and the Background tasks view counted its list. They
+disagreed: an external agent's subagents leave no such notice, and cleared tasks still had
+theirs. The card now counts the same list the view and the chat's chip show
+(`backgroundTaskSource`), keeping its old count only before that source exists.

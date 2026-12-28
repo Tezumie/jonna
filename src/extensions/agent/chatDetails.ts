@@ -41,6 +41,7 @@ import type { WorkbenchServices } from "../../workbench/services";
 import { locationLabel } from "../../workbench/workspace";
 import { storageWarning } from "../storage/status";
 import { backgroundProcesses } from "./backgroundProcesses";
+import { backgroundTaskSource } from "./backgroundTasks";
 import { agentOwnModel, chatModelKey } from "./chatAgentModel";
 import { isThisWorkspace } from "./chatWorkspace";
 import { customModes } from "./customModes";
@@ -437,9 +438,14 @@ export function registerChatDetails(
     // A watched pull request (D323): read so the panel follows it.
     prWatches.value;
     const pullRequest = prWatchOf(session.id);
-    const finished =
-      processes.filter((p) => p.status !== "running").length +
-      session.items.filter((i) => i.type === "notice" && FINISHED_NOTICE.test(i.text)).length;
+    // The same list the Background tasks view shows (D590), so the two never disagree: it
+    // leaves out what was cleared and counts external agents' subagents, which a count of
+    // the chat's notices missed.
+    const taskSource = backgroundTaskSource.value;
+    const finished = taskSource
+      ? taskSource.tasks(session.id).filter((t) => t.status !== "running").length
+      : processes.filter((p) => p.status !== "running").length +
+        session.items.filter((i) => i.type === "notice" && FINISHED_NOTICE.test(i.text)).length;
     // Helpers in worktrees (D231): the chat's last few, at work or finished.
     const helpers = (helperSource.value?.list.value ?? [])
       .filter((x) => x.parent === session.id)
