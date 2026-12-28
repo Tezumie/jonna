@@ -8,6 +8,12 @@ with the setting `update.showReleaseNotes`), and Help → Release notes opens it
 - **The title bar's terminal button in the agent layout**: it hides the terminal beside the
   chat and brings the same one back, where it used to open another terminal on every click.
   The chat's button no longer hides the terminal with it.
+- **Talk to Claude Code and Codex while they work**: a message you send mid-task now reaches
+  them at their next step instead of waiting for them to finish, and a background agent's
+  report arrives while they still work. Other external agents keep waiting until the turn ends.
+- **A waiting message shows its attachments**, and the line of explanation under it is gone.
+- The side panel's count of finished background tasks matches the Background tasks tab, and
+  spinners side by side turn in step.
 
 ## 0.1.45
 

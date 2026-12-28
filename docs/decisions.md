@@ -183,6 +183,7 @@ unless noted.
 | · The title bar's terminal button follows the terminal wherever it is; a region is what a group holds | D588 |
 | · The agent's spinners turn in step | D589 |
 | · One count of finished background tasks, in the details panel and the view | D590 |
+| · Steering external agents: a message, or a background report, into the turn that runs | D591 |
 
 ## Seeded from PLAN §19
 
@@ -20896,3 +20897,50 @@ The details panel's Background card counted finished work its own way (finished 
 disagreed: an external agent's subagents leave no such notice, and cleared tasks still had
 theirs. The card now counts the same list the view and the chat's chip show
 (`backgroundTaskSource`), keeping its old count only before that source exists.
+
+## D591 — Steering external agents: a message into the turn that runs
+
+**Found.** An external agent could not take a message while it worked. What the user sent
+waited for the turn's end (or Send now cancelled the turn, D363), and a background agent's
+report was delivered after the agent's last word, as a turn of its own in which the agent
+said it had nothing to add. The protocol's version 1 has only `session/cancel`; its version 2
+(a preview) lets a `session/prompt` arrive while work runs. Ahead of both, the Claude Code and
+Codex adapters ship `_session/steering` and say so in the `initialize` answer
+(`_meta.steering.supported`).
+
+**Decided.** The IDE uses that request where the agent offers it (`AcpClient.canSteer`,
+`steer`; `extensions/agent/steerExternal.ts`):
+
+- A message sent while such an agent works is handed over at once. Taken ("injected"): it
+  leaves the waiting messages and stands in the conversation where it arrived (`steer: true`,
+  the same turn number); the agent reads it at its next step and the turn goes on. No second
+  turn starts.
+- A message nobody typed (a background agent's report, a command that ended, a monitor, a
+  scheduled message; `handReport`) goes the same way, so the agent has it while it still works.
+- Every steer asks for `idleBehavior: "promptRequired"`: with no turn to take it the agent uses
+  nothing up and starts nothing, and the IDE's own `session/prompt` stays the owner of a turn's
+  end, its usage and its errors. Not taken (no turn any more, a failure, no answer in 30 s): the
+  message waits as before and goes as the next one.
+- While a hand-over is out (`session.steersOut`), neither the waiting messages nor the reports
+  are sent as a next message: it isn't known yet whether the turn took them. A message on its
+  way can't be taken back.
+- Not in a group chat: who answers there is the round's business (D243). Agents that don't
+  advertise it (Gemini CLI aborts the running prompt on a second one; OpenCode, Copilot and
+  others unverified) keep the old behavior, Send now included.
+- Send now stays what it was for a message still waiting. With a steering agent a message
+  seldom waits; to stop it at once there is Stop. A steer waits behind a long tool call (the
+  Claude adapter sends it at the SDK's "next" priority).
+
+Tried against the real adapters on 2026-12-28 (`@agentclientprotocol/claude-agent-acp`
+0.120.1, `@agentclientprotocol/codex-acp` 2.18.0): both advertise it at the top of the
+`initialize` answer, answer an idle steer with `promptRequired`, take a steer mid-turn in
+milliseconds, act on it and end the one turn. Neither echoes the message back as an update.
+
+Also: a waiting message shows what it carries (its cards and players, `queuedAttachments`)
+and no line of explanation under it, only Send now and Take back (a group chat keeps its line
+about who answers). `ide://agent/session` gains `queued` and `turn`.
+
+Not done: moving to the protocol's version 2; steering in group chats.
+
+Tests: `core/acp/acp.test.ts`, `tests/scripts/acp-steering-d591.jsonc` (the mock agent with
+`--steering`).

@@ -74,6 +74,7 @@ import {
   RULE_TOOLS,
   type SessionStatus,
 } from "./sessionTypes";
+import { canSteerExternal, steerQueued } from "./steerExternal";
 import { subagentChoices } from "./subagents";
 import { type AgentTool, CORE_TOOLS, PLAN_TOOL, type SubagentSpec } from "./tools";
 import { turnTools } from "./turnTools";
@@ -768,6 +769,11 @@ export class AgentSession {
   >();
   /** Reports of background subagents that finished during a turn: they join it at its next step. */
   /** @internal */ reports: Item[] = [];
+  /**
+   * Messages being handed to an external agent's running turn (D591). While one is out,
+   * nothing waiting is sent as a next message: it isn't known yet whether the turn took it.
+   */
+  /** @internal */ steersOut = 0;
   /** Background subagents running now (for the panel and agent.stopSubagents). */
   readonly backgroundCount = signal(0);
   /** @internal */ reportTimer: ReturnType<typeof setTimeout> | undefined;
@@ -931,12 +937,16 @@ export class AgentSession {
     };
     this.queued.value = [...this.queued.peek(), queued];
     this.bump();
+    // An external agent that takes messages mid-turn gets it now (D591); else it waits.
+    if (canSteerExternal(this)) void steerQueued(this, queued);
     return queued;
   }
 
   /** Takes a queued message back (its text returns to the box). */
   unqueue(id: string): QueuedMessage | undefined {
     const found = this.queued.peek().find((m) => m.id === id);
+    // On its way into the agent's turn (D591): too late to take back.
+    if (found?.steering) return undefined;
     if (found) {
       this.queued.value = this.queued.peek().filter((m) => m !== found);
       this.bump();
@@ -1080,10 +1090,16 @@ export class AgentSession {
     }
   }
 
+  /** @internal The held messages go now if nothing runs (a hand-over that came back, D591). */
+  sendHeldSoon(): void {
+    queueMicrotask(() => void this.sendHeld());
+  }
+
   /** Sends the messages held during a turn that couldn't take them, as one next message. */
   private async sendHeld(): Promise<void> {
     const held = this.queued.peek();
-    if (!held.length || this.busyNow()) return;
+    // One on its way into the turn that just ended (D591): its answer sends them, or takes it.
+    if (!held.length || this.busyNow() || this.steersOut > 0) return;
     this.queued.value = [];
     const sendNow = this.sendHeldAfterCancel;
     this.sendHeldAfterCancel = false;

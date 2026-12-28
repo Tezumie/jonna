@@ -110,6 +110,12 @@ const stdioOnly = process.env.MOCK_ACP_STDIO_MCP === "1";
 const slowSettings = process.argv.includes("--slow-settings");
 /** D489: commands of its own named like the IDE's, and session modes. */
 const parity = process.argv.includes("--parity");
+/**
+ * D591: with --steering it takes a message into a running turn (`_session/steering`, as Claude
+ * Code's and Codex's adapters do). `steerable` is the turn that reads them, when one runs.
+ */
+const steering = process.argv.includes("--steering");
+let steerable = null;
 // Whether the client said it takes the agent's own reports of its background tasks (D525).
 let asyncTasksAsked = false;
 let mode = "default";
@@ -849,6 +855,26 @@ async function prompt(id, { sessionId, prompt: blocks }) {
   const say = (text) =>
     update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
   const done = () => send({ id, result: { stopReason: "end_turn" } });
+  // ---- D591: a turn that works for a while and reads what it is handed meanwhile ----
+  // "steer wait" ends once a steer says "finish" (or after 20 s); each steer is answered.
+  if (steering && said("steer wait")) {
+    say("MOCK working. ");
+    const taken = [];
+    steerable = { sessionId, taken };
+    const until = Date.now() + 20000;
+    let read = 0;
+    while (Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 100));
+      while (read < taken.length) {
+        const text = taken[read++];
+        say(`MOCK read: ${text}. `);
+      }
+      if (taken.some((t) => t.includes("finish"))) break;
+    }
+    steerable = null;
+    say("MOCK finished.");
+    return done();
+  }
   // ---- D489: what an external agent does that the IDE has to show and handle ----
   if (parity) {
     const typed = (blocks ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
@@ -1852,6 +1878,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
         },
         authMethods: [],
         agentInfo: { name: "mock-acp" },
+        ...(steering && { _meta: { steering: { supported: true } } }),
       },
     });
   // Plan usage (the protocol's draft quota method, D482): a 5-hour and a weekly window.
@@ -1928,6 +1955,22 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     };
     // With --slow-settings it takes its time, as a real agent switching models can.
     return void (slowSettings ? setTimeout(answer, 4000) : answer());
+  }
+  // D591: a message for the turn that runs. With none, the client's `idleBehavior` decides.
+  if (steering && msg.method === "_session/steering") {
+    const p = msg.params ?? {};
+    const text = (p.prompt ?? [])
+      .map((b) => (b.type === "text" ? b.text : `[${b.type}]`))
+      .join(" | ");
+    if (steerable && steerable.sessionId === p.sessionId) {
+      steerable.taken.push(text);
+      return void send({ id: msg.id, result: { outcome: "injected" } });
+    }
+    const outcome =
+      p._meta?.steering?.idleBehavior === "promptRequired"
+        ? { outcome: "promptRequired", reason: "noRunningTurn" }
+        : { outcome: "failed" };
+    return void send({ id: msg.id, result: outcome });
   }
   if (msg.method === "session/prompt") return void prompt(msg.id, msg.params);
   if (msg.method === "session/cancel") return;

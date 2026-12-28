@@ -69,7 +69,7 @@ import { spokenFor } from "./attention";
 import { customModes } from "./customModes";
 import { newId } from "./ids";
 import type { AgentSession } from "./session";
-import { flushReports } from "./sessionSubagents";
+import { handReport } from "./sessionSubagents";
 import type { SessionManager } from "./sessions";
 import type { ChatMode } from "./sessionTypes";
 import { addToolGate } from "./toolGate";
@@ -899,8 +899,7 @@ function deliver(session: AgentSession, text: string, speaker?: string): void {
     auto: "subagent",
     ...(speaker && session.members.peek().length && { to: speaker }),
   };
-  session.reports.push(item);
-  if (!session.inTurn || session.cancelled) flushReports(session);
+  handReport(session, item);
 }
 
 /**

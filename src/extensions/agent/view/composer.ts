@@ -26,6 +26,7 @@ import { customModes } from "../customModes";
 import { memberInfo } from "../groupChat";
 import { mainAgent } from "../mainAgent";
 import type { AgentSession } from "../session";
+import { canSteerExternal } from "../steerExternal";
 import { addUploads, forgetUpload, uploadsFromFiles } from "../uploads";
 import { attachmentCard, openableCards } from "./attachCards";
 import { mediaPlayers } from "./mediaPlayers";
@@ -767,9 +768,11 @@ export class Composer implements Disposable {
       send.classList.toggle("is-busy", stop);
       const label: Record<string, string> = {
         stop: "Stop (Esc)",
-        queue: session.joinsTurn()
-          ? "Send now: the agent reads it at its next step"
-          : "Send: it goes as soon as the agent finishes what it's doing",
+        // The IDE's agent, or an external one that takes messages mid-turn (D591).
+        queue:
+          session.joinsTurn() || canSteerExternal(session)
+            ? "Send now: the agent reads it at its next step"
+            : "Send: it goes as soon as the agent finishes what it's doing",
         send: "Send (Enter)",
       };
       send.setAttribute("aria-label", label[key] ?? "Send");

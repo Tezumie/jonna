@@ -816,7 +816,7 @@ export function activateAgentCore(
     sub.add(
       state.register("ide://agent/session", {
         description:
-          "The active agent session: its conversation (user messages, answers, tool calls with status and summaries, summaries of compacted parts; a user message's `attachments` say where each file came from and name the copy the chat keeps, D485), `uploads` (what is attached to the next message), its plan, the latest turn's wrap-up (recap, ask, buttons), its chapters and proposed tasks, context usage, pending changes, permission requests, the ask_user questions waiting for answers and the latest review findings.",
+          "The active agent session: its conversation (user messages, answers, tool calls with status and summaries, summaries of compacted parts; a user message's `attachments` say where each file came from and name the copy the chat keeps, D485), `uploads` (what is attached to the next message), its plan, the latest turn's wrap-up (recap, ask, buttons), its chapters and proposed tasks, context usage, pending changes, permission requests, the ask_user questions waiting for answers and the latest review findings; `queued` (messages sent while it works that it has not read yet) and `turn` (how many turns have started).",
         get: ({ budget }) => {
           const s = sessions.find(undefined);
           if (!s) return null;
@@ -825,6 +825,15 @@ export function activateAgentCore(
             id: s.id,
             title: s.title.peek(),
             status: s.status.peek(),
+            // How many turns the user's messages have started (one sent into a running turn
+            // starts none), and the messages waiting for the agent (D151, D591).
+            turn: s.turn,
+            queued: s.queued.peek().map((m) => ({
+              id: m.id,
+              text: m.text,
+              ...(m.attachments?.length && { attachments: m.attachments.length }),
+              ...(m.steering && { steering: true }),
+            })),
             model: s.model.peek(),
             // An external agent's own models and reasoning levels (agent.setAgentModel, D193).
             agentSettings: s.agentSettings.peek(),

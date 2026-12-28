@@ -5,6 +5,7 @@
 
 import { reviewLine } from "../../../core/acp/display";
 import type { AskAnswers } from "../../../core/agent/askUser";
+import type { SentAttachment } from "../../../core/agent/attachments";
 import { isRecordingStop } from "../../../core/agent/browserRecording";
 import type { Item } from "../../../core/agent/conversation";
 import { cardFromTool, DISPLAY_TOOL_NAMES } from "../../../core/agent/displayCards";
@@ -704,6 +705,25 @@ function clampedText(id: string, text: string, session: AgentSession): HTMLEleme
     more.textContent = folded ? "Show more" : "Show less";
   });
   return h("div", { class: "agent-user-body" }, body, more);
+}
+
+/**
+ * What a waiting message carries (files, pastes, images), as the cards and players it will
+ * show once sent (D591: a message that waits showed its text alone).
+ */
+export function queuedAttachments(
+  message: { id: string; text: string; images?: string[]; attachments?: SentAttachment[] },
+  host: ItemHost,
+): (HTMLElement | null)[] {
+  if (!message.attachments?.length) return [];
+  const item: Extract<Item, { type: "user" }> = {
+    type: "user",
+    id: message.id,
+    text: message.text,
+    attachments: message.attachments,
+    ...(message.images?.length && { images: message.images }),
+  };
+  return [sentCards(item, host), mediaPlayers(host.session.id, message.attachments)];
 }
 
 /** A sent message's attachments as cards (images matched to `images` in order). */

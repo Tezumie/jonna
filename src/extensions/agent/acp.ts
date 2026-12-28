@@ -972,6 +972,53 @@ export class AcpBackend {
       .catch(() => {});
   }
 
+  /** A message as the agent takes it: its context first, its text, its images when it can. */
+  private blocks(
+    text: string,
+    context: readonly string[],
+    images: readonly string[],
+  ): ContentBlock[] {
+    const blocks: ContentBlock[] = [
+      ...context.map((c) => ({ type: "text" as const, text: c })),
+      { type: "text", text },
+    ];
+    if (images.length && this.client?.promptCapabilities.image)
+      for (const data of images) blocks.push({ type: "image", mimeType: "image/png", data });
+    else if (images.length)
+      blocks.push({
+        type: "text",
+        text: `(${images.length} image(s) attached; ${this.config.name} can't take images.)`,
+      });
+    return blocks;
+  }
+
+  /**
+   * Whether a message can join the turn that is running (D591): the agent says it takes one,
+   * and its prompt is out. Not while it starts, nor between turns.
+   */
+  get canSteer(): boolean {
+    return this.inTurn && !!this.acpSession && this.client?.canSteer === true;
+  }
+
+  /**
+   * Hands the running turn a message; the agent reads it at its next step. True once it has
+   * it. False when it couldn't take it (no turn any more, or it failed): nothing was used up,
+   * and the message goes as the next one instead.
+   */
+  async steer(
+    text: string,
+    extra: { context?: readonly string[]; images?: readonly string[] } = {},
+  ): Promise<boolean> {
+    const client = this.client;
+    const session = this.acpSession;
+    if (!client || !session || !this.canSteer) return false;
+    const outcome = await client.steer(
+      session,
+      this.blocks(text, extra.context ?? [], extra.images ?? []),
+    );
+    return outcome === "injected";
+  }
+
   /**
    * Sends a message: its text, the context that goes with it (attached files and pastes, as
    * text, which every agent takes) and images when the agent takes them (D160).
@@ -999,19 +1046,7 @@ export class AcpBackend {
         ? [`Earlier in this conversation (you were restarted):\n${extra.history.trim()}`]
         : [];
     this.historyMissing = false;
-    const blocks: ContentBlock[] = [
-      ...recap.map((c) => ({ type: "text" as const, text: c })),
-      ...(extra.context ?? []).map((c) => ({ type: "text" as const, text: c })),
-      { type: "text", text },
-    ];
-    const images = extra.images ?? [];
-    if (images.length && this.client.promptCapabilities.image)
-      for (const data of images) blocks.push({ type: "image", mimeType: "image/png", data });
-    else if (images.length)
-      blocks.push({
-        type: "text",
-        text: `(${images.length} image(s) attached; ${this.config.name} can't take images.)`,
-      });
+    const blocks = this.blocks(text, [...recap, ...(extra.context ?? [])], extra.images ?? []);
     // The mode first: one that can't be made to ask ends the turn here, before anything starts.
     await this.settings.syncMode();
     await this.syncModel(extra.model).catch(() => {});

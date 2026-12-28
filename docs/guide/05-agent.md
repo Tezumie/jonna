@@ -164,8 +164,9 @@ Type in the message box and press **Enter** to send; **Shift+Enter** adds a new 
 
 - **While it works, keep typing.** Enter sends your message into its work, and it reads it at its
   next step ("stop", "use tabs instead"). **Send now** has it read at once: the reply it's writing
-  or the command it's running is cut short (with Claude Code or another external agent, its turn is
-  stopped and your message goes next). **Take back** returns a waiting message to the box. Set
+  or the command it's running is cut short. Claude Code and Codex take your message into their
+  work the same way, at their next step; another external agent finishes first (Send now stops
+  its turn and your message goes next). **Take back** returns a waiting message to the box. Set
   `agent.whileWorking` to `interrupt` to stop the turn instead.
 - **Stop:** with an empty box, the send button becomes Stop, and **Esc** stops the agent too.
 - **What you typed and didn't send stays with its chat:** go to another chat and back, or quit

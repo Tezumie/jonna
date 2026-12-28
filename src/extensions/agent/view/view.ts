@@ -43,7 +43,14 @@ import type { CodeColors } from "./codeColors";
 import { Composer } from "./composer";
 import { ChatDetails } from "./details";
 import { showGroupFaces } from "./groupFaces";
-import { type ItemHost, type RenderOptions, renderItem, signature, toolLabel } from "./items";
+import {
+  type ItemHost,
+  queuedAttachments,
+  type RenderOptions,
+  renderItem,
+  signature,
+  toolLabel,
+} from "./items";
 import { menuMessage, showMessageMenu } from "./messageMenu";
 import { folderCard, permissionCard } from "./permissionCards";
 import { shotPreview } from "./shots";
@@ -1257,7 +1264,9 @@ export class AgentView implements DockView, FindableView {
   /** A message waiting for the agent's next step: your bubble, quieter, Send now and Take back. */
   private queuedElement(q: QueuedMessage): HTMLElement {
     let el = this.queuedEls.get(q.id);
-    if (el) return el;
+    // On its way into an external agent's turn (D591): no buttons until that is settled.
+    const steering = q.steering === true;
+    if (el && el.classList.contains("is-steering") === steering) return el;
     const back = h(
       "button",
       { class: "button button-secondary button-sm agent-queued-back", type: "button" },
@@ -1268,7 +1277,7 @@ export class AgentView implements DockView, FindableView {
     );
     // Send now (D363): not for one that waits for another member's round anyway.
     const now =
-      this.session.canSendNow() && !this.waitsForOtherMember(q.text)
+      this.session.canSendNow() && !this.waitsForOtherMember(q.text) && !steering
         ? h(
             "button",
             { class: "button button-secondary button-sm agent-queued-now", type: "button" },
@@ -1280,23 +1289,32 @@ export class AgentView implements DockView, FindableView {
         now.setAttribute("disabled", "");
         this.itemHost.run("agent.sendNow", { session: this.session.id });
       });
+    const note = this.queuedNote(q.text);
     el = h(
       "div",
-      { class: "agent-msg agent-user-wrap is-queued", "data-key": q.id },
+      {
+        class: { "agent-msg agent-user-wrap is-queued": true, "is-steering": steering },
+        "data-key": q.id,
+      },
+      // What it carries, above the bubble as on a sent message.
+      ...queuedAttachments(q, this.itemHost),
       h("div", { class: "agent-user" }, h("div", { class: "agent-user-text" }, q.text)),
-      h("div", { class: "agent-queued-note" }, h("span", null, this.queuedNote(q.text)), now, back),
+      steering
+        ? null
+        : h("div", { class: "agent-queued-note" }, note ? h("span", null, note) : null, now, back),
     );
     this.queuedEls.set(q.id, el);
     return el;
   }
 
-  /** What happens to a message sent while the agent works (D151, D243). */
+  /**
+   * A word beside a waiting message, only where it says something the buttons don't (D591: the
+   * lines about the agent's next step went): in a group chat, one that calls on another agent
+   * starts that agent's turn afterwards (D243).
+   */
   private queuedNote(text: string): string {
-    if (!this.session.joinsTurn()) return "Sends as soon as the agent finishes what it's doing";
-    // A group chat: one that calls on another agent starts that agent's turn afterwards.
     const other = this.waitsForOtherMember(text);
-    if (other) return `${memberInfo(other).label} answers when this turn ends`;
-    return "The agent reads this at its next step";
+    return other ? `${memberInfo(other).label} answers when this turn ends` : "";
   }
 
   /** In a group chat, the other member a message calls on (it waits for that one's round). */

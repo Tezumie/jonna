@@ -14,6 +14,7 @@ import type { AgentSession } from "./session";
 import { sendNow } from "./sessionTurn";
 import { RULE_TOOLS } from "./sessionTypes";
 import { contextLengthFor, countSideUsage, requestOptions, thinkFor } from "./sessionUsage";
+import { canSteerExternal, steerReport } from "./steerExternal";
 import { subagentRuns } from "./subagentRuns";
 import type { SubagentSpec } from "./tools";
 import { priceOf } from "./usage";
@@ -366,11 +367,23 @@ export async function deliverReport(
     auto: "subagent",
     ...(speaker && session.members.peek().length && { to: speaker }),
   };
-  if (session.inTurn && !session.cancelled) {
-    session.reports.push(item);
+  handReport(session, item);
+}
+
+/**
+ * A message for the agent that nobody typed, on its way: the IDE's own turn takes it at its
+ * next step; an external agent that takes messages mid-turn gets it now (D591); otherwise a
+ * turn of its own, once nothing runs.
+ */
+export function handReport(session: AgentSession, item: Item): void {
+  session.reports.push(item);
+  if (session.inTurn && !session.cancelled) return;
+  if (canSteerExternal(session)) {
+    void steerReport(session, item).then((taken) => {
+      if (!taken) flushReports(session);
+    });
     return;
   }
-  session.reports.push(item);
   flushReports(session);
 }
 
@@ -385,8 +398,7 @@ export function deliverAutoMessage(
   auto: "schedule" | "process" | "monitor" | "pr" | "chat" | "workflow",
 ): Item {
   const item: Item = { type: "user", id: newId("u"), text, auto };
-  session.reports.push(item);
-  if (!session.inTurn || session.cancelled) flushReports(session);
+  handReport(session, item);
   return item;
 }
 
@@ -400,6 +412,11 @@ export function flushReports(session: AgentSession, delay = 0): void {
     if (session.deleted || session.disposed || !session.reports.length) return;
     // A running turn takes them at its next step (or flushes them as it ends).
     if (session.inTurn) return;
+    // One is on its way into an external agent's turn (D591): after its answer.
+    if (session.steersOut > 0) {
+      flushReports(session, 500);
+      return;
+    }
     let taken: Item[] = [];
     void session
       .exclusive(async () => {

@@ -24,6 +24,31 @@ export type AcpMcpServer =
 
 export const ACP_PROTOCOL_VERSION = 1;
 
+/** The request that hands a running turn a message (D591). */
+export const STEERING_METHOD = "_session/steering";
+/**
+ * How long a steer may take to be answered. The agent answers once it has the message, not
+ * once it has read it; one that never answers must not hold the message for good.
+ */
+const STEER_TIMEOUT_MS = 30_000;
+
+export type SteerOutcome = "injected" | "idle" | "failed";
+
+function steeringSupported(meta: unknown): boolean {
+  const steering = (meta as { steering?: unknown } | null | undefined)?.steering;
+  return (steering as { supported?: unknown } | null | undefined)?.supported === true;
+}
+
+/**
+ * What the agent said of a steer. "startedNewTurn" is not asked for and would be a turn no
+ * prompt of ours owns: it still has the message, so it counts as taken.
+ */
+export function steerOutcome(outcome: unknown): SteerOutcome {
+  if (outcome === "injected" || outcome === "startedNewTurn") return "injected";
+  if (outcome === "promptRequired") return "idle";
+  return "failed";
+}
+
 export type ContentBlock =
   | { type: "text"; text: string }
   | { type: "resource_link"; uri: string; name: string }
@@ -316,7 +341,9 @@ export class AcpClient {
         loadSession?: boolean;
         mcpCapabilities?: { http?: boolean; sse?: boolean };
         quota?: unknown;
+        _meta?: unknown;
       };
+      _meta?: unknown;
     }>(
       "initialize",
       {
@@ -345,6 +372,35 @@ export class AcpClient {
     this.reportsQuota = typeof quota === "object" && quota !== null;
     this.agentName = r?.agentInfo?.title ?? r?.agentInfo?.name ?? "";
     this.sessions = parseSessionAbilities(r?.agentCapabilities);
+    this.canSteer = steeringSupported(r?._meta) || steeringSupported(r?.agentCapabilities?._meta);
+  }
+
+  /**
+   * Whether the agent takes a message into a turn that is running (`_session/steering`, D591:
+   * what Claude Code's and Codex's adapters ship ahead of the standard; `_meta.steering` of its
+   * `initialize` answer says so).
+   */
+  canSteer = false;
+
+  /**
+   * Hands the agent a message while its turn runs. "injected": it joined the turn, and the
+   * agent reads it at its next step. "idle": no turn could take it and nothing was used up
+   * (asked for with `idleBehavior`, so the agent never starts a turn of its own here: the
+   * client's own `session/prompt` owns a turn's end, its usage and its errors). "failed": it
+   * could not be handed over; the message is still the caller's to send.
+   */
+  async steer(sessionId: string, prompt: ContentBlock[]): Promise<SteerOutcome> {
+    if (!this.canSteer) return "failed";
+    try {
+      const r = await this.connection.request<{ outcome?: unknown } | null>(
+        STEERING_METHOD,
+        { sessionId, prompt, _meta: { steering: { idleBehavior: "promptRequired" } } },
+        { timeoutMs: STEER_TIMEOUT_MS },
+      );
+      return steerOutcome(r?.outcome);
+    } catch {
+      return "failed";
+    }
   }
 
   /**

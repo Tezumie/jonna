@@ -1,0 +1,118 @@
+// D591: a message sent while an external agent works goes into its turn when the agent takes
+// one (`_session/steering`, the mock with --steering): it leaves the waiting messages, stands
+// in the conversation, the agent reads it and the same turn goes on; no second turn starts.
+// Before that, a waiting message (the IDE's own agent) shows what it carries and no line of
+// explanation, only its two buttons.
+{
+  "name": "acp-steering-d591",
+  "steps": [
+    { "run": "workspace.setTrust", "input": { "trusted": true } },
+    {
+      "run": "settings.set",
+      "input": { "key": "agent.ollama.url", "value": "http://127.0.0.1:11999" }
+    },
+    { "run": "agent.refreshModels", "timeoutMs": 10000 },
+
+    // ---- A waiting message: its attachments show, and nothing is said under it ----
+    { "run": "agent.newSession", "expect": { "session": { "$exists": true } } },
+    { "run": "agent.send", "input": { "message": "Please start the long job", "wait": false } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "permissions": [{ "title": { "$contains": "sleep 60" } }] },
+      "timeoutMs": 15000
+    },
+    {
+      "run": "agent.attachFiles",
+      "input": { "paths": ["assets/dot.png", "notes.txt"] },
+      "expect": { "files": 2 }
+    },
+    {
+      "run": "agent.send",
+      "input": { "message": "look at these when you can" },
+      "expect": { "queued": { "$exists": true } }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-user-wrap.is-queued .agent-sent-cards .agent-card" },
+      "expect": { "$length": 2 },
+      "timeoutMs": 5000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-user-wrap.is-queued .agent-queued-note > span" },
+      "expect": { "$length": 0 }
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-user-wrap.is-queued .agent-queued-note .button" },
+      "expect": { "$length": 2 }
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    { "run": "agent.stop" },
+    { "state": "ide://agent/session", "expect": { "status": "idle" }, "timeoutMs": 15000 },
+
+    // ---- An external agent that takes a message mid-turn ----
+    {
+      "run": "settings.set",
+      "input": {
+        "key": "agent.externalAgents",
+        "value": {
+          "Mock agent": {
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/mock-acp.mjs", "--steering"]
+          }
+        }
+      }
+    },
+    { "run": "agent.newSession" },
+    {
+      "run": "agent.chooseModel",
+      "input": { "for": "main", "model": "acp/Mock agent" },
+      "expect": { "model": "acp/Mock agent" },
+      "timeoutMs": 20000
+    },
+    { "run": "agent.send", "input": { "message": "steer wait please", "wait": false } },
+    {
+      "state": "ide://agent/session",
+      "expect": { "status": "running", "items": { "$contains": "MOCK working." } },
+      "timeoutMs": 30000
+    },
+    // Sent while it works: handed over, read, and nothing left waiting.
+    { "run": "agent.send", "input": { "message": "change of plan" } },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "status": "running",
+        "queued": { "$length": 0 },
+        "items": { "$contains": "MOCK read: change of plan." }
+      },
+      "timeoutMs": 10000
+    },
+    {
+      "run": "dev.inspectDom",
+      "input": { "selector": ".agent-user-wrap.is-queued" },
+      "expect": { "$length": 0 },
+      "timeoutMs": 5000
+    },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true },
+    // A second one ends the same turn; the agent answered once, in one turn.
+    { "run": "agent.send", "input": { "message": "now finish" } },
+    {
+      "state": "ide://agent/session",
+      "expect": {
+        "status": "idle",
+        "queued": { "$length": 0 },
+        "items": { "$contains": "MOCK finished." }
+      },
+      "timeoutMs": 15000
+    },
+    {
+      "state": "ide://agent/session",
+      "expect": { "items": { "$contains": "MOCK read: now finish." } }
+    },
+    { "wait": 1500 },
+    // Nothing was sent again as a message of its own once the turn ended.
+    { "state": "ide://agent/session", "expect": { "status": "idle", "turn": 1 } },
+    { "run": "workbench.screenshot", "input": { "save": true }, "print": true }
+  ]
+}

@@ -307,6 +307,9 @@ singleton; `viewState: { session }`); "Focus agent" reuses the most recent one.
   next, or go back to the box after Stop or an error. **Send now** (`agent.sendNow`, D363) cuts
   the step short (`LoopDeps.interrupt`: the request or the running commands are cancelled) so the
   next step reads them at once; an external agent's turn is cancelled and they go next.
+  **Steering** (D591, `steerExternal.ts`): an external agent that takes messages mid-turn
+  (`_session/steering`; Claude Code, Codex) is handed a message as it is sent, and reports
+  nobody typed (`handReport`) too; not taken, they wait as above.
 
 **Commands:** mostly `commands.ts` and the files split from it (D221) — `agent.newSession`, `agent.send`
 (`{message, session?, wait?}`), `agent.stop`, `agent.setMode`, `agent.acceptAll`, `agent.rejectAll`,

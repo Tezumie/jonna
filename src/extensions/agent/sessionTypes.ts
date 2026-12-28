@@ -79,6 +79,8 @@ export interface QueuedMessage {
   /** What the box held (files, pastes, images; project files): put back on Take back / Stop. */
   uploads?: Upload[];
   paths?: string[];
+  /** Being handed to an external agent's running turn (D591): not to take back meanwhile. */
+  steering?: boolean;
 }
 
 /** Tools whose file gets the rules that cover it (D200). */

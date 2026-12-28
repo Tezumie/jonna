@@ -8,6 +8,8 @@ import {
   parseAvailableCommands,
   parseSettings,
   type SessionUpdate,
+  STEERING_METHOD,
+  steerOutcome,
 } from "./client";
 import { DIALECT_META } from "./dialects";
 
@@ -582,4 +584,54 @@ test("session/set_title: only when the agent names sessions", async () => {
   without.on("session/set_title", () => ({}));
   assert.equal(await without.c.setSessionTitle("s1", "x"), false);
   assert.deepEqual(without.calls, []);
+});
+
+test("steering: a message into the running turn, only for an agent that says it takes one (D591)", async () => {
+  const start = async (meta: unknown, where: "top" | "capabilities" = "top") => {
+    const { client, server } = pipe();
+    const agent = new RpcConnection(server);
+    agent.onRequest("initialize", () => ({
+      protocolVersion: 1,
+      agentCapabilities: where === "capabilities" ? { _meta: meta } : {},
+      ...(where === "top" && meta !== undefined ? { _meta: meta } : {}),
+    }));
+    const asked: unknown[] = [];
+    let answer: unknown = { outcome: "injected" };
+    agent.onRequest(STEERING_METHOD, (p) => {
+      asked.push(p);
+      if (answer === "throw") throw new Error("no");
+      return answer;
+    });
+    const c = new AcpClient(client, { update: () => {} } as unknown as AcpHost);
+    await c.initialize("test");
+    return { c, asked, answers: (a: unknown) => (answer = a) };
+  };
+  // Not advertised: nothing is sent, and the message stays the caller's.
+  const plain = await start(undefined);
+  assert.equal(plain.c.canSteer, false);
+  assert.equal(await plain.c.steer("s1", [{ type: "text", text: "wait" }]), "failed");
+  assert.deepEqual(plain.asked, []);
+  assert.equal((await start({ steering: { supported: false } })).c.canSteer, false);
+  assert.equal((await start({ steering: { supported: true } }, "capabilities")).c.canSteer, true);
+
+  const steering = await start({ steering: { supported: true } });
+  assert.equal(steering.c.canSteer, true);
+  assert.equal(await steering.c.steer("s1", [{ type: "text", text: "wait" }]), "injected");
+  // The agent is asked not to start a turn of its own when none runs.
+  assert.deepEqual(steering.asked, [
+    {
+      sessionId: "s1",
+      prompt: [{ type: "text", text: "wait" }],
+      _meta: { steering: { idleBehavior: "promptRequired" } },
+    },
+  ]);
+  steering.answers({ outcome: "promptRequired", reason: "noRunningTurn" });
+  assert.equal(await steering.c.steer("s1", []), "idle");
+  steering.answers({ outcome: "failed" });
+  assert.equal(await steering.c.steer("s1", []), "failed");
+  steering.answers(null);
+  assert.equal(await steering.c.steer("s1", []), "failed");
+  steering.answers("throw");
+  assert.equal(await steering.c.steer("s1", []), "failed");
+  assert.equal(steerOutcome("startedNewTurn"), "injected");
 });

@@ -5767,3 +5767,17 @@ now), Dots, Snow, Fireworks, Off. A picked effect plays until the next season st
    again: the terminal shows (not only Background tasks), and hiding it leaves Background tasks.
 5. In the default layout the button hides and shows the bottom panel as before, and brings a
    terminal to the front when it shows.
+
+## Messages while an external agent works (D591)
+
+1. A chat on Claude Code (or Codex). Ask for something with several steps ("read these five
+   files one at a time and summarize each").
+2. While it works, send "stop after the second one". The message appears in the conversation
+   at once (no waiting bubble), the agent acts on it at its next step, and the same turn ends:
+   no second answer follows.
+3. Ask it to give another agent a task in the background and keep working. When that agent
+   finishes, its report appears while the first still works, not after its last message.
+4. A chat on an agent without steering (Gemini CLI): the message waits with Send now and Take
+   back, and goes when the turn ends, as before.
+5. Any chat: attach an image and a file, send while the agent works and the message waits.
+   Its cards show above the waiting bubble; under it are only Send now and Take back.
